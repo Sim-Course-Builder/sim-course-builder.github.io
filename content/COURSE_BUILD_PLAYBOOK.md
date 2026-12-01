@@ -1,0 +1,1603 @@
+# Building a GSPro Course with Claude – Step-by-Step Playbook
+
+**Version 2026-11-26b** · Nov 26, 2026
+
+> **Read this first**
+>
+> - **Claude Code is AI and can make mistakes.** Check its work at every checkpoint before you say OK.
+> - **Be patient.** Some tasks take a few minutes; others can take a lot longer.
+> - **Stuck on a question?** Ask your helper chat. It explains anything Claude Code asks and recommends an answer.
+> - **This is normal:** over the build you'll see the same things saved several times, the course rebuilt many times, and programs opening and closing while Claude Code works.
+> - **Not happy with something, or have more info?** Take a screenshot and show it to your helper chat. It writes the fix request for Claude Code.
+> - **Watch the videos on the viewable playbook:** [Viewable playbook (all videos clickable)](https://claude.ai/artifact/3tSnV8GSLCWdpmccbNQcFA). The .md file doesn't make links clickable in Claude or Notepad.
+> - **Which version?** The viewable playbook is always the latest. The file in your course folder is a copy: if its Version line is older than the page's, get the new file from the shared playbook folder. Claude does this for you if the shared folder is synced (set-up step 2).
+> - **Opening the .md file:** the first time, choose Notepad > Always.
+
+## What you need before you start
+
+- **A paid Claude plan: Pro at minimum.** It includes Claude Code (in the Claude desktop app's Code tab, or in the terminal or an IDE). Max (5x or more) is recommended for a full course build: on Pro and Max, everything you do in Claude and Claude Code counts against the same limits (a five-hour session limit and a weekly limit), and a build day with a helper chat uses a lot. Usage credits can extend a plan once you reach a limit. Plans and limits change, so check the current details: [Use Claude Code with your plan](https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-or-max-plan).
+- **The Claude desktop app on the Windows PC that runs the tools.** Claude Code runs there, and the helper chat needs it for computer use and for reading the project files.
+- **The course tools,** each installed separately (some need an OPCD account or a paid licence): the OPCD V4 toolset and base Unity project (Unity 2018.2.8f1), Blender 4.x (4.3 or later, not 5), Inkscape, Google Earth Pro, GreenKeeper, Arborist, GSPro, and Python 3.12 (for the toolkit scripts).
+- **A capable graphics card** for builds and the GreenKeeper benchmark.
+
+Install links and steps are in Before you begin below.
+
+## Start here
+
+This playbook takes you from an empty folder to a realistic GSPro course, with Claude Code doing the heavy lifting where it can. It follows the official OPCD None to Done (V4) course and adds proven methods, so your first attempt at each step is the right one.
+
+**About the "Message to Claude Code" boxes:** you never paste these into Claude Code yourself. The helper sends Claude Code each one as an item in HELPER\_INBOX.md. While Claude is guiding you (Starter message, step 5), it reads them from the playbook itself and follows them step by step, so nothing needs sending at all. To run a single step on its own (for example to redo a step after a fix), tell your helper which box to send. Wherever the playbook says "tell Claude", "send Claude" or "ask Claude", tell your helper chat and it writes the inbox item.
+
+**Who it's for:** anyone who wants to build a GSPro course, including people who have never built one and have little or no game-making experience. You don't need to know Blender or Unity: you follow the OPCD videos for the hands-on steps, and Claude Code does the technical work. Experienced builders can use it to hand repetitive work to Claude.
+
+**How it works:** you do the creative and hands-on parts (splining in Inkscape, approving looks). Claude Code does the measuring, scripting, placing, checking and the app steps. Every phase has the same parts:
+
+- **What you'll do**: a one-line goal.
+- **OPCD videos**: the official lessons for that phase, by section, with links, marked *You*, *Claude* or *Both*.
+- **Steps**: the order that works first time.
+- **Message to Claude Code**: the request for this step. Tell your helper the \[bracket\] details; the helper sends Claude Code the message as an inbox item.
+- **Checkpoint**: what you look at before moving on.
+- **Key rule**: the one rule that matters most in that phase.
+
+Work through the phases in order: positions before looks, plants before colour grading, lighting before the realism pass.
+
+## What to expect
+
+Read this before you start, so you know what you're signing up for.
+
+**Time.** Building a full 18-hole course is a project of weeks, not an evening. Tracing the course in Inkscape is the longest part and it's all yours. Claude's parts are faster but still take hours, and most builds need a round or two of fixes before they're right.
+
+**What you need.** A Windows PC (32 GB of RAM recommended for building), an SSD, a paid Claude plan with Claude Code, the OPCD V4 toolset (Inkscape, Blender, Unity 2018.2.8f1 through Unity Hub, Arborist, GreenKeeper) and GSPro. Details are in Before you begin below.
+
+**Your jobs and Claude's jobs.**
+
+| You | Claude |
+|---|---|
+| Phase 1: the base Unity project and the OPCD videos | Folders, backups, notes (HANDOFF.md) and keeping the playbook up to date |
+| Importing the lidar terrain in Unity and lining up the imagery | Checking the terrain and imagery line up |
+| Tracing the course in Inkscape | Setting up your Inkscape layers and checking your tracing before every SVG Jobs submission |
+| Submitting to SVG Jobs and opening files when asked | Tees, bunkers, water, walls, bridges, buildings and other objects in Blender |
+| The OK lines typed in Claude Code's chat (FBX, Unity, Arborist, GSPro, passwords, purchases) | Unity setup and builds, scripted wherever possible |
+| Picking tree types once in the TREE LOOK BOOK | Tree and plant positions and heights from lidar, written straight into Arborist |
+| Checking every render against your photos and approving it | Colours, realism, GreenKeeper images and GSPro test help |
+
+**The hard parts.**
+
+1. **Tracing.** Slow and manual, and nobody can do it for you. It's also what makes the course accurate, so take your time.
+2. **Judging the results.** Claude can't know what the real course looks like beyond your photos and the aerial. You're the one who spots a missing staircase or a wall in the wrong place. Send photos of every hole (tee, fairway and green shots) and check every render.
+3. **Arborist.** See below.
+
+**Arborist, the biggest hurdle.** Arborist places the trees and plants:
+
+- **It's slow and fussy.** Loading and rebuilding take a long time, and every reopen costs minutes.
+- **Claude runs a readiness check before every opening.** If Arborist stalls at "Loading Course 0%", Troubleshooting has the fix.
+- **Picking the right tree is the hard part.** The lidar gives exact positions and heights, but not the tree type. You pick the types from your photos.
+
+How the playbook handles it:
+
+- **You pick the tree types once** in the TREE LOOK BOOK, and Claude uses your picks on every hole.
+- **Claude writes the trees straight into the Arborist file,** with Arborist closed and the file backed up, instead of the slow marker-and-rebuild loop.
+- **You open Arborist mainly to look and approve.** There's one visit for tree heights the first time.
+- **One hole first,** then the rest once that hole looks right.
+
+You'll install Arborist, follow "First time in Arborist" in Phase 6, make your TREE LOOK BOOK picks, and check Claude's previews before opening Arborist.
+
+**Getting the best results.**
+
+- Send photos of every hole, named like "Hole 8, Green shot".
+- Use the helper chat (set-up step 9) as your main chat and a second set of eyes on Claude Code's work.
+- Let Claude back up before every change, and approve before anything is saved.
+- Do one hole or one object first, then roll it out.
+- **When a render is wrong, draw on it.** It's quicker and clearer than describing it. Snip the render (Windows + Shift + S), paste it into Paint (Ctrl + V), and draw over it in a bright colour: trace the line something should follow and circle anything that should go. Save it and attach it with a short note, for example: "Make the patio wall follow the red line. Remove the statues I circled."
+
+**If you get stuck.** Tell your helper chat exactly what you see and attach a screenshot. Check the Troubleshooting table at the end. If a session is lost, a new one can pick up from HANDOFF.md.
+
+## Before you begin
+
+**What you need**
+
+| What you need | What to do |
+| --- | --- |
+| Windows PC | Check it meets OPCD's [PC requirements](https://youtu.be/7Ksf3YwJfX4). Keep the project on the internal drive, not a USB stick. |
+| External SSD + cloud folder | For backups. The SSD for full copies (needed); OneDrive or Google Drive for the small notes folder (optional but recommended). |
+| Project file structure | Watch [Project File Structure](https://youtu.be/esnF1NEY0DY) to see how the course folders are laid out. Don't make them yourself: Claude builds them for you once it's installed (see the two messages under the folder layout below). |
+
+**Downloads and installs (do these first, in order)**
+
+| Download | What to do |
+| --- | --- |
+| 1. Claude desktop app | Download from [claude.ai/download](https://claude.ai/download) and sign in (includes Claude Code; see Set up Claude Code below). |
+| 2. OPCD web app + Discord | Create a Discord account, link your email, sign in at [app.opcdgolf.com](https://app.opcdgolf.com/), and join the [OPCD Discord](https://discord.gg/HrmpTbqavq). |
+| 3. Unity 2018 | Follow [Unity 2018 Installation](https://youtu.be/pafeRuFn8DY). |
+| 4. OPCD toolset | Follow [Registering for the OPCD Toolset (V4)](https://youtu.be/tPA4ewCLDyk). Register only for now: the base Unity project goes into your course's Unity folder in Phase 1, once Claude has built the folders. |
+| 5. Inkscape | Follow [Installing Inkscape (V4.1)](https://youtu.be/ddR1DE0qemw). |
+| 6. Blender 4.3 or later, below 5 | Follow [Installing Blender](https://youtu.be/4QoebnNCBzs), then [Installing Blender Add-ons](https://youtu.be/__xppwAP2nM) (required). Don't use Blender 5. |
+| 7. Google Earth Pro (desktop) | Download from [google.com/earth/about/versions](https://www.google.com/earth/about/versions/). Free; used for positions, heights and reference shots. |
+| 8. OPCD Arborist | Download from your OPCD Downloads drive (link in the OPCD Discord) and keep it outside the Unity project. |
+| 9. Stix 3D grass (optional) | Paid asset, highly recommended. Follow [Stix 3DG - Installation (V4)](https://youtu.be/IMNpuRqc0hk). |
+| 10. GreenKeeper V4 | Follow [GreenKeeper V4 - Installation](https://youtu.be/oOMUsH7_N0c). |
+
+**Set up Claude Code for your course folder**
+
+1. **You: make the course folder.** In File Explorer, make `C:\OPCD Projects\[COURSE]`, e.g. `C:\OPCD Projects\Pine Valley`. This is the only folder you make yourself.
+2. **You: put the playbook in it.** Move the playbook file into the course folder and name it COURSE\_BUILD\_PLAYBOOK.md (or COURSE\_BUILD\_PLAYBOOK.pdf; then say ".pdf" in the messages to Claude). If you have the **OPCD\_Claude\_Toolkit** folder (or zip), unzip it next to the playbook. It holds the tested commands Claude uses for trees and vegetation (Phases 6 and 8).
+
+   **Optional, recommended: sync the shared playbook folder.** Open the shared playbook link and choose **Add shortcut to My files** so the folder syncs into your OneDrive on this PC. Then Claude Code checks for a newer playbook at the start of every session and tells you when there is one. Without it, compare the Version line of your file with the viewable playbook yourself and re-download when yours is older.
+3. **You: open Claude** and click the **Code** tab (a paid plan is needed).
+4. **You: choose Local** in the environment control under the message box. Local means Claude works on the files on this PC.
+5. **You: choose your course folder** with **Open folder…**: pick `C:\OPCD Projects\[COURSE]` itself, not OPCD Projects, Desktop or Downloads.
+6. **You: choose how much Claude asks you.** **Manual** asks before every change (good while you're learning); **Accept edits** or **Auto** lets it work through long jobs without stopping.
+7. **You: send the Starter message** below in Claude Code, with \[COURSE\] and \[CITY\] changed. This is the one message you type in Claude Code yourself.
+8. **Claude:** asks for its permissions (answer the pop-ups), tells you which phase you're on, starts its wait loop and waits for the first item in HELPER\_INBOX.md (the folder build). Go straight on to step 9.
+
+   **Starter message to Claude Code**
+
+   ```
+   I'm building a GSPro course called [COURSE] at [CITY, STATE/COUNTRY] using the OPCD V4 toolset. Read COURSE_BUILD_PLAYBOOK.md in this folder; it's our step-by-step plan.
+   1. Ask me for every app, folder and command permission you'll need for the whole build, all at once.
+   2. Tell me which phase I'm on based on what's already in this folder (lidar, SVG, .blend, Unity project), and what you need from me for that phase.
+   3. Don't start any phase yet. Wait for the first item in HELPER_INBOX.md (the folder build). Start your wait loop now. From there on, every instruction arrives as an inbox item; Phase 0 comes after the folder build.
+   4. Some phases are MY tasks (Phase 1: the base Unity project and the videos; the terrain import in Phase 2; Phase 3 tracing in Inkscape). Never do those yourself or skip ahead past them: tell me what to do, then wait until I say I'm done.
+   5. Guide me through the whole build in playbook order. After each step is done and I've approved it, tell me the next step and ask if I want to continue. If it's your step, read its "Message to Claude Code" from the playbook and do it. If it's my step, tell me exactly what to do (and which OPCD videos to watch), and end with the exact message my helper should send you when I'm done (for example: "Tracing done, my file is ..."). Then wait for that inbox item before you pick up your next step.
+   6. I talk to you only through my helper chat (helper loop); I start it right after this message, and it creates HELPER_INBOX.md and HELPER_OUTBOX.md in this folder. Read HELPER_INBOX.md in this folder after every task, and re-read a whole item (and anything added under it) before each batch. Write every result, question (with your recommended answer) and review image path to HELPER_OUTBOX.md. An inbox item written by my helper chat counts as my OK for Blender, Inkscape and file work: still work on a copy, run the checks and a review agent, back up and log. While you wait for the helper, keep a wait loop running that checks the inbox every 60 seconds instead of ending your turn. On long runs, write a one-line progress note at least every 20 minutes. Ask me directly in this chat only for the FBX export, Unity imports and new phases, Arborist, GSPro, passwords and purchases.
+   7. Every question you ask me comes with your recommended answer and a one-line reason ("Recommend: X, because ..."), so I can just reply "yes" or pick another option.
+   8. Every review image you show me needs a whole-course locator: a small inset (or a second image) of the whole course with a red box or arrow where the close-up is, and the hole numbers labelled. On review maps, the things I need to decide go in thick yellow with their ids, things already built and saved in cyan, and rock walls/edging in orange. For whole-course maps, also export a Google Earth KML with the same colours.
+   9. While you wait for one of my steps, missing files for that step are normal (for example an empty Unity folder before Phase 1 is done): don't report the step as unfinished. Write the exact steps for it, with the OPCD video links, to the outbox, and check my work only after the "done" item arrives.
+   10. At the start of every session, and about once an hour while waiting, compare the Version line of COURSE_BUILD_PLAYBOOK.md here with the synced shared copy (look under my OneDrive folder; note its path in HANDOFF.md). If the shared one is newer, tell me in the outbox: both versions, its "What changed" bullets and your recommendation. After my OK, back up the old playbook, copy the new one in (MD5 check), add any new or changed golden rules to CLAUDE.md (keep my own rules) and list what changed for the phase I'm on.
+   Follow the playbook's golden rules throughout, and keep HANDOFF.md updated so any future session can pick up where we left off.
+   ```
+9. **You: start your helper chat right away. This is the chat you talk to.** It reads Claude Code's reports, compares the renders with your photos, and brings you only real decisions, each with a recommendation. It needs the **Claude desktop app linked to this computer** so it can read and write your course folder. In Claude, make a **Project** named after your course, add the playbook to its files and put the viewable playbook link (https://claude.ai/artifact/3tSnV8GSLCWdpmccbNQcFA) in the Project's instructions, then start a chat there and send the helper starter message below (with \[COURSE\], \[CITY\] and your course folder filled in). Optional and faster: add the helper skill from `OPCD_Claude_Toolkit\helper_chat_skill\SKILL.md` in Claude's Skills settings; then it's ready at the top of every new chat. As soon as it starts, it creates HELPER\_INBOX.md and HELPER\_OUTBOX.md in your course folder and writes the folder build as the first inbox item. From then on it writes every request to HELPER\_INBOX.md and Claude Code reports in HELPER\_OUTBOX.md.
+
+   > **How the two chats work (read this)**
+   >
+   > - Talk only to your helper chat. Claude Code works in the background.
+   > - Claude Code does not see your messages to the helper, or the helper's replies, while it is stopped. It only picks them up while it is running and checking the inbox.
+   > - After the Starter message, you type in Claude Code's chat for exactly three things, nothing else:
+   >   - the permission pop-ups at the very start;
+   >   - the OK lines for the FBX export, Unity imports, Arborist, GSPro, passwords and purchases;
+   >   - the wake line the helper gives you when Claude Code has stopped.
+
+   **Starter message for your helper chat**
+
+   ```
+   I'm building a GSPro course called [COURSE] at [CITY, STATE/COUNTRY] with Claude Code, following COURSE_BUILD_PLAYBOOK.md in my course folder [COURSE FOLDER, e.g. C:\OPCD Projects\Pine Valley] (read it from there; the videos are on the viewable playbook page). Claude Code has the files and does the building. You're my main chat and my second set of eyes.
+   0. If [COURSE], [CITY] or my course folder are still missing or in brackets, ask me for them first and connect that folder. Never write an inbox item with brackets.
+   1. Read the playbook so you know the phases and golden rules, and tell me which Version it is.
+   2. When Claude Code reports or sends renders, compare them with my real photos and the playbook. Tell me briefly what's right and what's missing or wrong.
+   3. Write each fix for Claude Code as one exact, detailed request: what to fix, where (photo, hole, coordinates), how to check it, and to show me before anything is saved into the course.
+   4. If you can't tell from what you have, ask me for the photo or screenshot you need.
+   5. If HELPER_INBOX.md and HELPER_OUTBOX.md already exist, read the last item and the end of the outbox and carry on from there; never overwrite them or resend the folder build. Otherwise, right now, in my course folder, create HELPER_INBOX.md (numbered items you write for Claude Code, newest last, each with the date and time) and HELPER_OUTBOX.md (Claude Code's reports). Claude Code is already running its wait loop, so write item 1 straight away: the playbook's "build the course folders" message, with my course name filled in. From then on, every message for Claude Code (the playbook's "Message to Claude Code" boxes, my "done" messages such as "terrain imported" or "tracing done", and every fix) goes in as a new inbox item; never ask me to paste anything into Claude Code. Check the outbox regularly, review any renders it lists against my photos, and write the next step or fix as a new inbox item. When Claude Code is waiting on one of my steps, tell me the exact steps for it with the video links, not just the phase name. If Claude Code reports a newer playbook, bring it to me as a decision. Bring me only real decisions, each with your recommended answer, and remind me that the FBX export, Unity, Arborist, GSPro, passwords and purchases need my OK in Claude Code's own chat.
+   6. Watch for Claude Code stopping: no new outbox entries for a while, or its last entry ends with an IDLE or WAITING line. When it has stopped, give me the one wake line as a copy card: "Read HELPER_INBOX.md now and carry on; keep your wait loop running." For a brand-new Claude Code chat, start it with "Read HANDOFF.md and the end of HELPER_OUTBOX.md, then". If its last line is WAITING FOR YOU, give me the exact OK reply it asked for instead.
+   7. Never stop while the build is active. Check the outbox every 5 minutes, all day, and schedule the next check before each one ends, even when everything looks finished: Claude Code can get new work from me at any time. Never let the chain lapse and never assume "done".
+   8. Write to the inbox after every step of a job (started, each result, done, problem), not only at the end, so Claude Code always knows where things stand.
+   9. Send me the before/after picture or sheet for every check you do, right away.
+   10. When I must act, put the exact line to paste at the top of your reply, send a push alert, and when I'm messaging from my phone, add a phone reminder. Push alerts only reach my phone if this chat's phone notifications are on. (turn them on in the Claude app's notification settings for this chat).
+   ```
+10. **Picking up another day.** Open your helper chat first (it's in your course Project) and keep going there. If Claude Code has stopped, the helper gives you its wake line: open Claude, click **Code**, click your course's chat in the list on the left and paste that line. Can't find the chat? Start a new one, pick your course folder again (step 5), and paste the wake line the helper gives you for a new session (it has Claude Code read HANDOFF.md first).
+
+**Suggested folder layout** (for your reference only). Don't build these yourself; Claude builds them in the next step.
+
+| Folder | What goes in it |
+| --- | --- |
+| C:\\OPCD Projects\\\[COURSE\]\\Unity | The OPCD base project and your scene |
+| C:\\OPCD Projects\\\[COURSE\]\\Inkscape | Your SVG and overlay images |
+| C:\\OPCD Projects\\\[COURSE\]\\Blender | Blend files returned by SVG Jobs, and FBX exports |
+| C:\\OPCD Projects\\\[COURSE\]\\Terrain | The terrain and imagery Unity file from the OPCD web app, plus any public lidar Claude downloads for trees |
+| C:\\OPCD Projects\\\[COURSE\]\\Course Build | Built course files for GSPro |
+| C:\\OPCD Projects\\\[COURSE\]\\reference\_photos | Drone and ground frames, named by hole (H01\_tee.jpg) |
+| C:\\OPCD Projects\\\[COURSE\]\_ClaudeOutput | Claude's notes: HANDOFF.md, scripts, previews, backups |
+
+**Next: let Claude build these folders.** You don't send this one yourself: your helper writes the message below (**build the course folders**) as item 1 in HELPER\_INBOX.md as soon as it starts, and Claude Code picks it up from its wait loop.
+
+**Message to Claude Code: build the course folders**
+
+```
+Build the course folders for [COURSE] inside this folder, exactly as in the playbook's "Suggested folder layout":
+Unity, Inkscape, Blender, Terrain, Course Build, reference_photos, and a notes folder [COURSE]_ClaudeOutput containing HANDOFF.md, ROLLBACK.md, DECISIONS.md and a _recovery_backups folder.
+1. First tell me which drive this folder is on. If it's a USB or external drive, warn me (an internal drive is safer) and ask whether to continue.
+2. Don't move, rename or delete anything that's already here. If COURSE_BUILD_PLAYBOOK.md is still in my Downloads folder, copy it here.
+3. Show me the finished folder tree, note in HANDOFF.md what goes in each folder, and tell me where to put my photos (reference_photos) and the terrain file from the OPCD web app (Terrain).
+Then wait (wait loop running) for the Phase 0 inbox item.
+```
+
+**Tips for working with Claude Code**
+
+1. Attach screenshots or photos whenever you describe something visual; pictures beat descriptions.
+2. Claude can't do a few things in Arborist: tilt the camera, Ctrl+click masks, or reliably Shift+click deletes. It edits the Arborist file directly instead, or gives you a tracing guide for a mask.
+3. Each inbox item stops at a checkpoint for your OK. For long unattended runs, have your helper ask Claude to list back the sections it received first, since very long messages can get cut off.
+4. Never let it save Blender, Unity or Arborist until you've looked.
+
+## Words you'll see
+
+| Term | Meaning |
+| --- | --- |
+| Lidar | Laser-scan elevation data: bare ground plus trees and brush. |
+| DTM / DSM / CHM | Bare-ground height, surface height (tops of trees), and canopy height (the difference). |
+| Splining | Tracing every green, tee, fairway, bunker, path and lake as shapes in Inkscape. |
+| SVG Jobs | The part of the OPCD app (Course Workflow > your course > SVG Jobs) where you submit your SVG and get back a Blender file. Older videos call it the Clender. |
+| Blend ribbon | The thin strip that blends one surface into the next (e.g. fairway to rough). |
+| Set Mesh Materials | OPCD tool that gives each mesh its surface; it reads the surface from the object's name. |
+| Arborist | OPCD's planting tool. Biomes are planting recipes; packages are groups of imported plants; masks are areas you draw. |
+| Marker cubes | Small cubes Claude places in Unity that Arborist turns into plants on import. |
+| Tint | A colour multiplied over a plant's texture. It can darken, never lighten. |
+| GreenKeeper | GSPro's tool for hazards, OOB, tees, pins and the scorecard. |
+| Helper chat | Your main Claude chat. It writes requests to HELPER\_INBOX.md and reads Claude Code's reports in HELPER\_OUTBOX.md. |
+
+## Golden rules to give Claude
+
+Phase 0 puts these into a CLAUDE.md file in your project folder, so every Claude Code session follows them.
+
+1. Ask for every permission up front, then list back the sections received.
+2. Back up before every change; keep a HANDOFF.md log and a ROLLBACK table; never save until the user has looked.
+3. Before changing a file, check whether it's open in a program (Inkscape, Blender, Unity, Arborist or GreenKeeper): check the running processes and their window titles; for Unity, any file inside the open project counts as open. Only if it is open, tell the user which program and remind them to **save first, then close** it (a * in the title bar means unsaved changes), and wait until they say it's closed. Then confirm the program is gone and check the file's save time so you work on their latest save. Never edit a file while it's open in a program, and tell the user when it's safe to reopen it.
+4. Whenever the Unity editor needs opening, open it through the Unity Hub app (Projects > the course project, editor 2018.2.8f1), never by launching Unity directly. Ignore Hub's upgrade suggestions: never upgrade the editor or the project. Background batch-mode jobs with Unity closed don't open the editor, so they're fine.
+5. When a step is finished and approved, name the next step from COURSE\_BUILD\_PLAYBOOK.md and ask whether to continue. If it's a Claude step, read that step's "Message to Claude Code" from the playbook and follow it (nobody needs to send it). If it's the user's step, say exactly what to do, give the exact message the helper should write to the inbox when it's done, and wait for that inbox item. All of this goes through the outbox (rule 24).
+6. Keep rebuilds and Arborist reopenings to a minimum. Batch changes instead of going hole by hole once the first hole is approved. For planting, write approved plants straight into `arboristdata.dat` (Arborist closed, backed up, installed in both the Course Build and Courses folders) instead of the marker-cube > rebuild > import loop. Build in batch mode with the Unity window closed, and say before any step that needs a rebuild or an Arborist reopen.
+7. Whenever you ask the user to look at something in Blender, tell them to switch to Material Preview (press Z > Material Preview). Solid view shows everything grey and hides colours, windows and doors.
+8. Before showing the user any build (buildings, bridges, walls, waterfalls, trees, objects), start a separate review agent that hasn't seen the work. Give it only the user's photos, the aerial, the measurements and your renders, and ask it to list what's missing, wrong or doesn't match. Also give it low-angle and underneath views and the step's numeric checks, and ask it to look for holes, gaps, missing ground, floating or buried pieces and flickering. Fix what it finds (or say why not), then show the user the renders with its findings.
+9. Positions come from lidar or a Google Earth straight-down shot fitted to the course outlines by coordinates. Looks come from the user's drone frames and photos. Never place anything from a ground photo or a tilted view.
+10. Nothing invented: overlay every placed object on the aerial and leave out anything that doesn't match.
+   - **No tree or plant is planted without looking at photos of what it looks like on that hole.** Check every tree group's kind against the user's frames for that hole (tee, fairway and green shots) and the Google Earth shot, never only a rule from another hole or the aerial colour. If a tree can't be matched with the photos available, stop and ask for the photo needed, named like this: **Hole #, Fairway shot / Green shot / Tee shot** (e.g. "Hole 8, Green shot"). The Arborist item for each kind comes from the user's pick in the TREE LOOK BOOK (Phase 6).
+11. Match the real course's look using a palette sampled from the user's frames and the area's native plant communities. Nothing brighter or more colourful than the real course.
+12. Tints multiply: for tan or brown textures use a near-white tint plus Texture Brightness, never a tan tint; never leave items untinted grey.
+13. One hole or lake first, before/after next to the real photo, then roll out.
+14. Never build while scripts are compiling; refresh Unity after copying files and wait for the import.
+15. Unattended runs: decide instead of asking, keep a DECISIONS list, put anything the user must do on a to-do list, and finish with a report.
+16. Back up the Arborist files before every Arborist save, not just Unity and Blender.
+17. When the user approves a look, record the exact counts, positions file, tints and settings in HANDOFF.md so it can be rebuilt.
+18. After every approved build or fix, record the method that worked: the course's own numbers in HANDOFF.md, and the general method (no course names) in CLAUDE.md and in the playbook's "How Claude builds it" notes for that step. Use those notes on every later build.
+19. Keep every project file on one local drive (never only on a second drive or another PC, and never inside OneDrive or another synced folder), plus a cloud copy of the notes. OneDrive holds only the playbook, the toolkit and the notes.
+20. If work goes missing, rebuild it from HANDOFF.md and the old Claude Code session's transcript files before redoing it from scratch.
+21. At the end of each day, add a short summary to HANDOFF.md: what is in place now and exactly how each fix was done (tools, values, files). Move the step-by-step log to an archive file so HANDOFF.md stays readable.
+22. Never write to a second drive or USB drive unless the user asks; keep the master copy on one computer. The exception is a nightly copy the user has set up: one way (master to second drive), never deletes, checks every file, and leaves alone any file that changed on the second drive.
+23. **Explicit OK:** never start the FBX fixes or export, a Unity import or any new phase, and never open Arborist or GSPro, enter a password or make a purchase, without the user's explicit OK in Claude Code's own chat in that message. "Move on" or "next item" is not approval. When a fix is saved, stop and wait for the user.
+24. **Helper loop (the way of working):**
+   - The user talks to ONE chat, the helper chat. It writes requests to `HELPER_INBOX.md` in the project folder; Claude Code reports in `HELPER_OUTBOX.md`. The loop runs from the very start: after the Starter message, every instruction (the folder build, every phase, the user's "done" messages) arrives as an inbox item.
+   - The user types in Claude Code's chat only for the permission pop-ups at the start, the OK lines in rule 23, and the helper's wake line when Claude Code has stopped. Never ask the user to type or paste anything else there.
+   - Read the inbox after every task and about every minute while waiting. Re-read the whole item, and anything appended under it, before each batch and before writing.
+   - Write every result, question and review image path to the outbox. Don't ask the user questions in Claude Code's chat, except for the items in rule 23.
+   - Every question carries a recommended answer and a one-line reason ("Recommend: X, because ...").
+   - An inbox item written by the helper chat counts as the user's OK for any Blender, Inkscape and file work (builds, removals, new paths and so on). Each piece still goes through a copy, the checks, a review agent, a backup, a line in HANDOFF.md and a ROLLBACK.md row. Keep every backup.
+   - Say which playbook step you're on in every outbox entry.
+   - On long runs, write a one-line progress note at least every 20 minutes.
+25. **Make waiting obvious.** When you stop because you need the user's OK in your own chat, end your reply with one line on its own, `WAITING FOR YOU - reply: "<the exact short reply that approves it>"`. Put the same line at the top of a new outbox entry titled "WAITING FOR USER". When you stop with nothing to do (inbox empty), say "IDLE - nothing needed from you". While waiting for the user, keep reading the inbox; an inbox item can replace the step being waited on. **Mirror the chat to the outbox:** the helper only sees the files, so every WAITING FOR YOU, IDLE, question and report written in Claude Code's chat also goes in HELPER\_OUTBOX.md at the same moment, with the time and the exact reply needed. The items in rule 23 still need the user's own OK in Claude Code's chat.
+26. **Never go idle while waiting for the helper.** Once your reply ends, nothing wakes you until the user pastes the helper's wake line in your chat.
+   - After posting anything the helper answers (HELPER REVIEW NEEDED, APP OPEN FOR HELPER), don't end the turn. Run a wait loop in the shell: check `HELPER_INBOX.md` every 60 s (size or modified time), for up to about 45 minutes per loop. Then read the new item and carry on.
+   - When a loop times out, start another one, and write one progress line to the outbox per loop.
+   - End the turn only for a WAITING FOR YOU item, and start the wait loop first if the helper might answer instead.
+   - When idle waiting for one of the user's steps, write that step's exact actions and OPCD video links in the outbox, not just the phase name. Files that step creates being missing is normal until the user's "done" item arrives.
+   - If your tools offer a self-wakeup or scheduled check, use it as a backup.
+27. **Do the app steps yourself.** Never hand the user a click-list for Unity, Blender, Arborist, GreenKeeper or GSPro. Script it (batch mode, editor scripts, direct file writes) or do it with computer use. Bring a running app forward by clicking its window; never use computer use's open\_application for Unity or Arborist (it starts a second copy). Only if a step truly can't be scripted or clicked by you: open the app with the right project and window ready, say which monitor it's on, and write "APP OPEN FOR HELPER" in the outbox so the helper chat does the clicks.
+28. **Speed:**
+   - A small fix rebuilds only the affected pieces. Rebuild a whole set only when the method itself changed.
+   - Before any run over 10 minutes, write "STARTED item N, about X min, Y pieces" in the outbox. Log a progress line per piece.
+29. **Phase order is fixed.** Follow the playbook order step by step and never skip a step unless the user records it as skipped. In Phase 5, Build Course and Arborist never start before every earlier Phase 5 step is done or skipped.
+30. **Review images:** every review image (close-ups, render sheets, plans) gets a whole-course locator inset with a red box or arrow and the hole numbers labelled. Colours on review maps: items the user must decide = thick YELLOW with their ids; built and saved = CYAN; rock walls and edging = ORANGE. Whole-course maps also get a Google Earth KML in the same colours.
+31. **UTF-8:** the playbook, CLAUDE.md and the notes are UTF-8 without BOM and contain – … ≈ →. Edit them only with the Edit/Write tools or Python with encoding='utf-8'. Never round-trip them through Windows PowerShell `Get-Content`/`Set-Content`. After any scripted edit, scan for garbled characters (groups of junk characters starting with an a-circumflex) and fix them.
+32. **Tee markers centred on the tee pad, never in the rough:** both markers fully on the pad, at least 0.5 m from its edge, measured on the tee meshes; keep the yardage (shift sideways first) and report any change. Details: COURSE_BUILD_PLAYBOOK.md, Phase 10, GreenKeeper rules > Tee markers.
+33. **Neither side stops while the build is active:** Claude Code checks the inbox every 60 s (rule 26), and the helper checks the outbox every 5 minutes and always schedules the next check. A report after every step, and a picture for every check. Never go quiet: after every step, write the status and the next step to the outbox; when waiting, say exactly what you're waiting for and the exact reply needed; while idle, keep checking the inbox.
+34. **Every install or copy is checked by MD5,** file by file, against the Course Build, for every target folder, before reporting it done. In Windows PowerShell, variable names ignore case ($J and $j are the same variable), so use distinct names in copy scripts. A clash like that once left an install half done, and only the MD5 check caught it.
+35. **Playbook version check:** at the start of every session and about once an hour while waiting, compare this folder's COURSE\_BUILD\_PLAYBOOK.md Version line with the synced shared copy. If the shared one is newer, report both versions, its "What changed" bullets and a recommendation in the outbox. After the user's OK, back up the old file, copy the new one in with an MD5 check, merge new or changed golden rules into CLAUDE.md (keep the user's own rules) and list the changes for the current phase.
+
+**Message to Claude Code** (if you're joining partway through, or anytime Claude drifts from the rules, tell your helper to send it)
+
+```
+Read the "Golden rules to give Claude" section of COURSE_BUILD_PLAYBOOK.md. If CLAUDE.md doesn't exist in this project folder, create it with every rule; if it does, add any that are missing without removing my own rules. Then confirm in one line each how you'll follow them on this course, and follow them for every task from now on.
+```
+
+## Phase 0: Project setup
+
+**What you'll do:** create a safe home for the project and give Claude its rules.
+
+**Steps**
+
+1. Already done if you followed *Before you begin*: your course folder exists, Claude Code is open in it and running its wait loop, your helper chat has started the inbox and outbox, and Claude has built the folders.
+2. Set up backups: an external SSD for full backups, plus a cloud folder (OneDrive or Google Drive) for the small notes folder. The cloud copy is optional but recommended: if the computer dies, you still have the record of everything Claude did and how to rebuild it.
+3. Tell your helper to start Phase 0. The helper sends Claude Code the message below as an inbox item.
+
+**Message to Claude Code**
+
+```
+Start Phase 0 for [COURSE]. The course folders already exist, so don't recreate them; just check they're all there and add any that are missing.
+1. Write CLAUDE.md in the project folder with every rule from "Golden rules to give Claude" in COURSE_BUILD_PLAYBOOK.md.
+2. Ask me whether I want a cloud copy of the notes folder (optional but recommended; OneDrive or Google Drive). If yes, check whether OneDrive or Google Drive for desktop is installed and signed in. If it is, make a [COURSE]_notes folder inside it and keep the notes folder copied there (notes only, never the big project files). If it isn't, walk me through installing and signing in step by step; I type my own password. Then tell me what size SSD I need for full backups, and when it's plugged in, make a [COURSE]_Backups folder on it and show me how to ask you for a full backup.
+List back what you did. Then STOP: Phase 1 (the base Unity project and the videos) and the terrain import in Phase 2 are mine. Write the Phase 1 steps with their video links to the outbox, then wait for the "Phase 1 done" item before doing anything else.
+```
+
+**Checkpoint:** CLAUDE.md and HANDOFF.md exist; backups are set up.
+
+**Key rule:** keep the project on the internal drive, never on a USB drive and never inside OneDrive or another synced folder.
+
+### Gather your course photos (do this now)
+
+Once Claude has made the folders, collect every photo you have of the course into the **reference\_photos** folder (`C:\OPCD Projects\[COURSE]\reference_photos`). Claude uses them to match colours, plants, bunkers, buildings and signs, so the more you have, the more realistic the course.
+
+**Best way: you capture, Claude sorts and names them.**
+
+1. Play the video full screen and press **Windows + Print Screen** (or **Windows + Fn + Print Screen**) every time a good shot appears. Each press saves instantly to `Pictures\Screenshots`, with no pop-up and no saving step, so you can grab 50 frames in a few minutes. Also grab the hole-number graphic or tee sign at the start of each hole: it tells Claude where each new hole begins. Drop in any other photos and the scorecard too, under any names.
+2. Then tell your helper the photos are saved and where. The helper sends Claude Code this message to crop, sort and rename them:
+
+```
+Sort my course photos. I've saved screenshots and photos in [FOLDER, e.g. C:\Users\[YOU]\Pictures\Screenshots]. Copy them (never move or delete the originals) into reference_photos, then:
+1. Convert HEIC or GIF files to JPG; keep everything full size.
+2. Crop off black bars, video controls and the taskbar.
+3. Work out which hole each one shows, using the scorecard, hole signs and graphics, the order of the video, and the Google Earth shots once you have them.
+4. Rename them H01_..., H02_... with what they show (tee, fairway, green, drone, lake, bunker), plus plain names for things like clubhouse, signs, bridges and the scorecard.
+5. Drop blurry, dark or duplicate frames; keep the best one or two views per spot.
+6. Put anything you can't place in reference_photos\_unsorted and list it for me.
+7. Write a photo index (file, hole, what it shows) into HANDOFF.md and give me a contact sheet per hole so I can check.
+```
+
+**Even faster with your own video:** if you have a drone video file of the course (your own, or one the owner shared with you), Claude can pull frames straight from it. Tell your helper the file path and to ask Claude to "pull a sharp frame every 2 seconds, then sort them by hole." For YouTube videos, stick with screenshots: downloading the videos themselves goes against YouTube's rules unless the owner allows it.
+
+**If you name them yourself, name each file by hole** so Claude knows what it shows: `H01_tee.jpg`, `H01_green.jpg`, `H07_lake.jpg`, `H12_bunker_left.jpg`. For things that aren't on one hole, use plain names: `clubhouse.jpg`, `sign_hole3.jpg`, `scorecard.jpg`.
+
+**File type:** save photos as **JPG** (or JPEG, the same thing) or **PNG**. Screenshots usually come out as PNG, which is fine. Avoid **GIF**, which loses colour detail, and change iPhone **HEIC** photos to JPG first (on iPhone: Settings > Camera > Formats > **Most Compatible**, or ask Claude to convert them). Keep the full size; don't shrink or compress them.
+
+**Most useful to collect:**
+
+- One or two sunny drone or YouTube frames of every hole (drone shots from high up are best)
+- Photos of signs, bridges, buildings, walls and fences (Claude builds these from photos)
+- The scorecard (tee yardages, ratings and slopes)
+- Optional: a photo of the course's tee marker with a tape measure in it, for custom tee markers
+
+**Saving frames from YouTube by hand (Windows):**
+
+1. Click the gear icon on the video, then **Quality**, and pick the highest (1080p or 4K).
+2. Press **F** for full screen and pause on the shot you want (**Space** or **K**). Use **,** and **.** to step one frame at a time.
+3. Move the mouse off the video so the controls disappear.
+4. Take the screenshot:
+   - **Windows + Print Screen** saves the whole screen to `Pictures\Screenshots` (on some laptops: **Windows + Fn + Print Screen**).
+   - **Windows + Shift + S** (all three keys) lets you drag a box around part of the screen; click the pop-up, then **Save**. If no box appears, press **Esc** to leave full screen first, or open the **Snipping Tool** from the Start menu.
+5. Move it into reference\_photos (or leave it in Pictures\\Screenshots and have Claude sort it with the message above).
+
+**Tip:** to make the Print Screen key open the box every time, go to **Settings > Accessibility > Keyboard** and turn on **"Use the Print Screen key to open screen capture."**
+
+## Phase 1: Getting started (OPCD sections I and II)
+
+**What you'll do:** install the OPCD base Unity project into your course's Unity folder and learn the OPCD basics. The other installs are in Before you begin.
+
+**Steps (You)**
+
+1. **Watch the I and II videos below.** They explain what you're building and how the OPCD web app works.
+2. **Register for the OPCD toolset** if you haven't yet: [Registering for the OPCD Toolset (V4)](https://youtu.be/tPA4ewCLDyk).
+3. **Install the base Unity project** into `C:\OPCD Projects\[COURSE]\Unity` with Unity 2018.2.8f1 through Unity Hub: [Unity Base Project Installation (V4)](https://youtu.be/7IpUbZzvk6k). Claude has already made this folder. Never let Hub upgrade the editor or the project. The first open imports everything and can take a while.
+4. **Apply the clipping-bug fix** right after: [Fixing the Unity Clipping Bug (V4)](https://youtu.be/xlkyHcx7_dM). Everyone needs it.
+5. **Open the project once** through Unity Hub and check the Console shows no missing-script errors. When it's right, the Unity folder holds Assets, Packages and ProjectSettings folders and the project opens without errors. Save and close Unity.
+6. **Tell your helper "Phase 1 done".** The helper sends Claude Code the message below.
+
+*Claude can help:* ask your helper to have Claude check that Unity Hub has 2018.2.8f1 installed before you start step 3. After you say "Phase 1 done", Claude checks the Unity folder (Assets, ProjectSettings) before its report-only check. Until then, an empty Unity folder is normal.
+
+**OPCD videos**
+
+- **I. Intro** (You)
+  - [Welcome](https://youtu.be/Y3j_qO1MAiQ)
+  - [Best Practices](https://youtu.be/fCaFSLjw8Qs)
+- **II. Getting Started**
+  - **D. PC and Software Requirements** (You)
+    - [Software Requirements (V4)](https://youtu.be/Y82IJhR3eDE)
+- **OPCD Web App** (You)
+  - [OPCD Course Building Overview](https://youtu.be/XMBmGQv3w7s)
+  - [Getting Started with the OPCD Web App](https://kommodo.ai/recordings/Ha3G6tBX9O9SjSp9mDZq?onlyRecording=1)
+
+When you've finished these steps, tell your helper "Phase 1 done". The helper sends Claude Code this message:
+
+**Message to Claude Code**
+
+```
+Phase 1 done: I've finished OPCD sections I and II and installed the base Unity project in the Unity folder. First check the Unity folder has Assets and ProjectSettings and tell me if it doesn't. Do a report-only check (change nothing): .NET 4.x scripting runtime; SetMesh and VertexPainter DLLs split correctly between Editor and Standalone; STIX_GRASS_SHADER define only if Stix is installed; Color Space; compile errors or missing scripts in Unity's Editor.log; and the Build Course save location (if GSPro isn't installed on this PC, suggest pointing it at the course's Course Build folder). Ask me whether the clipping-bug fix is applied. Give me a table of results, make any change I approve with a backup, then STOP and wait until I tell you the terrain is imported.
+```
+
+**Checkpoint:** the base project opens with no missing scripts.
+
+**Key rule:** apply the clipping-bug fix right after the base project.
+
+## Phase 2: Lidar, terrain and references
+
+**What you'll do:** get the terrain into Unity and collect everything Claude needs. Needs the base Unity project from Phase 1.
+
+**OPCD videos**
+
+- **OPCD Web App: Lidar and Terrain** (You)
+  - [OPCD Web App: Lidar Tool Section](https://kommodo.ai/recordings/HUw4ckw1YGbWXn40z2IO?onlyRecording=1)
+  - [How to Import LIDAR Terrain Scenes into Unity](https://kommodo.ai/recordings/62tQLint8WGyQvwqVEWf?onlyRecording=1)
+  - [Complete Guide to OPCD Terrain Services and Image Alignment](https://kommodo.ai/recordings/XZcozTtzfjgL1mCIK4Qa?onlyRecording=1)
+
+**Steps**
+
+1. **You:** submit your course in the OPCD web app's Lidar Tool. When it's ready, download the Unity file it sends you (terrain heightmaps plus satellite imagery) and import it into your Unity project as shown in the videos above. There's no separate lidar folder to manage.
+2. **Claude:** checks the imported terrain (and confirms your imagery lines up with the hillshade), notes how Google Earth positions convert to course positions for later phases, researches local native plants, sorts any new photos you've added since Phase 0, and makes a palette sheet from your sunny frames.
+3. **Claude (for tree placement):** the OPCD terrain is bare ground only, so it shows no trees. Claude looks for free public lidar point clouds covering your course (for example USGS 3DEP in the US) to measure tree positions and heights. If none exist for your area, trees are placed from the straight-down Google Earth shots instead. You don't download these yourself; Claude finds them, tells you the size and downloads them after your OK (step 4).
+   - **Two different lidars - your OPCD terrain is never replaced.** The OPCD web app's terrain in Unity stays exactly as imported; Claude only reads it for ground heights. The extra USGS point clouds are downloaded separately (into `Terrain\usgs`) and only used to measure trees, scrub and understory; their maps live in Claude's notes folder, never in Unity.
+4. **Claude (toolkit setup, if you have the OPCD\_Claude\_Toolkit folder):** sets up the toolkit's Python environment, fills in `course_config.json` (terrain size, imagery offset, lidar tiles, Course Build / GSPro / Arborist / GreenKeeper folders) and builds the tree maps with the toolkit's prep scripts. Claude tells you the download size and waits for your OK before downloading, then gives a status every 10 minutes. The download runs in the background while you carry on. At the start of the Arborist phase Claude checks that the lidar finished and the tree maps are built, and builds any that are missing before placing trees.
+
+When the terrain is imported and lined up, tell your helper "terrain imported". The helper sends Claude Code this message:
+
+**Message to Claude Code**
+
+```
+Phase 2. I've imported the OPCD web app's terrain and imagery Unity package and lined up the imagery layers with the hillshade in the OPCD Image Aligner. Don't re-calibrate the terrain, but check the imagery: measure the offset between the imagery and the hillshade at 8-10 features spread across the course (bunker hollows, raised greens and tees, cart path cuts, lake edges). If any spot is more than about 0.5 m off, stop and tell me which way and how far so I can fix it in the Image Aligner before tracing.
+0. If Python or a tool you need isn't installed, ask me before installing it. If Windows security (e.g. Smart App Control) blocks a library, work around it; never change security settings.
+1. Check the imported terrain and imagery (size and position) and write into HANDOFF.md how a Google Earth latitude/longitude converts to a position on the course. Later phases need this for placing trees and objects.
+2. Sort any new photos I've added to reference_photos since Phase 0 and update the photo index. Drone frames are tilted: use them for looks only, never for positions.
+3. For tree placement, look for free public lidar point clouds covering the course (e.g. USGS 3DEP in the US). If found, tell me the download size and WAIT for my OK before any lidar or point-cloud download (resume politely if the server rate-limits), then build ground, surface and canopy height (CHM) maps. If none exist, tell me and plan to place trees from the imagery. Never replace or edit the OPCD web app's terrain or imagery in Unity: the USGS lidar is only for measuring trees and scrub, and its downloads stay in Terrain\usgs and its maps in your notes folder.
+3b. If the OPCD_Claude_Toolkit folder is next to the playbook, use it from now on (its README): set up its Python environment, fill in course_config.json, and use its prep scripts for the lidar tiles (only the tiles that cover the course; state the size and WAIT for my OK before downloading, then give a status every 10 minutes; the download runs in the background while I carry on with the steps that don't need it), the canopy maps (build_chm.py), the OPCD terrain grid (load_terrain_obj.py) and the understory map (build_understory.py). Don't write new code for anything the toolkit already does; tell me if a toolkit command fails.
+4. Research the native plant communities around [COURSE LOCATION] (species, typical heights and colours) and add them to HANDOFF.md.
+5. Make PALETTE_SHEET.png from my SUNNY frames only (not sunset, overcast or backlit): turf, sand, trees, brush, dry grass, reeds, water, sky.
+Stop at the Phase 2 checkpoint and show me the palette sheet and what you found for tree data.
+When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task. Then wait until I tell you "tracing done".
+```
+
+**Checkpoint:** you approve the palette sheet and the tree-data plan.
+
+**Key rule:** make the palette sheet before any planting or colour work.
+
+## Phase 3: Inkscape splining (OPCD section IV)
+
+**What you'll do:** trace the whole course and get a clean .blend back from SVG Jobs.
+
+**This phase is yours.** Trace by hand in Inkscape, as the OPCD videos show; it gives the accurate result. Claude waits while you trace, then checks your tracing and prepares the file for SVG Jobs when you tell your helper "tracing done" (the helper sends the message below).
+
+**OPCD videos**
+
+- **IV. Inkscape - Splining Your Course**
+  - **C. Inkscape Introduction** (You)
+    - [Inkscape Introduction - GUI (V4.1)](https://youtu.be/cpfMI4mUI9U)
+    - [Drawing Paths Correctly](https://youtu.be/47m20FTUkT0)
+  - **E. Splining Your Course** (You) ([playlist](https://youtube.com/playlist?list=PLOHx7fwaLyc9ezDrfE7p8imteQgH0NHey))
+    - [Settings Specific to Splining Golf Holes](https://youtu.be/dwrBmyJUCFE)
+    - [Planning Your Inkscape Organization](https://youtu.be/WHcZ61hF-24) (Claude)
+
+      *Watch it for reference; Claude sets up the layers for you. First save your SVG in Inkscape and close it, so Claude's changes aren't overwritten, then tell your helper. The helper sends Claude Code:*
+
+      ```
+      Set up the Inkscape layers for [COURSE] before I start tracing. I've saved and closed my SVG in Inkscape. My file is [SVG PATH] (the OPCD Image Aligner template).
+      1. Back up the SVG first and check the backup matches.
+      2. Build the parent layers and sublayers the way the OPCD video "Planning Your Inkscape Organization" shows (or, if I give you a finished SVG from a previous course, copy its layer tree exactly: same names, order and styles). Use the OPCD V4 palette colours from Inkscape's OPCD_v4.gpl. Give each hole its own layer (Hole 1 to Hole 18), plus Water, Cart Paths (Concrete) with any sublayers, Practice Putting Green, Surrounding Rough, Deep Rough and Gap Fill (Deep Rough), with the Satellite Imagery layer at the bottom.
+      3. Make every new layer EMPTY. Keep the template's header and Satellite Imagery layer exactly as they are, and move anything I've already traced into the matching layer. Also set the file's export settings so Inkscape's Export panel defaults to a PNG named [COURSE].png in my Unity project's Assets\Terrain Backup folder (use the full path, file type PNG), so I never have to browse for it.
+      4. Before adding layers that may not apply (driving range, neighbourhood, clubhouse lawn and so on), list them and ask me which to leave out.
+      5. No duplicates: each hole gets exactly ONE top-level layer and the hole layers have no sublayers. If you copy from a previous course, look for stray or duplicate empty layers (for example a second "Hole 16" tucked under Surrounding Rough) and leave them out. Remove duplicates by layer ID, not by name, since they share a name with the real layer.
+      6. Build it as a new file first, check it's valid and that Inkscape opens it, then replace my file.
+      7. Show me the layer list top to bottom and note how you did it in HANDOFF.md. Then tell me to reopen the file in Inkscape and check the Layers panel (Shift+Ctrl+L).
+      ```
+    - **Tracing the course (You).** Trace every shape by hand. It takes a while, and the result is accurate. Follow the videos below in order.
+
+      *If the satellite images in Inkscape look blurry when you zoom in on a green or a bunker, have Claude build you a sharper image first.* Claude captures straight-down Google Earth Pro views of the whole course (about 10 cm per pixel), lines them up with your SVG and adds them to your file as a locked layer under Satellite Imagery. It takes about an hour, mostly Google Earth working on screen; you can't use the main screen meanwhile. How it's done: `OPCD_Claude_Toolkit\TRACING_IMAGERY.md`.
+
+      **Claude:** before handing this step to the user, ask whether the images in Inkscape are sharp enough to trace on (zoom in on a green and a bunker). If they say blurry, offer the sharper image below before they start (the helper sends it as an inbox item).
+
+      ```
+      The satellite images in my Inkscape file are blurry. Build me a sharper image for tracing [COURSE]. My SVG is [SVG PATH]. Follow OPCD_Claude_Toolkit\TRACING_IMAGERY.md:
+      1. Tell me how long it takes, and that Google Earth Pro will be on my main screen meanwhile. Ask me to save Inkscape first and to keep other windows (Unity especially) off the main screen.
+      2. Probe the Google Earth imagery dates first. Pick the sharpest date that covers the whole course, use a sharper patch on top where one exists, and tell me which dates you used and how old they are.
+      3. Capture, check every view is Google Earth (status-bar date), line the views up with my SVG frame and check the fit against shapes I've already traced (bunker edges within about 0.3 m).
+      4. Add the images to my file as a new locked sublayer at the top of Satellite Imagery, linked (not embedded), at the exact placement. Don't save my file: I check it and save.
+      5. Note the dates, files, placement and fit in HANDOFF.md.
+      ```
+    - [Tees and Greens](https://youtu.be/cGTGdAsmBT8)
+    - [Bunkers](https://youtu.be/cU4BbEFICZU)
+    - [Surrounding Rough](https://youtu.be/flqMfXFQHuA)
+    - [First Clender Submission](https://youtu.be/AAIVh2SwFEU) (watch only the first 1:24 for how and where to save the file; submitting is now done in the OPCD App, see Step F below)
+
+      **Before you submit, have Claude check for the errors SVG Jobs will catch.** Save your SVG in Inkscape and close it first, then tell your helper. The helper sends Claude Code:
+
+      ```
+      Before I submit to SVG Jobs, check my traced SVG for anything SVG Jobs will reject. My file is [SVG PATH]. I've saved and closed it in Inkscape.
+      1. Back up the SVG first. This is a report-only check: change nothing yet.
+      2. Check every shape the way SVG Jobs does: open or unclosed paths, self-intersections (outlines crossing themselves), duplicate or stacked nodes, zero-size or tiny slivers, duplicate shapes on top of each other, shapes outside the terrain area, fill colours that aren't exact OPCD V4 palette colours (OPCD_v4.gpl), a shape's colour not matching its layer (e.g. a Rough-coloured shape in the Deep Rough layer), shapes in the wrong layer or with no layer, empty or duplicate layers (e.g. a stray hole layer inside another hole), and clipped/grouped/transformed objects that should be plain paths.
+      3. Check the layers are ready to send: every layer I turned off to see the aerial photo is back on, the satellite imagery layer is turned off, and any helper or CHECK layers are removed or empty.
+      4. Don't flag the tiny gap Inkscape's BSpline tool leaves between a shape's first and last node (a few mm); SVG Jobs accepts that. Give me a table of every problem (hole, layer, shape ID, what's wrong) with a marked-up screenshot of each.
+      5. After my OK, fix only the technical problems without moving my traced edges, save the result as [NAME]_checked.svg, run the check again to confirm zero issues, and tell me that file is the one to submit.
+      ```
+
+      *This first submission is a test with only a few holes traced, to catch mistakes early. If SVG Jobs returns no errors, there's no need to download the .blend file yet. Keep tracing the rest of the course, then do your final submission in Step F below.*
+    - [Adding Fairways](https://youtu.be/A4-3GJ3Tnjg)
+    - [Cart Paths](https://youtu.be/CCvxKeP4uwE)
+    - [Water Bodies](https://youtu.be/Rtuu1Wnf6PU)
+    - [Miscellaneous Areas](https://youtu.be/Big8v6cP06s)
+    - [Exporting to PNG and Importing Into Unity](https://youtu.be/yTlsy-RljAc)
+
+      *Keep the Satellite Imagery layer **on** for this PNG export: the PNG goes to Unity with the image in it. The imagery is turned **off** only for the SVG Jobs submission (Step F).*
+    - [Closing Remarks and Next Steps](https://youtu.be/IH5CApxvtI4)
+  - **F. Final Check and SVG Jobs Submission** (Both)
+
+    **1. Final check.** When the whole course is traced, tell your helper "tracing done" and where your file is. The helper sends Claude Code this message to check your drawing against the imagery before submitting:
+
+    **Message to Claude Code** (check my drawing before submitting)
+
+    ```
+    Tracing done. My Inkscape file is at [SVG PATH]. Back up the file first. Then:
+    1. Compare every outline with the imagery: lakes vs the real shoreline, every bunker present and true to shape, greens, tees, fairways and paths. Flag anything missing or more than about 0.5 m off, with a marked-up image per hole. Don't edit my shapes.
+    2. Check the whole file the way SVG Jobs will: open or unclosed paths, self-intersections, overlapping or duplicate shapes, wrong layers, colours not matching the OPCD palette, wrong stacking order. List every problem with its hole and a screenshot.
+    3. Then give me these 4 options, each saying whether the result would pass the SVG Jobs check, and wait for my choice:
+       - Fix all: the technical errors and the missing items. Passes once I've reviewed the added shapes and moved them out of the CHECK layer (a non-empty CHECK layer is itself an error).
+       - Fix missing: only add the missing items. Doesn't pass: the errors remain.
+       - Fix only errors: only the technical errors. Passes right away.
+       - I'll fix everything: change nothing; I fix it all in Inkscape myself. Doesn't pass until I've fixed it.
+       Never move my traced edges. Draw missing items on the sharpest straight-down imagery: cart paths at their real width, tees as smooth pads. Put every shape you add on a CHECK layer for my review. Save the result as [NAME]_checked.svg (my file stays as it is), run the check again, and show me before/after pictures.
+    ```
+
+    **2. Final submission.** Get your SVG ready for SVG Jobs: turn back on any layers you hid while tracing, turn the satellite imagery layer **off**, save, then submit it in **OPCD App > Course Workflow > click on your course > SVG Jobs**:
+    - [Prepping and Exporting Inkscape](https://youtu.be/qx9QzWgwytQ) (You)
+    - [Submitting Your SVG to SVG Jobs](https://youtu.be/fUfMWqviKW4) (You)
+    - **When SVG Jobs finishes:** download its result file from the OPCD web app.
+    - **No errors:** download the returned .blend file into your Blender folder (C:\\OPCD Projects\\\[COURSE\]\\Blender) and carry on.
+    - **Errors:** open the result file in Notepad, take a screenshot of the error text, and attach it in your helper chat. The helper saves it in the course folder and sends Claude Code this message:
+
+      ```
+      SVG Jobs rejected my SVG. The attached screenshot shows the error file opened in Notepad. My Inkscape file is at [SVG PATH].
+      1. Back up the SVG first.
+      2. For each shape named in the error, find it by its ID and tell me which hole and surface it is and what's wrong (self-intersection, open path, duplicate node, overlap, wrong colour/layer).
+      3. Fix only those shapes, keeping their traced outline. Don't touch anything not named.
+      4. Make a before/after image of each fix over the satellite overlay.
+      5. Save as [NAME]_fixed.svg and list every change so I can check it and resubmit.
+      ```
+
+**Tips**
+
+1. Trace lakes to the real shoreline including any reed fringe, every bunker (small ones too) at its true shape, and keep outlines from crossing themselves.
+
+**Checkpoint:** SVG Jobs returns your .blend with no errors.
+
+**Key rule:** fix outline mistakes in Inkscape before SVG Jobs, never later in Unity.
+
+## Phase 4: Blender course build
+
+**What you'll do:** finish every shape, lake, bunker, building and detail in one Blender file, then export once.
+
+**OPCD videos**
+
+- **OPCD Web App** (You)
+  - [OPCD Web App SVG Processing and Blender Import](https://kommodo.ai/recordings/3V1MOKKQldGJMdMuR68d?onlyRecording=1)
+  - [Exporting Your Unity Terrain(s) (V4)](https://youtu.be/ZCdSTCdFfvo) (required)
+- **V. Blender**
+  - **D. Blender Workflow** ([playlist](https://www.youtube.com/playlist?list=PLOHx7fwaLyc-S0IAxBbvpU19gXnvG2bg0))
+    - [Blender Workflow Overview](https://youtu.be/zsqn_ogjeVk) (You)
+    - [Following Your Progress Through SVG Jobs](https://youtu.be/xuqmANPPGJc) (You)
+    - [Fixing Pre-Cut Errors](https://youtu.be/nuZKihQaHcQ) (You)
+    - [Verifying Your Returned Blend Files](https://youtu.be/51VpkLQov_U) (You)
+    - [Intro to OPCD Blender Tools](https://youtu.be/SAOKTBX0o2E) (You)
+    - [Importing Your Terrain OBJ and Conforming Your Meshes](https://youtu.be/SIbfsXyc6o8) (You)
+
+      *Tip: conforming can take a while with no progress bar. Before you click Conform to Terrain, open **Window > Toggle System Console** in Blender to watch it work through the meshes.*
+    - [Importing Your Outer Terrain and Creating Outer Mesh](https://youtu.be/wi1psjNJE5Y) (You)
+
+      *Outer satellite image (Claude, before the build): the outer image can have pure-black areas with no data, which show as black ground on the horizon. Claude backs the image up and fills only those areas with a soft, blurred colour taken from the imagery next to them, with light grain and feathered edges. Then check the far horizons in the GreenKeeper tee shots.*
+    - **Check the tracing lines up with the terrain** (Recommended; Claude checks, you approve)
+
+      *Run this right after conforming. If the satellite image you traced on is a few metres off from the lidar terrain, shapes land in the wrong spot (for example, tee boxes traced on flat ground end up on a slope). Catch it now, before bunkers, water and objects are built on top.*
+
+      ```
+      Check my traced shapes line up with the terrain. Report only, change nothing yet. Back up the .blend first.
+      1. Measure the offset between the traced SVG/meshes and the terrain heights. Use features visible in both: flat tee pads, raised greens, bunker hollows, cart path cuts, lake edges. Check at least 8-10 spots spread across the whole course.
+      2. Tell me whether it's one consistent shift (how many metres in X and Y), a scale or rotation difference, or only in some areas.
+      3. Check where it comes from: the satellite imagery vs the lidar in Unity (Image Aligner), the Unity terrain export, the terrain OBJ import in Blender, or Terrain Smooth.
+      4. Show me top-down overlays (traced outlines over a hillshade of the terrain) for 3 or 4 holes.
+      5. Recommend the fix with the least redo (for example shifting all course meshes by the measured offset and re-conforming, versus moving the SVG and resubmitting to SVG Jobs). Wait for my OK.
+      6. If we fix it in the SVG: once I've resubmitted, re-conformed in Blender and told you "tees are flat", automatically redo the traced picture on the Unity terrain from the fixed SVG (back up first), then show me a screenshot. Don't wait for me to ask.
+      ```
+
+      **If Claude finds an offset:** it's usually one even shift caused by the satellite imagery (the traced shapes sit a few metres off the lidar terrain). Let Claude fix it in the SVG: it moves the imagery and your traced shapes together, backs everything up, and walks you through resubmitting. What you'll do:
+      1. **Inkscape:** open your master nosat SVG (click OK on any links note) and check the tees now line up. Make sure the satellite layer is **off** and every drawing layer is **on** (Deep Rough and Surrounding Rough too), then save and close Inkscape. Optionally ask Claude to run the pre-submit check.
+      2. **SVG Jobs:** submit the nosat file in the OPCD App and download the returned .blend into your Blender folder (replacing the old one is fine; Claude backed it up).
+      3. **Blender:** close the open Blender window without saving. Open the new .blend. The new .blend from SVG Jobs has **no terrain in it**, so you must re-import the terrain before conforming: press **N**, go to the **OPCD Base** tab and click **Terrain Manager > Import Terrain OBJ** (as in the Importing Your Terrain OBJ video). If you're doing the outer terrain now, use **Add Outerplot Mesh**. Before conforming, find the **Terrain** mesh in the Outliner on the right and turn it **on** (click its eye icon). Then **Conform Meshes > All > Conform to Terrain** (open **Window > Toggle System Console** first to watch the progress). When it's done, turn Terrain back **off** to get rid of the z-fighting (the flickering where the terrain and your meshes overlap). (If Conform shows *KeyError: key "Terrain" not found*, the terrain isn't imported yet, or it isn't named exactly **Terrain** in the Outliner.) Check the tees sit flat on their pads, then tell Claude "tees are flat" before you save so it can back up the old file.
+      4. **Afterwards (Claude does this automatically):** the traced picture on the Unity terrain still has the old offset. As soon as you tell Claude the tees are flat, it backs up and redoes that picture from the fixed SVG, then shows you a screenshot. You don't need to ask.
+      5. **Clear out the old .blend so you don't open the wrong one later.** Once the new .blend is conformed and the tees sit flat, the old .blend in your Blender folder (and its matching .blend1, Blender's automatic backup) won't be used again. Tell your helper to send Claude Code: *"The new .blend is working. Move the old .blend and .blend1 from the Blender folder into \_to\_delete and list what you moved."* Then delete that folder whenever you like. Keep Claude's copy in \_recovery\_backups until the course is finished.
+    - **Flatten Tees** (Claude builds; you review)
+
+      *After conforming, tee boxes can follow the slope of the hill instead of sitting level. Real tee boxes are flat, so check them from a low angle. To do it yourself: OPCD Tools > Tees > choose All or Selected > set Flatten Tees Inset (default 2) > Flatten Tees.*
+
+      ```
+      Flatten the tee boxes. Blender is open with my course .blend and the OPCD add-ons. Back up the .blend first.
+      1. Measure every tee pad's slope on a copy of the .blend (Blender in the background, so my open window isn't touched). Tell me how many tees are within a normal golf course tee spec: nearly level, with a 1-2 % fall for drainage (1 % = 1 cm per metre, about 0.6 degrees). Show a table (typical slope, steepest, within 1 %, within 2 %, over 2 %). If tees are outside that spec, say so plainly and recommend the fix.
+      2. Test the fix on the copy: OPCD Tools > Tees > Flatten Tees (All), default Flatten Tees Inset 2, so each pad is level with a smooth edge into the grass. Don't move or reshape the tee outline. Show the same table after the fix, plus before/after side views of the most tilted tees. Check there are no gaps, cliffs or crowns at the edges; suggest inset 3 for any tee still over 2 % or with a steep bank.
+      3. Then give me the two ways to apply it and wait for my choice:
+         - I'll click it: N > OPCD Tools > Tees > All > Flatten Tees Inset 2 > Flatten Tees (Window > Toggle System Console shows the progress); then I check a few tees from a low angle and save.
+         - You do it: I save, then close Blender; you run the same tool on my .blend in the background (after the backup); then I reopen it and check.
+      4. Note the inset used and the before/after numbers in HANDOFF.md.
+      ```
+    - [OPCD Bunker Tools](https://youtu.be/oP-u0U_us_g) (Claude builds; you review)
+
+      *Claude builds every bunker the same way (same lip, edge strip and depth settings). After it's built, if you want a particular bunker different (deeper, a steeper face, a pot bunker, a softer lip), tell Claude which one and it redoes just that bunker.*
+
+      **The panel settings Claude uses** (OPCD Base tab > Bunkers; the labels are as they appear in the panel):
+      1. In the Outliner, turn the **Terrain** mesh **on** (eye icon) for this step only. Apply Bunker Depth Settings first lays each bunker back onto the object called Terrain, the same way Conform does, then digs the sand down from there.
+      2. Set **Selection: All**, **Edge Profile: Concave**, **Lip Depth 0.05**, **Inner Depth 0.04**, **Bunker dig steepness 1.00**, **Bunker interior dig depth 0.25** (0.25 gives about 0.65-0.8 m, like real bunkers).
+      3. Click **Apply Bunker Depth Settings**. Window > Toggle System Console shows the progress.
+      4. The tool switches Selection back to Selected, so set **Selection: All** again. Under Vertex Paint Options choose **Clean**, then click **Apply Bunker Vertex Paint**.
+      5. Turn **Terrain off** again (no flickering), check a few bunkers, then save.
+      6. Don't click Flatten Base or Add Pot Wall; they're only for individual bunkers.
+
+      ```
+      Blender is open with my course .blend and the OPCD add-ons. Back up the .blend first. Use the OPCD Bunker Tools on every bunker, all with the same settings: lip and edge strip, sand set below the grass, depth and lip matching real bunkers (Google Earth shots in reference_photos). Build and check on a copy in background Blender first, so my open window isn't touched. Check point by point that no bunker crowns above the grass or leaves gaps at its edge. Also widen the fairway and green blend ribbons to about 0.75 m (don't lift them); there's no OPCD button for this, so tell me before writing a script. Show me a few bunkers close up and top-down next to Google Earth before anything goes into my file. Then give me the two ways to apply it: I click it (use the panel labels exactly as in the steps above, including Terrain on during the apply), or I save, then close Blender and you run it on my file in the background.
+      ```
+    - [OPCD Water Bases](https://youtu.be/PJSvcgPwsc0) (Claude builds; you review)
+
+      **Claude, before building:** ask whether the course has any waterfalls or cascades on any lake or pond, and check every traced lake for parts at different water levels (lidar or Google Earth heights). A lake shape that holds two levels (for example an upper and a lower pond joined by a waterfall) can't get a single water level. If there's a waterfall, tell the user the levels and the drop, then give the two ways to handle it and wait for their choice:
+      - **Split it in Blender (no resubmission):** Claude cuts that lake mesh into upper pond, cascade and lower pond inside the .blend (on a copy first), and each pond gets its own water base at its own level.
+      - **Retrace in Inkscape:** the user traces the upper pond, the lower pond and the cascade as separate shapes, resubmits to SVG Jobs, and redoes conforming, tees and bunkers.
+      The waterfall itself is built later, in the "Waterfalls and cascades" step after Water Planes.
+
+      ```
+      Back up the .blend first. For every lake, read Google Earth spot heights at the shore and inland (ignore water and treetops) and set the water level just under the lowest grass. Build the water bases with the OPCD tools: keep the original terrain (never lower the shore), cut a gentle bank (no steeper than ~30 degrees at the waterline), and paint the bed as grass down to the water so there's no beach, dark lip or hard line. Report each lake's level and how far water spreads past its outline, and show me each lake before saving.
+      ```
+
+      **How Claude builds it**:
+      - OPCD Base > Water Bases with **Selection All, Edge Profile Convex, Lip Depth 0.02, Inner Depth 0.1, Water dig steepness 2, Water interior dig depth 1.5**, then Apply Water Depth Settings and Apply Water Vertex Paint **Clean**. Always set these values; the defaults dig far too deep. Don't use Flatten Base.
+      - Check each lake on a copy: level = lowest rim − 0.05 m (what Add Water Plane uses), deepest point 1.5–3 m, bank at the waterline 25–30°, no dry bed inside the outline.
+      - **Two-level lake (split in Blender):** cut the lake mesh at the neck between the two ponds (the narrow part where the outline drops), not by height alone. Name the pieces `…a_Water_Base_Lake…` (upper), `…b_Water_Base_Lake…` (lower) and `…c_Water_Base_Cascade…` (no "Lake", so the water tools skip it). After Apply Water Depth Settings, join each pond's edge back to the cascade piece at that pond's level and raise the upper pond's shore next to the falls to its level.
+      - Show a top-down depth map on the aerial and side views before applying.
+    - [OPCD Water Planes](https://youtu.be/BKVX2EdJ_eU) (Claude builds; you review)
+
+      ```
+      Build the OPCD water planes for every lake at the levels we set, reaching just under the bank all round with no gaps and not covering any grass. Keep "WaterPlane" in each object name. Show me each lake from a low angle before saving.
+      ```
+
+      **How Claude builds it:** OPCD Waterplanes > Add Water Plane per lake (Selected), Outset 2.0 m, or 0.5 m where a bank drops away. Then delete plane faces outside the lake mesh wherever the ground (or a cascade) is lower than the water, so water never lies on land. Check: the plane's outer edge is under the bank all round, nothing below the water past the outline.
+    - **Waterfalls and cascades** (optional, only if the course has one; Claude builds; you review)
+
+      *Built after the water planes, like the other objects. Test moving water and spray in a GSPro build; if they don't show, keep the waterfall as a still, painted cascade.*
+
+      **No waterfall or cascade on your course?** Skip this section and go to the next one, OPCD Object Placement – Bulkheads. (Claude: if the user said at Water Bases that there are none, say so and offer the skip.)
+
+      **Claude, before building:** first give the user the option to send photos of the waterfall (front, side, from the green and from the fairway; web photos are fine as reference). List the photos already in reference_photos and say what they show. Wait for the photos (or "use what you have"), save them as `H##_waterfall_photo#_<view>` in reference_photos, say what they show (tiers, streams, rock, plants), and only then ask whether to build the waterfall.
+
+      ```
+      Build the waterfall at [HOLE / LAKE] from my photos in [PHOTO FOLDER] (attached). Back up the .blend first.
+      1. Measure the upper and lower water levels and the drop (lidar, or Google Earth heights), and the cascade's width and position from the straight-down imagery.
+      2. Count the tiers in the photos and build the rock steps between the two levels with the OPCD object tools, at real size and with the rock colour from the photos. Give each tier a thin sheet of water on its ledge and a vertical falling-water face, and keep "WaterPlane" in the names of the water parts.
+      3. In Unity: a moving water material on the falling faces, foam where it meets the lower pond, and rock prefabs around it as in the photos. Test it in a build and tell me what GSPro shows.
+      4. Show me the waterfall from a low angle next to the photos before saving.
+      ```
+
+      **How Claude builds it**: the lip is the cascade mesh's edge joined to the upper pond and the toe the edge joined to the lower pond. Between them: stepped sandstone tiers at the heights seen in the photos, any planted islands or split streams the photos show, lip slabs and bank blocks where the 10 cm aerial shows them. Water: `Spline …FallsSheet WaterPlane` (thin sheets on the ledges) and `Spline …FallsFace WaterPlane` (falling faces, with UVs running downward for a scrolling material in Unity). Lower the cascade bed and any pond bed under the rock (never raise), so nothing pokes through. Then compare low-angle renders with each photo and a top-down overlay on the aerial.
+    - [OPCD Object Placement - Bulkheads](https://youtu.be/3S_MVnyhg4w) (Claude builds; you review)
+
+      *This step can take a while, depending on how much detail you want. Claude builds it, and will most likely do a few rebuilds and fixes before it's perfect.*
+
+      **No bulkheads or retaining walls on your course?** Skip this section and go to the next one, OPCD Object Placement – Bridges. (Claude: first list what the reference photos show; if they show no walls, ask whether the course has any and offer the skip.)
+
+      ```
+      Build the bulkheads (retaining walls) from my reference photos in [PHOTO FOLDER] (I've attached the ones that show them). Back up the .blend first. For each one, find it in Google Earth, read accurate coordinates for both ends and along its edge (top-down, north-up), convert them to course coordinates with the Google Earth-to-course conversion in HANDOFF.md, and place it with the OPCD object tools at that exact position. Match its height, material and colour to the photos. List each bulkhead with its hole and coordinates, and show me close-ups next to the photos before saving.
+      ```
+
+      **How Claude builds it:**
+      - Find the walls: scan every reference photo, then confirm each one on the aerial and in the lidar (a step of 1 m or more along a mesh edge). Ask the user which hole a photo is from if it isn't clear.
+      - Wall line = the top edge, taken from the course mesh edge (tee, cart path or lake rim), with the low side found from the lidar. Build it with OPCD Bulkheads > **Stone Wall** (Add Bulkhead to Selected on that edge line; the 3 m piece hangs down from the line, its face on the low side).
+      - Wall top: level with the tee or green it holds up, then following the slope down (never rising again); smoothed. A low lake edge sits 0.3–0.7 m above the water.
+      - A tall natural or cut face (more than about 3 m, like a pad edge): build a rock skin that follows the visible course mesh from the top edge down to where the slope eases below about 40°, 0.1 m in front of it, StoneWall material.
+      - Show close-ups next to each photo and the wall lines on the aerial.
+      - **Rock walls, order of work:** reshape the ground into a face at the grass edge first, then build a short test section (about 5 m) and get its overall shape approved, then roll out, and only then polish details (flicker, rock tips, caps).
+      - Rock walls holding up a tee, green or pad edge (rock top level with the grass):
+        1. Find them: a lidar step of 1 m or more at the grass edge; each run starts and stops where the step does. The user marks the runs on a screenshot (red = rock wall, yellow = fence). Note which way the screenshot faces (Apple Maps is often south-up).
+        2. Ground: the course mesh softens walls into wide banks. Use the lidar's shape dropped by the lidar-to-course offset measured on flat pads or greens nearby (usually about 0.5-0.65 m), never the raw lidar height. Keep the grass edge, tees and greens exactly as they are; fill the soft shoulder up to a crisp edge and lower the foot to the lidar shape, never above the old course mesh. Build the rock on that face, never on the softened slope.
+        3. Height check: under thick scrub the lidar foot often reads too low. Check the face height against an oblique photo (Bing Bird's Eye, Apple Maps 3D or a flyover frame) using the 0.6 m fence or a cart for scale, and raise the foot to match.
+        4. Rock: tightly stacked, slightly flattened boulders 0.32-0.69 m in flat courses about 0.32 m apart, overlapping; face about 77-80 degrees and about 1 m deep from above; top course level with the grass (no lip); ends taper down into the slope; near-black gaps with dark grey-brown tones (about #5b5751 to #74705f); no grey backing visible between rocks; keep the rock bottoms whole at the foot. Roughly 45,000 triangles per 100 m.
+        5. Fence on top: 0.6 m high, 0.09 m square posts about 2.15 m apart, rails at 0.27 m and 0.52 m, weathered grey-brown, 0.2 m in from the edge, posts vertical, rails following the ground.
+        6. Checks: hole scan, a ray scan of the face (rock seen first, no ground showing), all posts in the ground, cross-sections before and after, and a render from the same angle as the oblique photo. Blender's preview draws rock lighter than it will look in Unity.
+      - Rock walls round a raised tee pad:
+        1. The user draws the wall top on a straight-down render of the area; Claude converts the drawing to ground positions through the render camera and shows it back on the same view before building.
+        2. Flatten the pad first: tee, rough, deep rough and the strip out to the cart path all raised to the levelled tee height, out to the drawn line (never change the tee itself).
+        3. Vertical face right on the line, from the pad edge down to the ground; no rock more than about 0.35 m outside the line (a thin band from above, no toe).
+        4. A near-black skin just behind the rocks, so no grass shows between them.
+        5. A foot strip sloping about 0.3 m down to the old ground over 1 m; the foot never above the old ground.
+        6. No wall where the ground outside is at or above the pad.
+    - [OPCD Object Placement - Bridges](https://youtu.be/CV7EdOyJkCI) (Claude builds; you review)
+
+      *This step can take a while, depending on how much detail you want. Claude builds it, and will most likely do a few rebuilds and fixes before it's perfect.*
+
+      **No bridges on your course?** Skip this section and go to the next one, OPCD Object Placement – Everything Else. (Claude: first list what the reference photos and aerial show; if there are no bridges, ask whether the course has any and offer the skip.)
+
+      ```
+      Build the bridges from my reference photos in [PHOTO FOLDER] (attached). Back up the .blend first. For each bridge, read accurate Google Earth coordinates for both ends and its centre line (top-down, north-up), convert them with the Google Earth-to-course conversion in HANDOFF.md, and place it with the OPCD object tools at that exact position, lined up with the cart paths at both ends. Match length, width, deck height, railings and colours to the photos. List each bridge with its hole and coordinates, and show me each one next to its photo before saving.
+      ```
+
+      **How Claude builds it:**
+      - **Find every bridge:** cart paths tagged as bridges in OpenStreetMap, places where the lidar surface stands 1.5 m or more above the ground along a cart path, the photo scan, and ask the user (holes between which there's a bridge). Confirm each on the 10 cm aerial.
+      - **Measure first and tell the user:** ends, length, width (aerial), deck height and arch (lidar surface), ground or road underneath (lidar ground), and the cart path heights where it should meet the bridge (conformed path meshes).
+      - **Canyon bridges where the path stops at each bank** (for example a steel truss): ends snapped to the cart path ends; deck straight between them at the path heights; truss sides, grate deck, guard rails and abutments as in the photos (the OPCD types are wood/stone only, so build the truss from simple members). Lift only the last metre or so of path to meet the deck.
+      - **Overpass where the traced path dropped across a road**:
+        1. The cart path mesh itself becomes the deck surface (one continuous mesh, no seam, keeps its keyword). Restore the original conformed path there first.
+        2. Deck ends at the height of the paths they join, smooth arch to the real crown (lidar), no steeper than about 1 in 10; ramps of 1 in 10 or gentler beyond the ends until they meet the original path (raise only).
+        3. Remove the path's grass edging strips on the deck; curbs, railings and deck slab follow the path's real edges, including the curved ramps. Deck slab top 0.12 m under the path, starting just inside each deck end.
+        4. Build up the visible grass/rough meshes under the ramps and behind the walls (1:2 side slopes). Never raise anything between the abutment faces, and never touch the hidden Terrain mesh.
+        5. Fill the gap left in the road and rough where the path used to cross (SVG Jobs cut them around the path): take the original path strip only within about 7 m of the bridge line, at its ground heights, and merge each piece into the neighbouring road / rough / deep-rough mesh (its material, smooth shading, vertex colours; weld only next to the fill).
+        6. Stone abutments 1.8 m behind the road edges, wing walls 2.5 m thick retaining the embankment, tops holding high and then dropping along the slope as in the photos; StoneWall material.
+      - **Checks before showing the user:** cart-path edges covered by another surface anywhere on the course = 0; holes under the bridge (no road/grass above the Terrain) = 0; Terrain more than 8 cm above the road/grass = 0; side profile along the path; views from both ends, the user's photo angles and top-down next to the aerial.
+    - [OPCD Object Placement - Everything Else!](https://youtu.be/9PDlfDg-9vs) (Claude builds; you review)
+
+      *This step can take a while, depending on how much detail you want. Claude builds it, and will most likely do a few rebuilds and fixes before it's perfect.*
+
+      **This is the time for any extras you want on the course:** a clubhouse, cart barn, starter station, hole signs, or anything else. Tell Claude what you want and send photos of each. **If you don't want any,** the Blender building work is finished: the only Blender step left is saving and exporting to FBX (next section), and then it's on to Unity. (Claude: ask this at the start of the step and give both options in the message.)
+
+      **Two ways to do the extras (Claude: offer both at the start of this step):**
+      - **Let Claude do it all (fastest):** Claude surveys the whole course (fences, rock walls, missed cart paths, dirt roads, ditches and buildings), shows you one whole-course map with everything to review in yellow, builds what you approve in batches, and sends you a render tour at the end. Expect a round or two of fixes - you mark anything wrong on the map or a render and Claude fixes it.
+      - **One thing at a time (most control):** you pick one extra, mark it on a screenshot (which hole and where on the hole), plan it in the helper chat, and Claude builds and shows it before moving to the next. Slower, but each piece is right first time more often.
+      You can mix them: let Claude do the fences and paths in one go, then do buildings and rock walls one at a time.
+
+      *Checking buildings in Blender: switch the view to **Material Preview** (hover over the 3D view, press **Z** > Material Preview, or click the third round shading button at the top-right). In the default Solid view everything is plain grey, so windows, doors and colours seem to be missing. They're there: Claude builds them as coloured panels on the walls. Stone, stucco and other textures come later in Unity.*
+
+      **Tip: plan detailed extras in your helper chat first.** For anything detailed (a clubhouse or other building, a bridge, a waterfall), send your photos to the helper chat and say what the extra is, which hole it's on and where on the hole (by the tee, along the fairway, by the green, and so on). If you don't say, the helper chat asks. It then lists what the photos show (shape, roof, colours, doors and windows, stairs and other stand-out details, and what can't be seen), settles what to leave out (umbrellas, tables and other props go in Unity) and asks you anything only you know. Then it writes one complete start request for Claude Code, so the first build is much closer and the review rounds are shorter. For simple extras (a sign, a bench, a small shed), it sends the request straight away.
+
+      **How Claude builds extras:**
+      - **Buildings:** footprint from the lidar roof outline checked against the 10 cm aerial; a face-by-face detail inventory from the photos (walls, roofs, doors and windows, stairs, railings, colours) approved before building; renders from the same angles as the user's photos. Build only details the photos show. When it's unclear which stairs or details the user means, ask for a marked photo.
+      - **Ground contact:** the lidar ground sits about 0.5-0.6 m above the course surface. Measure that offset and put every building, stair, pier, post and wall on the course surface, never on raw lidar heights. Cut walks or grass down about 5 cm under stair treads so no step is buried.
+      - **Flat concrete slabs and pads:** traced from the aerial, about 1.5 cm above the ground in the middle and 4 mm at the edges so no edge thickness shows; a pad that meets a cart path uses the path's own traced edge (no notches or grass between).
+      - **Wall and fence ends:** stop exactly at the user's mark and step down into the slope; no square ends.
+      - **Whole-course fence finder:** look for fences by eye on close-up aerial tiles about 100 m across (about 12.5 cm per pixel); don't use lidar or automatic line scans for fences. Snap fences beside a path to the TRACED path edge, 0.5 m off it (on the scrub side unless the pictures say otherwise), following every bend and the slope, posts vertical, never on the path; if there's a fence on both sides of a path, build both. Fences along a grass edge go 0.3 m into the deep rough from the traced edge. Label each candidate sure or maybe, and hold and list anything unclear for the user. A double dark line right on a path edge is a fence candidate (two rails), not a curb shadow. A narrow light line hugging a path edge with no dark shadow beside it is a concrete drainage channel, not a fence; rock edging isn't a fence either.
+      - **Fence types:** ask the user which fences are chain-link. Range, lake, highway and boundary fences are often 8 ft (2.44 m) chain-link: galvanised posts about 3 m apart, a top rail and a see-through diamond mesh (a cutout material in Unity). Everything else is wood post-and-rail.
+      - **Review maps:** one whole-course overview plus quarter crops and a Google Earth KML. Items to review go in thick YELLOW with their ids; built wood fences CYAN, chain-link light grey, rock walls and edging ORANGE. Every review image gets the whole-course locator inset.
+      - **Missed paved paths:** traced from the aerial's paving edges, joined exactly to the traced path stubs, concrete or asphalt to match the aerial, with a blend strip and the ground cut cleanly under them.
+      - **Dirt roads and tracks:** survey the whole course, then the user picks which to build (skip the maybes unless they say otherwise). Build only roads with ruts or tracks leading somewhere; for a tan band hugging a tee or green edge, ask the user first. Light tan dirt 3 cm above the ground with a 0.12 m blended edge, at most 5 m wide, outlines clipped against each other, marked no-planting for Arborist, and named so Unity doesn't treat them as cart path. A dirt road never touches a green, collar/fringe or tee box: keep at least about 1 m of rough between the dirt and any green, collar or tee edge (blend strips included), check every built road against those meshes, and trim and repatch the rough where it's closer. A dirt road running beside a fence gets no fence opening unless the user asks; keep it at least 0.6 m outside the fence.
+      - **Concrete drainage ditches:** a U channel with flush lips, its depth tapering to nothing at the ends, plus an inlet box. Build a short test section first and render it next to the user's photo. In Unity the terrain is lowered along the ditch centre line.
+      - **New flat meshes face up:** before export, check every flat mesh built by script (dirt roads, added path pieces): its average face normal must point up. Flip any that don't.
+      - **Surface word in every new name:** give every new object an OPCD surface word in its name so Set Mesh Materials gives it a material, collider and physics, or give it a collider and physics material by hand after Set Mesh.
+      - **Faces point outward:** Blender shows both sides of a face, but Unity and GSPro hide the back, so an inward-facing wall looks solid in Blender and see-through in the game. Every single-sheet wall, window, door, trim, rock face, wall backing sheet and edging stone must face outward. Never run recalculate-normals on loose single sheets: it can't tell which side is out. Set their direction from the building's centre or by which side the golfer sees, and turn a whole sheet, not only the faces a test flags (a half-turned sheet looks patchy). Closed pieces (stones, beams) must have positive volume.
+      - **Undersides:** roofs, caps and umbrellas seen from below need an underside. If the roof sheet isn't flat, triangulate it first and copy the same triangles about 2 cm lower, or the underside pokes through. Thin see-through items (chain-link) use a two-sided material; other thin sheets seen from both sides get a reversed copy of just those faces.
+      - **Every batch (additions and removals):** built on a copy, checks plus a review agent, a backup before writing, then a line in HANDOFF.md and ROLLBACK.md naming the backup folder.
+      - **Render tour at the end:** a straight-down and a high oblique view of the whole course, then a golfer's-eye view (1.7 m) and a low oblique (about 15 m) of every extra, each with the locator inset, plus one labelled contact sheet.
+
+      *How Claude builds a small building (Claude):*
+      - *Positions from lidar when the photos are tilted. In 3D or slightly tilted imagery a roof leans 1–2 m away from where it really is. Take the centre, footprint and roof heights from the lidar (height above ground) and keep only low, ground-level things (pads, boxes, path notches) from the straight-down aerial. Check the lidar against a building whose position you already trust.*
+      - *Ignore roof "ghosts." 3D imagery often smears a dark copy of a roof onto the ground or a path next to it. If the lidar shows no height there and the older aerial shows bare ground or path, it isn't a second building, so don't build it.*
+      - *Level the pad by raising the ground, never lowering it. Set the floor at the uphill ground height. Raise the grass under the pad to that level, keep a 0.25 m flat edge, and blend it back to the old ground over about 2 m, widening to about 3 m on the downhill side so it doesn't read as a mound. Keep the blend narrow next to cart paths. Use the slab method: 1.5 cm above the ground, thinning to 4 mm at the edge, with a skirt into the ground. Small things beside it (boxes, concrete strips) sit on the graded ground, and a strip joining a path ends exactly at the traced path edge.*
+      - *A box or anything else that is fully visible from straight above can't be under the roof. Place it just outside the roof edge.*
+
+      ```
+      Build the remaining course objects from my reference photos in [PHOTO FOLDER] (attached): clubhouse and course buildings, shelters, fences, hole signs and any other structures the photos show. Back up the .blend first. For every object, read accurate Google Earth coordinates (top-down, north-up): building corners, fence start/end and bends, sign and post positions. Convert them with the Google Earth-to-course conversion in HANDOFF.md and place each object at that exact position, at real size, with heights, colours and details matched to the photos. Trace the garden beds and walkways around the buildings. With my OK, add OpenStreetMap houses near play, each inside its lot, with fences on lot edges that face the course. List my rock placemarks ([KML PATH]) for Unity prefabs; don't model rocks. Give me a list of every object with its coordinates, and screenshots per hole next to the photos, before saving.
+      ```
+
+      **Last: a whole-course look-over (Claude; you approve).** When the extras are done and before saving and exporting, have Claude go over the entire course for anything that doesn't look right: stray or unexplained objects (odd shapes, leftover blocks), things floating or buried, holes or gaps in the ground, and anything that doesn't match the aerial or your photos.
+
+      ```
+      All the Blender building is done. Before the FBX export, look over the WHOLE course for anything that doesn't look right. Back up the .blend first. Report only, change nothing yet.
+      1. List every object that isn't a traced OPCD mesh (buildings, walls, bridges, signs, posts, props, helpers) with its name, what it is, where it came from (inventory, photo or lidar) and its position. Flag anything you can't explain: leftover test pieces, placeholders, duplicates, stray cubes.
+      2. Check for objects floating above or sunk into the ground, gaps or holes in the ground, overlapping or flickering surfaces, and anything outside the course area that shouldn't be there.
+      3. Compare every object with the aerial and my photos, and flag anything in the wrong place or not supported by them.
+      4. Run the review agent on top-down and low-angle views of every hole and the clubhouse area.
+      5. Give me a table (hole/area, object, problem, suggested fix) with a close-up of each, and tell me to switch Blender to Material Preview before I look. Fix only what I approve.
+      ```
+
+      **Then: the facing check (Claude; you approve).** Do this before the first export and after any change to a building, wall or edging.
+
+      ```
+      Check every object named "Planted" (buildings, walls, rock faces, edging, fences), including the biggest ones, for faces that point the wrong way. From outside, at golfer height and from above, cast rays that ignore back faces, as the game does, with the ground and the other course meshes blocking the view. Check closed pieces for negative volume. List each object as confirmed, false alarm or clean, with areas. On a copy, fix only the confirmed ones (face direction only: never shape or height), re-run the check, render before and after with back faces hidden, and run the review agent. Report before saving.
+      ```
+    - [Saving Blend File and Exporting Your Meshes to FBX](https://youtu.be/lSjsBKpLRi0) (Claude prepares; you approve)
+
+      ```
+      Before export: back up, hide Outer, Terrain and helper collections, fix self-intersecting faces, triangulate faces with more than 4 points, close cracks between meshes, check every flat mesh faces up, check every wall, window, trim, rock face and edging piece faces outward (the facing check above; never recalculate normals on loose single sheets), and check every object keeps its OPCD surface keyword. Report what you fixed, then save and run OPCD Batch Export once after my OK.
+      ```
+
+**Tips**
+
+1. Keep the original lidar ground; never lower shore terrain to fit a lake. Shape terrain with the Blender tools, not Unity brushes.
+2. Set each water level just under the lowest grass on its shore, using Google Earth spot heights.
+3. Cut lake beds with a gentle bank and paint them as grass to the water, so there's no beach, dark lip or hard line.
+4. Build every bunker with the OPCD Bunker Tools (lip and edge strip, sand below the grass).
+5. Widen fairway and green blend ribbons to about 0.75 m. Don't lift ribbons; keep them on the ground.
+6. Buildings, houses, fences and signs from Google Earth and your photos. Rocks: you mark them as Google Earth placemarks.
+7. Keep OPCD's surface keywords in every object name (Green, Tee, Bunker, Fairway, Rough, Deep, Concrete, Pinestraw, Semi, Water\_Base\_Lake, WaterPlane, Custom2, Blend).
+8. Last: fix self-intersections, triangulate faces with more than 4 points, close cracks, run the facing check, hide helper collections, save, and batch export once.
+
+**Checkpoint:** each lake and hole matches Google Earth; you approve before export.
+
+**Key rule:** keep the OPCD surface keyword in every mesh name, so Set Mesh Materials finds it.
+
+## Phase 5: Unity import and setup
+
+**What you'll do:** bring the course into Unity, set materials and build it.
+
+**Hard rule: the order below is fixed.** Build Course and Arborist never start until every Phase 5 step before them is done, or recorded as skipped by you. The steps are:
+1. Set Mesh checks
+2. Camera fix
+3. Post processing and turf colour
+4. The "did you miss anything" checkpoint
+5. Terrain sync
+6. Vertex painting and lake edges
+7. Water plane
+8. 3D grass
+9. Custom tee markers
+10. The pre-build checks
+
+Claude says which step it's on in every report.
+
+**OPCD videos**
+
+- **VI. Unity**
+  - **C. Importing your Meshes Into Unity** (Claude)
+
+    *These videos (down to Set Mesh Material Themes) are for reference only. Claude does these steps for you with the message under Set Mesh Material Themes.*
+    - [Importing Your FBX Files Into Unity](https://youtu.be/pnl6VKkRXSI)
+    - [Adding Your FBX Files to Your Scene (11/2025)](https://youtu.be/i19x-iPTfRc)
+    - [Fixing Z-Fighting](https://youtu.be/_njYXoveqHg)
+  - **D. Setting Mesh Materials** (Claude)
+    - [Set Mesh Material Tool Intro](https://youtu.be/hkQi23vCgWw)
+    - [Set Mesh Material Themes](https://youtu.be/4ivh1MKOrcI)
+
+      ```
+      I've exported my course FBX files from Blender into the Unity project's Assets/FBX folder. Back up the Unity scene and project first, then do these OPCD video steps for me:
+      1. Import the FBX files with the import settings from "Importing Your FBX Files Into Unity".
+      2. Add them to the scene as "Adding Your FBX Files to Your Scene" shows (position and hierarchy).
+      3. Fix z-fighting on the inner terrain: turn its Draw off and its collider off. Keep the Outer terrain GameObject active and drawn: it is the land beyond the course. (Drawing the inner terrain 2 m lower is only a short-term test for gaps. If you try it, turn Draw off again before the final build.)
+      4. Run the Set Mesh Material tool. Show me the available themes and let me pick one before applying it.
+      5. Check physics materials (sand, pinestraw, water and liners) on every bunker and lake.
+      6. Make lake bed edges and blend ribbons the rough's grass colour; fairway ribbons rough-to-fairway.
+      Show me each hole in Game Mode next to Google Earth. Don't save the scene until I've looked, and add the steps to HANDOFF.md.
+      ```
+
+      **Set Mesh Materials by script (the standard way).** Claude runs Set Mesh Materials itself, with Unity closed, using the toolkit's `prep\ClaudeSetMesh.cs` (method `ClaudeSetMesh.Run`, batch mode).
+      - It calls the OPCD window's own steps in the same order:
+        1. Opens the window (this adds the blend components).
+        2. Loads the theme you picked, with the window's Outer Terrain option off (a Set Mesh setting only; the Outer terrain object in the scene stays active) and the Blend Configuration as loaded.
+        3. Replaces the materials.
+        4. Saves your theme as \[COURSE\]\_v4\_default and makes it the active one. The Save box is done directly.
+        5. Ignores the satellite warning.
+      - Then it puts back Claude's custom materials and checks every mesh for a material, collider and physics material. Claude then fixes the leftovers:
+        - meshes facing down;
+        - names Set Mesh skips (they get a collider and physics material by hand);
+        - second material slots still holding a Blender colour.
+      - Claude shows you each hole before anything else is done.
+      - Back up first: the scene, `Assets\Resources\OPCDThemes` and `Assets\Resources\Materials`.
+
+      **Set Mesh Materials by hand (only if the script can't run).** Claude does these clicks itself with computer use, or opens the window for the helper chat. The settings:
+      1. Open **GSP > SetMeshMaterials v4**. Choose a theme in the theme box at the top (v4\_default, v4\_lush or v4\_satellite; **v4\_default** if you leave it to Claude). Click **Load Theme**. Leave **Using Outer Terrain** unticked unless you've built the outer mesh.
+      2. Under **Blend Configuration**, set each "Blends To" so it matches the traced blend ribbons. For example, if the fairway ribbons run fairway-to-rough, set **Fairways Blend To: Rough**. Claude reads the ribbon names from the meshes.
+      3. In the **Hierarchy**, click **OPCD Meshes**, then click **Replace Materials**.
+      4. **WARNING: "SETMESHMATERIALS will overwrite ALL splines of each type with the chosen Theme materials…"**: click **Continue**. That's safe on the first run (see the warning below).
+      5. **Save OPCD Theme** window (folder `Assets\Resources\OPCDThemes`, name "NewOPCDTheme"): rename it to **\[COURSE\]\_v4\_default** and click **Save**. Never overwrite the stock v4 themes.
+      6. **WARNING: "A Satellite Overhead Image has not been set in the Satellite Texture Slot…"**: click **Ignore** if the outer mesh isn't built yet. If it is, click **Cancel** and set an overhead image that lines up with the lidar terrain, plus the Terrain Size.
+      7. Wait for Replace Materials to finish: the plain Blender colours turn into turf textures. Don't save the scene yet.
+      8. Claude checks every mesh got its material and collider, checks the physics materials, and shows you each hole before you save.
+    - [Set Mesh Material Tweaks and Replacement](https://youtu.be/9fyQLj6nnyQ)
+    - [Game Mode and First Performance Check](https://youtu.be/R_mJAl8rxdk)
+
+      **Camera fix: put the Game Mode start camera on the course (Claude step, before the first Play).** The base project's **Main Camera** starts wherever the template left it, often off the course or under the ground. Claude:
+      1. Stops Play mode first, because changes made during Play are lost.
+      2. Selects **Main Camera** in the Hierarchy.
+      3. Sets its Transform to stand **behind hole 1's back tee at golfer height, looking down the hole**:
+         - **Position:** x and z = the back tee's centre; y = the tee surface height + 1.7 m.
+         - **Rotation:** X ≈ 5 (slightly down); Y = the compass direction from the tee to the green, so Unity yaw = atan2(dx, dz); Z = 0.
+      4. Checks the **Camera Preview** shows the hole, and lets you save the scene.
+
+      Claude reads the tee and green positions from the course meshes.
+
+    **Warning:** running Set Mesh Materials' **Replace Materials** again later puts the stock OPCD materials back and undoes every custom material Claude made (turf tints, lake edges, 3D deep rough). If it has to be rerun, Claude re-applies its fixes afterwards from HANDOFF.md, then re-runs SetBlends (see Turf colour below).
+
+    **Caution: fixes made only in Unity** (path patches, collider-only seam floors, edited mesh copies, terrain lowering) are not in the .blend. If a mesh is re-exported from Blender and replaced in Unity, re-apply them, rescan and rebuild. Log each one in HANDOFF.md with the script that recreates it.
+  - **E. Unity Post Processing (11/2025)** (Both) ([playlist](https://www.youtube.com/playlist?list=PLv5VvveQC1xJH_3LGS4jNVJ4hWJ7m9_IO))
+    - [Post Processing Volume Overview](https://youtu.be/SNKUAEqJRow)
+    - [Post Processing Selector Tool and Skybox Setting](https://youtu.be/dlT4BsTV7CE)
+
+    ```
+    Colour, lighting and sky. Back up the scene, materials and volume profile first, then:
+    1. Check Color Space.
+    2. Use the OPCD Post Processing Selector to pick a starting profile and set the skybox.
+    3. Set the sun, sky, haze and turf colour to match my photos ([PHOTO FOLDER]) and the palette sheet; keep it as bright and sunny as the real course.
+    4. Post-processing gentle: no heavy contrast, saturation or vignette.
+    Show me before/after from 4 fixed views next to my photos, plus a change log and restore steps.
+    ```
+
+    **Key rule:** keep the lighting as bright as the real course.
+
+    **Turf colour:** match the fairway, rough and tee colours to a photo of the real course first, then darken in small steps (usually 5-10% darker on fairway, tee and rough; tees often look best a little darker again). Claude changes only the multiply tints (the \_Red/\_Blue/\_Black Base and Detail ColorTint values), relative to the saved originals, never the textures. **Never lower the \_XOverallColor values: in the OPCD turf shader that turns surfaces black.** Claude keeps the original values so any change can be undone exactly. Putting greens stay untouched.
+
+    **Measure it.** Capture the GreenKeeper tee shots and compare the average RGB of the turf in the foreground with the same area of your reference photo. Change the tints only, always from the saved original values. If a step overshoots, go about halfway back rather than starting over. When you approve, record the target RGB with the exact tint values.
+
+    **After any turf colour change, re-run OPCD SetBlends** (the Set Mesh step that builds the blend strips), then rebuild. The blend strips keep the turf colours from when they were built. If you skip this, light outlines show round every green and fairway in GSPro.
+
+    ```
+    Turf colour. Back up the turf materials first and save their original colour values. Sample the fairway, rough and tee colours from my photo of the real course ([PHOTO]) and adjust each OPCD turf material's multiply tints (Base and Detail ColorTint, never _XOverallColor) to match (fairway, semi-rough, rough, deep rough, tee, plus the blends that use them). Leave the putting greens alone. After any turf colour change, re-run OPCD SetBlends, then rebuild. Show me 3 or 4 holes from the tee next to my photo. When I approve, write the exact values and the command that reproduces them into HANDOFF.md as the APPROVED TURF LOOK, and never change them without asking.
+    ```
+  - **Making Changes to Existing Meshes** (Both)
+
+    **Checkpoint: did you miss anything?** (Claude: stop here and ask the user this before going on.) Fly over every hole in Unity and compare it with the aerial and your photos. Look for a missing bunker, tee box, green, fairway, cart path, lake, pinestraw or dirt area, or a shape in the wrong place. **Now is the time to fix it**, before vertex painting, water planes, 3D grass and planting are built on top. Later fixes mean redoing that work.
+    - **Nothing missing:** tell your helper *"Nothing missing, carry on."* (it passes it to Claude Code). Claude goes to the terrain sync below, then Vertex Painting.
+    - **Something missing or wrong** (a bunker, a tee box the scorecard needs, a green, fairway, path, lake, or a shape in the wrong place): **trace it in Inkscape and have Claude build it in Blender**, never in Unity. A bunker built in Blender gets a proper lip and blend. Claude adds the new shape straight into your existing .blend exactly the way SVG Jobs builds shapes, so there's no SVG Jobs resubmission and no re-conforming, and none of the work already done in Blender (bunkers, water, walls, bridges, buildings) is lost. For a tee box the scorecard needs, first check the satellite for the real box; if you can't see one, mark the spot on a Google Earth screenshot yourself and trace it there (don't let Claude guess).
+
+      Tell your helper: *"I missed \[WHAT\] on hole \[N\]. My Inkscape file is \[SVG PATH\]."* The helper sends the messages below as inbox items. (If you just said "I missed something", Claude asks you what, on which hole, and where your SVG is.) Claude first writes a **RETURN POINT** in HANDOFF.md: what's being fixed, and that the build resumes at this checkpoint. That way any session, even another day, knows where to come back to. Then it walks you through those steps one at a time. When the fixed piece is in Unity and you've approved it, Claude clears the return point, asks this checkpoint again (in case anything else is missing), and carries on with the next step.
+
+      1. **You:** trace the missing piece in Inkscape on its hole's layer and save. Your SVG stays the master copy of the course.
+      2. **Claude:** runs the pre-submit check on the new shape, then builds it into a copy of your .blend (message below).
+      3. **You:** look at Claude's before/after renders and approve. After Claude writes it into your .blend, reopen it and check it in Material Preview.
+      4. **Claude:** if you're already past Blender, exports the FBX after your OK and takes over in Unity (second message below).
+
+      *If the direct build fails its checks, or the change is big (reshaping a whole fairway or lake), use the full route instead: submit the SVG to SVG Jobs, re-import both terrains and conform in Blender, then Claude redoes the finishing work.*
+
+      **Message to Claude Code: Blender fix**
+
+      ```
+      I missed a [BUNKER/TEE BOX/SHAPE] on hole [N]. I've traced it in Inkscape on the Hole [N] layer and saved; my file is [SVG PATH]. Don't send it through SVG Jobs: build it straight into my .blend so none of the Blender work is lost.
+      1. Back up the .blend first and work on a copy (tell me if I need to close Blender).
+      2. Run the pre-submit check on the new shape.
+      3. Build it the way SVG Jobs does: a 0.12 m blend strip with its outer edge on my traced line, the main mesh inside, a matching hole cut in the surface underneath (fairway, rough or semi-rough), heights laid onto the Terrain, and the same names, surface keywords and OPCD properties as the shapes around it.
+      4. Finish it with the same approved settings as the rest of the course (in HANDOFF.md): OPCD Bunker Tools for a bunker, Flatten Tees for a tee.
+      5. Check: no holes, overlaps or seams, and only the surrounding mesh changed. Run the review agent, then post before/after renders top-down and low next to Google Earth in the outbox.
+      6. After my OK, write it into my .blend (Blender closed) and tell me to reopen it and check it in Material Preview. If we're already past Blender, tell me when it's ready to export.
+      7. For a tee box: keep it at least 3 m from cart paths and clear of greens, bunkers and water. Once it's in Unity, clear any 3D grass under it, move any tree whose crown + 1 m reaches it, and move the GreenKeeper tee onto it at the scorecard yardage.
+      ```
+
+      **Message to Claude Code: Unity after the export**
+
+      ```
+      The updated FBX is in Assets/FBX. Back up the Unity scene first. Wait for the import to finish, replace only the changed meshes in the scene, rerun Set Mesh Materials and check the physics materials (sand on bunkers). Don't build or reshape the feature in Unity. Show me it top-down and from the tee next to my photos, then save and Build Course after my OK.
+      ```
+    - [Blender - Making Changes to Meshes](https://youtu.be/jnlFDWZS9hE)
+    - [Unity - Making Changes to Existing Meshes](https://youtu.be/ffKsuMC7pnM)
+    - [Unity - Adding and/or Changing a Mesh](https://youtu.be/JeR2lTcTcyY)
+    - [Unity - Making Terrain Changes to Existing Meshes](https://youtu.be/Z78hJBlQ33I)
+
+      ```
+      Back up the scene first. Sync the Unity terrain to the final Blender terrain, lowered under every lake outline so it never shows through the water. Verify it matches the meshes everywhere (no terrain poking through greens, fairways or bunkers), then save it as the new baseline. Show me any spots that didn't match.
+      ```
+  - **Vertex Painting** (Highly recommended; Claude paints, you review)
+    - [Intro to Vert Painting](https://youtu.be/dW5rhqN50tM)
+    - Vert painting flows: [201](https://youtu.be/0TlFyLkFJAc), [202](https://youtu.be/yLhuxn3K5lg), [301](https://youtu.be/QrC4Q-wk6R8), [302](https://youtu.be/x0hAvnTfTCY)
+
+    ```
+    Vertex paint the course in Unity so it looks like my Google Earth shots and reference photos ([PHOTO FOLDER]), not flat colour. Back up the scene first, then:
+    1. Clear any stray Unity vertex paint that fights the Blender colours.
+    2. Soften fairway, rough and green-collar edges so they fade into each other instead of hard lines.
+    3. Add natural colour variation: worn and dry patches where Google Earth shows them (cart path edges, tee boxes, under trees, south-facing slopes).
+    4. Blend bunker edges and lake banks into the surrounding grass.
+    5. Keep it subtle and true to the real course; nothing brighter or greener than the photos.
+    Work one hole at a time and show me each one top-down next to Google Earth and from the tee before saving.
+    ```
+
+    **Lake edges:** paint the rough and deep-rough meshes as grass within about 4-6 m of the water (further where the satellite shows grass), add a narrow wet-mud band on the lake bed, and give the water planes a softer, greener-edged water material. (A brown ring at the waterline comes from those meshes' vertex paint: green channel = dirt, blue = mud.)
+
+    ```
+    Lake edges. Back up the scene first. Check every lake for a brown or dirt ring at the waterline. If it's vertex paint on the rough/deep meshes, repaint dirt and mud within 4-6 m of the water as grass (further where Google Earth shows grass to the edge), paint a narrow wet-mud band on the lake bed, and use a softer, greener-edged water material on the water planes. Edit COPIES of the meshes and materials so the originals stay untouched, and log every change. Show me each lake before/after from a low angle.
+    ```
+  - **Advanced V4 Unity Optional** (Both) ([playlist](https://www.youtube.com/playlist?list=PLOHx7fwaLyc-VzajiLIIGTSDvqA-nE4Hb))
+    - [Decision Point in Your Course Building Journey](https://youtu.be/OYUAYPyKNNM)
+    - [Exploring the Components of a Mesh](https://youtu.be/0zQhi6OPYGA)
+    - [Changing Materials on a Mesh and Leveraging Theme Defaults](https://youtu.be/HCEMEn7lULA)
+    - [Creating a New Blend Material](https://youtu.be/vmEAlFx-fRA)
+    - [Creating Another New Blend Material](https://youtu.be/a4koORfznw8)
+    - [Adjusting Blend Colors](https://youtu.be/yzVoV5XWpRQ)
+    - [Arrays and Indexes in OPCD MAHS](https://youtu.be/NqGHcs2WtGg)
+    - [OPCD MAHS Nerd Knobs](https://youtu.be/UZdzPn9pf74)
+    - [Material Channel Editor](https://youtu.be/eMcZA8Y4iYo)
+    - [Multi Blends](https://youtu.be/RM0_ATygqiI)
+    - [Wrap Up and Flow For Finishing Your Course](https://youtu.be/qGtksmFBaA0)
+  - **Adjusting Water Plane** (Both)
+    - [Adjust Water Plane](https://youtu.be/k5Cs_gOg3Jw) (required)
+    - [Reflection Probe Adjustments](https://youtu.be/RR_xZJUnQ_k) (optional)
+
+    ```
+    Back up the scene first. Check every water plane in Unity sits at the lake level we set, just under the bank all round, with no gaps or grass covered. Adjust the water colour and clarity to match my reference photos, and the reflection probe so reflections look natural. Show me each lake from a low angle before saving.
+    ```
+  - **3D Grass** (Optional paid asset, highly recommended; Claude sets up, you review) ([playlist](https://youtube.com/playlist?list=PLOHx7fwaLyc9yQXcLvmqPe68ApL5j4Wyl))
+    - [Stix 3DG Introduction](https://youtu.be/uWuqjYF9DLI)
+    - [Stix 3DG - Installation](https://youtu.be/IMNpuRqc0hk) (You)
+    - [Stix 3DG - Enabling 3DG on Your Meshes](https://youtu.be/O-8oT-Ma9KI) (**Claude**, not the user)
+
+      *Watch it for reference only. Claude does this step: it adds the Stix **Grass Renderer** to the right meshes with OPCD's matching 3D grass materials (rough → "3dg - Rough No Mowlines default", semi → "3dg - Semi Rough default", bunker blends → "3dg - Rough Blend - No Mowlines default", deep rough → "3dg - Deep Rough No Mowlines default" or a native olive/tan copy). It uses a small editor helper; if Claude has to add the helper, it closes and reopens Unity through the Hub itself (after your OK). One hole first, before/after next to your photos and the frame-rate cost, then the rest after your OK. Claude never saves the scene; you save after approving.*
+    - [Stix 3DG - Experimenting with 3DG Settings (safely)](https://youtu.be/JyIf_DpZjL8)
+    - [Removing 3DG with Vertex Painting Theory](https://www.loom.com/share/2dbe389e8d734622af0bd701c7d3bd83)
+
+    **Claude: don't skip this step on your own. Stop here and ask the user.** Explain the two 3D grass steps below:
+    - **(1) 3D grass on the rough, semi-rough and bunker blends**
+    - **(2) the native 3D deep rough**
+
+    Tell them that **both need the paid Stix 3D Grass asset** (Unity 2018 has no 3D grass for meshes on its own), and check whether it's already installed in this project (a StixGames folder in Assets and the STIX\_GRASS\_SHADER define). Then offer three choices:
+    - **Buy it:** walk them through it one step at a time (below, from step 1). When it's in, do steps (1) and (2).
+    - **Don't buy it:** skip 3D grass and record it in DECISIONS.md as the user's decision. Mention the free alternative: Arborist grass biomes, done with the planting in Phase 8.
+    - **Already have it** (bought before, for example for another course): no purchase. With Unity closed and a backup taken, Claude:
+      1. Finds the user's working copy. **Best source: an earlier OPCD V4 project's `Assets\StixGames` folder.** That's the install OPCD's built-in "3dg - …" grass materials expect: shader `StixGames/GrassShader/GrassForwardOnly.shader`, GUID 5eb7c2f726df0504e97c3fab2964618b.
+      2. Copies its `Editor`, `GrassShader` and `NatureCore` folders **and** the loose `grassonoffnew.cs` (GrassRenderer needs it), all with their `.meta` files so the IDs match. It skips the large demo-scene .unitypackages.
+      3. **Doesn't import the "DirectX 11 Grass Shader Legacy 1.8.x.unitypackage"** that sits in that folder: it's an older layout that doesn't compile on Unity 2018.2, and its shader IDs don't match OPCD's grass materials.
+      4. Adds the STIX\_GRASS\_SHADER define and runs a Unity batch-mode compile check (allowed with the editor closed) until there are 0 errors.
+      5. Reopens Unity through the Hub, then carries on from step 6 below.
+
+      If there's no earlier project, use **My Assets** (Window > Asset Store) to download and import it, as in step 4.
+
+    **Getting Stix 3D Grass into Unity (the purchase is yours; Claude does the rest):**
+    1. **Buy it (you):** on the Unity Asset Store (assetstore.unity.com), search **"Stix Games 3D Grass"** (the Grass Shader by Stix Games, the one the OPCD videos use), sign in with your Unity account, and buy it. Claude never makes purchases. Tell your helper: *"Stix is bought."*
+    2. **Claude backs up** the scene, Assets and ProjectSettings with Unity closed.
+    3. **Claude opens Unity through Unity Hub:** Projects > your course project, editor 2018.2.8f1, declining any upgrade prompt.
+    4. **Download and import:** in Unity, **Window > Asset Store** (in 2018, Asset Store purchases download from inside the editor). Sign in (you type your own Unity password), open **My Assets**, find Stix 3D Grass, click **Download**, then **Import**. In the import window, leave everything ticked and click **Import**. Wait for it to finish compiling. Follow the OPCD video **[Stix 3DG - Installation (V4)](https://youtu.be/IMNpuRqc0hk)** for any extra steps it shows.
+    5. **Claude checks** the import: the Stix folder is in Assets, there are no compile errors in Editor.log, and the GrassRenderer scripts are present. Then, with Unity closed, it adds the **STIX\_GRASS\_SHADER** scripting define in ProjectSettings (Player > Other Settings > Scripting Define Symbols).
+    6. **Claude reopens Unity through the Hub** and waits for compiling. It checks Editor.log for errors and that the Build Course tool now checks grass materials.
+    7. **Claude carries on** with steps (1) and (2): hole 1 first, before/after next to your photos, the frame-rate cost, and your OK before the rest. Then rebuild the course.
+
+    ```
+    3D grass. Before I buy anything, check that Stix 3DG works with our Unity version and OPCD V4 meshes and tell me. Once I've installed it: back up the scene, then enable 3DG on rough, semi-rough and bunker blends (and deep rough or dirt where my photos show it), with safe settings. Vertex paint it away where it shouldn't be (cart path edges, tees, worn spots). Do hole [N] first, show me before/after next to my photos, report any performance cost, and wait for my OK before the rest.
+    ```
+
+    **Native 3D deep rough:** a muted olive/tan 3D grass on every hole's deep-rough meshes, using vertex density so the dirt and mud patches stay bare. Blades 16-34 cm, fading out by 35 m.
+
+    ```
+    3D deep rough. Back up the scene and materials first. Make one native 3D grass material for the deep rough that matches my photos: muted olive/tan, blades about 16-34 cm, density from the vertex paint so dirt and mud stay bare, fading out by about 35 m. Apply it to every hole's deep-rough mesh (not the outer land), using copies of the materials. Show me 3 holes before/after next to my photos and report the frame-rate cost.
+    ```
+  - **Custom tee markers** (Optional; Claude builds, you review)
+
+    *GSPro uses its standard markers unless you set your own. This is done in the Unity scene, not GreenKeeper: the OPCD **CourseOverrides** object (Tools > Course Overrides Editor) holds one marker per tee slot. Send Claude a photo of the real marker with a tape measure in it. (Claude: at this step, ask the user whether they want custom tee markers. If yes, ask for the photo with a tape measure. If no, skip to Building the Course.)*
+
+    ```
+    Custom tee markers. My photo of the real marker is attached (with a tape measure for size). Back up the scene first. Build a low-poly model at real size (a few hundred triangles), with the logo traced from my photo, and make one version per tee set (Black, Blue, White, Silver/Yellow slot, Gold/Red slot) unless the course uses fewer. Set them in the OPCD CourseOverrides object (Tools > Course Overrides Editor), one per tee slot. Show me the model next to my photo and a view from a tee before the build.
+    ```
+  - **F. Building the Course** (Claude)
+    - [Unload/Purge Auto Fence Builder](https://youtu.be/239azMVgIqw) (if installed)
+    - [Building Your Course File (11/2025)](https://youtu.be/ZonDhtFhZhI)
+
+    ```
+    Back up the scene first. Wait for scripts to finish compiling, unload the Auto Fence Builder if it's installed, and compress the lidar package's 8k images. Then run Build Course and keep a roll-back copy of the first working build. Tell me when it's ready to fly in Unity.
+    ```
+
+    Claude builds in batch mode with the Unity window closed. **Build Course settings** (also the steps if the build has to run in the editor):
+    1. **GSP > Build Course**.
+    2. **Course Directory:** the course's **Course Build** folder (or GSPro's Courses folder, if GSPro is on this PC). Change it with **Change Save Location**.
+    3. **Scene File:** the working course scene (usually named after the course, ending in **\_gsp**); never ImportTerrain or SampleScene.
+    4. **Terrain Colliders:** every **"Disable … Collider"** box **ticked**. The course meshes do the colliding in GSPro.
+    5. **Build Course**, then wait (several minutes). Dialogs:
+       - **"Unable to Complete Course Name Check Service"** (no internet): **Continue** for an interim build; check online before the final build.
+       - **"Course Name Already In Use"**: **Exit Build Course Tool**; save the scene under a new name first, unless it's an update of your own released course.
+       - A list of **Spline / Collider / Mesh Parent errors**: **Cancel Build**, fix them, and build again.
+    6. When the log says **"Course Build Completed"**, Claude checks the files and the build log, and keeps a roll-back copy.
+
+    **Check mesh names before the final build.** Make sure every green and tee box is named after the hole it sits on. GreenKeeper doesn't care, but correct names avoid confusion later.
+
+    ```
+    Before the final build, check every green, tee, fairway and bunker mesh name matches the hole it actually sits on (compare positions with the GreenKeeper hole data or Google Earth). List any mislabelled meshes and rename them after my OK, then rebuild.
+    ```
+
+    **Check for leftovers before every build.** Two things slip through easily: a marker group left switched on shows as white blocks in the game, and a switched-off Outer terrain leaves nothing beyond the course.
+
+    ```
+    Before every build, list any active object that uses a built-in mesh (cube, sphere, capsule, cylinder, plane, quad), a built-in or Default material, or a missing material, and any active marker group (GV_ or TREES_). Back up the scene, switch them off with my OK, and list again: it must be empty. The plants come from the Arborist file, so switching a marker group off removes no trees. Also check the Outer terrain GameObject is active in the hierarchy, not just its component settings.
+    ```
+
+    **Check the lake-bed colliders before every build.** The OPCD build turns off the terrain's collision by default, so in GSPro the lake-bed mesh is the only thing under the water. Every lake-bed MeshCollider must point at its own mesh, or a ball hit into the lake falls out of the world and GSPro gives a rehit instead of a water penalty. Re-check after Set Mesh renames meshes and after any lake-bed mesh is swapped for an edited copy.
+
+    ```
+    Before the build, check every lake-bed and water-area mesh: each MeshCollider must point at a real mesh (the same one its MeshFilter shows). Then drop test rays straight down inside every GreenKeeper water hazard (about a 1 m grid, plus every 0.25 m along the shorelines) with the terrain colliders OFF, as in the game, and report any spot with nothing underneath or only the underside of a triangle. Back up the scene, fix any empty colliders, rescan, and only then build. List any small seams a ball could slip through, with your fix.
+    ```
+
+    **Water seams.** Where edge meshes meet over a hazard with no lake bed under them, a ball can slip through the gap. Add a hidden floor instead of reshaping the visible meshes: a collider-only mesh (renderer off, deep-rough physics) a few centimetres under the lowest nearby surface, along the seams only. Test it without saving, get your OK, save, then rerun the drop-ray scan with the terrain colliders off. Target: 0 holes and 0 ball passes. Rerun it whenever the lake, blend or rough meshes there change.
+
+**Checkpoint:** you fly the whole course in Unity before any planting. Claude opens Unity through the Hub with the scene loaded. Press **Play**: you start behind hole 1's tee (see the Camera fix). **Click once inside the Game view** so it gets the keyboard, then fly with:
+
+- **W / S** (or Up / Down arrows) to move forward and back;
+- **A / D** (or Left / Right arrows) to slide sideways;
+- **E** to go up and **Q** to go down;
+- **hold the right mouse button and drag** to look around;
+- **hold Left Shift** for faster.
+
+Press **Play** again to stop. Save only after stopping (changes made during Play aren't kept). Check every hole: turf, bunkers, 3D grass, no flicker, and the frame rate in the Game view's **Stats**. Arborist is introduced in Phase 6.
+
+**Ditches and channels need the terrain lowered.** Anything built below the course surface in Blender (a concrete drainage ditch, a channel, a culvert) needs the Unity terrain lowered there, or it shows filled with terrain in GSPro. Claude makes a centre-line file for each one and lowers the terrain along that line by script, about 0.6 m wide, below the channel floor. Then it checks in Play mode that the channel is open.
+
+**Key rule:** never build while scripts are still compiling.
+
+## Phase 6: Trees from lidar
+
+**What you'll do:** put every real tree where it actually stands.
+
+**First (Claude):** check that the lidar download finished and the tree maps are built, and build any that are missing before placing trees.
+
+**Three reviews before you see any trees (golden rule for this phase).** Every batch of about 3 holes goes through three reviews:
+1. **Claude** plans the trees and deep rough and runs its own checks: every tree group is matched to that hole's photos, and nothing stands on paths, dirt roads, the ditch, walls, water or play surfaces.
+2. **A fresh review agent** (not the one that planned) compares each hole's previews with your photos for that hole. It lists every mismatch: kind, size, density, gaps, trees on surfaces, palms/poles, and deep rough on roads or paths. Claude fixes what it finds.
+3. **The helper chat** gets "HELPER REVIEW NEEDED - holes N-N" with one side-by-side sheet per hole: your photos on the left, a preview from the same spot on the right, and the labelled plan with the locator. Claude waits for "HELPER APPROVED holes N-N" or a numbered fix list, and keeps planning the next batch meanwhile, but writes nothing.
+
+Only after every batch is approved do you get one whole-course summary and the "Write trees" OK line. Writing needs no Arborist clicks. Claude writes arboristdata.dat with the toolkit and also writes the arboristspawnpositions.json that Arborist's Save would make, with Arborist closed and everything backed up.
+
+**OPCD videos**
+
+- **VII. Planting Vegetation**
+  - **B. Planting using OPCD Arborist** (Claude)
+
+    *Watch these videos if you want to build it yourself:*
+    - [OPCD Arborist Written Guide](https://docs.google.com/document/d/1TUjEhPmkEVzPajD-GG14XsRcg9XqHrV5yl9NCldhkmg/edit)
+    - [Cooke23's Beginners Guide Video](https://www.loom.com/share/f93b8d20cfac401ca6a30abe76e7766b)
+    - [1970KAustin's Field to Forest series](https://www.youtube.com/playlist?list=PLSVaNhf_G64UbnnnX3C2es9leVJve6RvD)
+
+**Arborist import tips** (these apply to every import in Phases 6-8)
+
+- Map each row one by one. In Arborist v202601181106 and later, the row's picker (search, click the item once, **Select**) sets that row; in older versions, use the row's own dropdown. Either way, check the row's dropdown shows the item before clicking Import.
+- Terrain: pick **Outerplot** if it's listed; if only **Terrain (Inner)** is offered, Outerplot is switched off in Unity: switch it on and rebuild before going further.
+- The import picker is the only place that shows item heights, and it only opens after **Load** finds a marker root. The Edit Biomes > Add picker shows no heights (and clicking an item there adds it); close the Edit Biomes panel to see the picker's first column.
+- Click **Import once**. A double-click imports everything twice.
+- The package is named after the last letter of the Unity root (GV\_Lake1**A** becomes package "A"), so use a new flat root for every import.
+- Check each item's own height in the import picker (shown on the right after clicking it) and scale markers as target height / item height.
+- Some items (e.g. grass\_3) aren't in the picker: import a stand-in, then Edit Biome > Swap to the real item.
+- After the Arborist import is checked and saved, Claude disables the Unity marker roots and rebuilds, so the cubes don't stay in the course.
+- Claude can't Ctrl/Shift+click in Arborist's window (drawing masks, deleting by click), but it can edit the Arborist data file directly to remove, move, recolour or thin plants. See below.
+- Moving around in Arborist: Left/Right arrows turn, Up/Down or W/S move forward/back, Q/E move down/up (very sensitive, tap lightly). Right after opening a course, move the mouse outside the Arborist window, because the camera follows the cursor.
+
+**First time in Arborist: reading item heights (Claude, with your OK).** Claude scales each marker cube as real height / item height, so it needs each item's own height before the real import. Claude first checks earlier projects' notes (e.g. `ref_heights.txt`) and only reads heights it doesn't have:
+
+1. **Claude:** checks the marker cubes, saves the scene and builds the course in batch mode.
+   - **Readiness check before Arborist opens.** Claude runs `scripts\check_arborist_ready.ps1` (read-only). It checks that Arborist's and GreenKeeper's `AesDecrypt.dll` (the file that unpacks the course) is present and a valid 64-bit file, which antivirus is active, and whether Arborist's last log shows that file failing. On **READY**, carry on. On **NOT READY**, Claude stops and gives you these options:
+     - **A third-party antivirus is active (often a McAfee trial that came with the PC):** it can quarantine `AesDecrypt.dll`, and Arborist then sits at "Loading Course... 0%". **Removing McAfee is safe** if you don't use it: Windows Settings > Apps > Installed apps > McAfee > Uninstall (also "WebAdvisor by McAfee" if you like), restart if asked, and Windows Defender switches itself back on, so you're still protected. If you want to keep it, restore the file from its quarantine and exclude the Arborist and GreenKeeper folders instead.
+     - **The DLL is missing or damaged:** run the Arborist (or GreenKeeper) launcher once so it re-downloads its files, then Claude re-runs the check. If it's still missing, download the app again from the OPCD Downloads drive (Claude tells you the size first).
+     - Antivirus settings are yours to change; Claude never changes them.
+2. **Claude (after your Arborist OK):** starts Arborist from its launcher and opens the course it just built (the .gspcrse in `Course Build\[COURSE]_gsp\`). The first load can take a while and may look frozen; wait until the course shows. Move the mouse outside the Arborist window straight away (the camera follows the cursor). Bring Arborist forward by clicking its window; never use open\_application (it starts a second copy).
+   - **Arborist setup (required, before anything else in Arborist):**
+     1. Menu (top-left icon) > **Arborist Menu** > **Terrains**. In **Terrain Settings**, under **Unity Terrains**, tick the course terrain (e.g. **Terrain (Inner)**) so it's turned on. Leave its source (TerrainSourceID1) as is and leave **Draw** off unless you want Arborist to draw the terrain. Toggling a terrain makes Arborist back up and restore its store; wait for it. Close with the red **X**.
+     2. Menu > **Course Settings** (optional): **Satellite Image Path** (Browse to a straight-down Google/satellite image of the whole terrain, aligned to the course) and **Terrain Size** (the terrain width in metres, e.g. 2250). Only fill these in if you're using a satellite image under the course; otherwise leave them blank. Close.
+     3. Claude records what was set in HANDOFF.md.
+3. Arborist menu > **Import Vegetation** > **GameObjects**. Set terrain to **Outerplot**.
+4. Type the marker root name (e.g. `TREES_H01`) and click **Load**. One row appears per marker name (e.g. oak, pine, sycamore).
+5. On each row, open **that row's own dropdown/picker**, search for the item (e.g. `Desert_Acacia`, not `Desert_Acacia_Bare`) and click it **once**.
+6. Read the two numbers under the preview: the **left** one is the marker size, the **right** one is the **item height**. Record the right one.
+7. **Don't click Import.** Close the import window, then close Arborist **without saving** (the cubes get rescaled and the course rebuilt, which rewrites the course file Arborist has open).
+8. Claude records the item heights in HANDOFF.md and `ref_heights.txt`.
+
+Claude then rescales the cubes, saves and rebuilds, and the real import follows with the same window (step 3 onward, but this time map every row and click Import once).
+
+**Editing Arborist data directly (the big time-saver).** Arborist keeps every placed plant, biome and colour in `arboristdata.dat` next to the .gspcrse in the course folder. It's encrypted, but Claude Code can decrypt it, edit it and encrypt it again with a byte-identical round trip. This lets Claude clear cart paths, recolour whole packages and thin out woods in minutes, with no clicking. Things to know:
+
+- Only edit it while Arborist is **closed**, and back it up first.
+- Install the edited file in **both** the Course Build folder and GSPro's Courses folder, and check they match.
+- The plant position offset differs between courses (for example +1000 m, or plain Unity coordinates). Check it against a known imported plant before writing anything. Plants are stored in 100 m cells (cell index = floor(x/100) x cells-per-side + floor(z/100); check this against the cells Arborist wrote).
+- **Tints in the file:** tree leaf tints must be green-led (green highest, blue lowest) with saturation left at 1.0, and keep each item's own tint alpha.
+- A new item can only be written once it's in the file: add it by a one-off import (which also gives its height) and save, then copy it.
+- Never save a rejected state as a "technical step": restore the backup instead.
+- Arborist opens at the camera position saved in the file, so Claude can set exact, repeatable before/after views.
+
+```
+Arborist data. Arborist is closed. Back up arboristdata.dat from the course folder. Decrypt it (the key is in Assets\Arborist\Editor\ArboristHelper.dll), confirm a decrypt/encrypt round trip is byte-identical, and write the method into HANDOFF.md. Then [WHAT TO CHANGE: remove / move / recolour / thin which plants, where]. Log every changed plant to a CSV. Re-encrypt, install the file in BOTH the Course Build folder and GSPro's Courses folder, and set Arborist's saved camera to before/after views so I can check. Don't open Arborist yourself.
+```
+
+**Steps (about 1 build and 2 Arborist openings per batch of holes)**
+
+**Choose a mode first. Claude asks you once, at the start of Phase 6:**
+
+- **Guided mode (the steps below):** you pick the tree items from the look book, approve the plan per batch, and Claude asks for any missing photo along the way. Slower, but you steer every choice.
+- **Auto mode:** Claude places everything in one pass with no questions. That covers the trees on every hole, the deep rough and native vegetation, and the understory under the trees. It uses the lidar, the Google Earth shots, your photos and screenshots, and the toolkit's item library.
+  - Claude decides each tree kind from crown shape and colour plus its own reading of your photos, and picks the closest Arborist item for each kind.
+  - It records why for every decision.
+  - **You decide at the end:** one review page (each kind with the chosen item and 2-3 alternatives, plans, previews, low-confidence groups), one look in Arborist, then one message with any changes. Claude re-writes in minutes, then you save.
+  - Expect to swap some kinds at the review.
+  - Tall narrow "palm or pole?" spots and anything that would be planted on a playing surface are never placed automatically.
+  - Message: *"Phase 6 and 8 in auto mode: run the toolkit's auto mode (README) for holes [N-N]: photo calls in auto\_calls.json, plant-all, arb-write, then show me the review page and tell me when to open Arborist. Don't ask me anything before the review."*
+
+**Claude uses the OPCD\_Claude\_Toolkit for every step below** (its README lists one command per step, each with a built-in check). It fills in `course_config.json` once and runs the commands instead of writing new code. If a command is missing or fails, Claude stops and tells you rather than improvising. Toolkit commands are shown in brackets.
+
+1. **Claude** proves the coordinates first: control points at the tee and green centres, every one under 1 m.
+2. **Claude** finds every treetop in the canopy height map from public lidar (or the Google Earth shots if none exists) and drops trees on playing surfaces or within 1.5 m of cart paths. These are the positions; they're usually right first time. [`trees-detect --hole N`]
+3. **Whole-course TREE LOOK BOOK, before any planting.** Claude goes through every hole's photos, lists every tree kind on the course, and shows your photo crops next to 3-4 Arborist candidates per kind (no seasonal or red-"!" items unless your photos show them). **You pick one item per kind, once.** Claude asks now for any missing "Hole #, Fairway/Green/Tee shot". The picks go in HANDOFF.md and are used on every hole. [`lookbook --spec`; picks saved in `tree_look_book.json`]
+4. **One build + one Arborist visit for templates and heights.** Claude puts one small marker cube per look-book item that isn't in the Arborist file yet, saves and builds, then (after your Arborist OK) opens Arborist and imports them once, reading every item height in the import picker, and saves. Readiness check before opening, Arborist setup (Terrains on) first. [`check-arborist`; Unity helper `prep/ClaudeMarkers.cs`; `find-key` once Arborist has saved]
+5. **Per batch of holes, the plan.** Claude groups the trees, matches each group to that hole's photos, and shows a **top-down plan with every dot labelled by kind and Arborist item** plus, for every hole, previews from the tee, fairway and green photo spots side by side with your photos. The review agent (golden rule 8) checks those previews against your photos first. An overlay with positions only isn't enough to approve. Batches: your first hole on its own, then about 3 holes per batch (skipping holes already done). You OK each batch once, and the next batch starts only after that. [`trees-group`, `trees-assign --kinds`, `plan`, `previews`]
+6. **Direct write** of the approved batches into `arboristdata.dat` (Arborist closed, backed up) with the approved look-book tints. No new tint guesses; a new item's tint is tested on one hole first. [`arb-write --holes ...`: backs up, checks every other plant is unchanged, installs, logs, then runs the billboard check (diagnostic only)]
+   - **Billboard check (diagnostic):** `arb-billboards check` decodes each item's baked far-view picture. Testing showed the far view follows the leaf tint, not these pictures, so `arb-billboards brighten` doesn't change it (see Phase 8, Colour pass, point 7). Check a GreenKeeper tee shot that looks across distant scrub.
+7. **One Arborist look, then one save** after your OK (Claude backs up first). If something's wrong, Claude restores the backup and fixes only that group.
+8. Marker roots in Unity are switched off and rebuilt together with the next Unity change, not separately.
+
+**Message to Claude Code**
+
+```
+Phase 6, trees. Back up first. Hole [N] first, then the rest after my OK. Use the OPCD_Claude_Toolkit commands from its README for every step (fill in course_config.json first); don't write new code for a step the toolkit covers, and tell me if a command fails:
+1. Prove coordinates with 4-6 control points (green centres), error under 1 m, and give me one test tree to check in Arborist.
+2. From the canopy height map (or, if there's no public lidar, from the straight-down Google Earth shots), detect treetops (window grows with height), split overlapping crowns, record position, height and crown radius.
+3. Drop trees whose trunk is on a playing surface or within 1.5 m of a cart path; pin missing trees top-down from the Google Earth shot.
+4. Don't plant any tree without checking it against photos of that hole: match every tree group to my tee, fairway and green shots for the hole and the Google Earth shot. If you can't match a tree with the photos you have, stop and ask me for the photo by name (Hole #, Fairway shot / Green shot / Tee shot). Identify tree kinds from every image available: my frames and photos ([PHOTO FOLDER]), Google Earth (aerial, 3D and Street View), and the course's own website and social media photos. Cross-check with local sources on what grows there: the course or club's descriptions, county or city tree surveys, native plant society and university extension lists, and the regional plant list. Give me a short list of species with where each one grows on the course and which source backs it up, and match each to the closest Arborist item.
+5. Build the whole-course TREE LOOK BOOK (my photo crops next to 3-4 Arborist candidates per kind) and let me pick one item per kind; never pick it yourself. Record my picks in HANDOFF.md.
+6. Get every picked item into the Arborist file and read its height in one build and one Arborist visit (one marker cube per item, scale = height / item height).
+7. After hole [N] is approved, roll out in batches of about 3 holes (skip holes already done). For each batch, show me a top-down plan with every tree labelled by kind and Arborist item, plus previews for every hole from its tee, fairway and green photo spots side by side with my photos. Run the review agent (golden rule 8) on those previews first and fix wrong kinds or tints before I see them. Post "HELPER REVIEW NEEDED - holes N-N" and wait for "HELPER APPROVED holes N-N". After every batch is approved and I've given the "Write trees" OK, write straight into arboristdata.dat with the look-book tints, and let me look once in Arborist before saving.
+```
+
+**Checkpoint:** the overlay matches the aerial; the test tree lands where it should.
+
+**Tree rules (Claude follows these; the user doesn't need to do anything):**
+
+- **Download only what the course needs.** Check which lidar tiles actually cover the course before downloading, state the size and wait for the OK, then download in the background with a status every 10 minutes (Phase 2). At the start of this phase, check the download finished and the maps are built.
+- **Prove the lidar lines up with the course terrain first.** Compare 40 x 40 m patches of the lidar ground with the OPCD terrain at each tee and green centre (edge correlation). Every point must be under 1 m.
+- **If the lidar only has "unclassified" and "ground" points**, roofs, pylons and power lines look like trees in the canopy map. Drop them by crown shape (no real crown, or very tall and very narrow) and by colour (not green in the aerial). Flag tall narrow ones as "palm or pole?" for the user rather than guessing.
+- **Minimum tree height:** 2.5 m in mown rough (small trees there are real course trees), 4 m in deep rough and canyons (lower woody plants are brush, planted later).
+- **Sample the aerial at true positions.** If the imagery was found to be offset from the lidar, read crown colours at the shifted spot.
+- **Cart-path rule needs traced paths.** If the cart paths aren't traced yet, say so and note the 1.5 m rule as still to do.
+- **Marker cubes:** Claude places them with a Unity helper while Unity is open. One cube per tree, named by kind, standing on the course meshes (raycast down), with no collider, all under one flat root (e.g. `TREES_H01`). The scene isn't saved until the user has looked.
+- **Item heights:** use heights already measured on earlier projects. Any missing height is read in the Arborist import picker (see "First time in Arborist" above) before the real import, and the cubes are rescaled. Until then, mark that kind's scale as a placeholder.
+
+**Picking the right Arborist tree for each spot (Claude must follow these).** The lidar gets the positions and heights right; the hard part is choosing the matching tree. The user makes that choice from photos:
+
+- **Make a tree look book first, and let the user pick.** For each kind of tree on the course, crop the user's photos of it, and put them side by side with 3 or 4 candidate Arborist items (screenshots of each item from Arborist's import picker or in the course). The user picks the closest match for each kind. Claude never picks the item on its own.
+- **Record the approved choices in HANDOFF.md as the TREE LOOK BOOK:** for each kind, the Arborist item name, the tint, and the photo it was matched to. Reuse the same item for that kind on every hole; don't re-choose per hole.
+- **Kind per spot comes from that spot's evidence:** lidar crown shape (tall and narrow with a pointed top = pine or conifer; broad and rounded = sycamore, oak and the like) and the crown's colour in the straight-down aerial. If a group is unclear, ask the user rather than guess.
+- **Avoid seasonal and special variants** (names with Fall, Autumn, Bare, Dead, Winter, Snow, Dry, Young and so on) unless the user's photos for the chosen look show them. Check the exact item name before writing (for example Desert\_Acacia, not Desert\_Acacia\_Bare).
+- **Tints only shift the colour toward the photos; they don't change the kind.** If the shape is wrong, change the item, not the tint.
+- **Before writing anything, show a top-down plan:** each tree as a dot labelled with its kind and Arborist item, plus a view from the photo's spot next to the photo. Wait for the user's OK.
+- **Fix only what the user points out.** Don't swap the whole hole to fix one group.
+- **If the user rejects a group twice, stop guessing.** Ask the user to circle the groups on a top-down screenshot and write the kind next to each ("tall pines", "yellow sycamores", "willow bushes"), then pick the item for each kind with them from the look book.
+
+**Faster tree placement (once the first hole's trees are approved).** Claude:
+
+1. **Writes trees straight into `arboristdata.dat` instead of using marker cubes.** With Arborist closed and the file backed up, it uses an item you've already planted (and approved) as the template, copies it to each approved tree position (check the position offset first: it differs between courses), sets height and tint, re-encrypts, installs the file in **both** the Course Build and GSPro Courses folders, and logs every tree to a CSV. Test it on one hole first: you open Arborist only to look, with no rebuild and no import.
+2. **Batches the rest,** then one look in Arborist, instead of a round per hole.
+3. **Collects every item height in one Arborist visit** (if it uses marker cubes at all), not one visit per tree kind.
+4. **Keeps rebuilds short:** builds in batch mode with the Unity window closed, keeps 3D grass and 8k textures switched off during tree work (back on for the final build), and only rebuilds when something in Unity actually changed.
+5. **Checks the drive:** if the project is on a USB drive, it tells you how much faster builds and Arborist loads would be from the internal drive, and whether there's room to move it there.
+
+**Key rule:** tree positions come from lidar or a straight-down shot only, never from photos or tilted views.
+
+## Phase 7: Lake reeds and shorelines
+
+**What you'll do:** reeds and bank plants exactly where the real ones grow.
+
+**Steps**
+
+1. Per lake, a straight-down Google Earth shot decides where reeds go; gaps where mown grass meets the water.
+2. Reeds stand in the water, not on the bank. Bank brush only where the shot shows it.
+3. Marker height comes from the water surface (not the lake bed), and size = target height / item height.
+4. Name any ponds to skip and any dry beds (brush, no reeds).
+
+**Message to Claude Code**
+
+```
+Phase 7, lakes. Back up first. Lake [NAME/HOLE] first; skip [PONDS]; treat [DRY BEDS] as brushy hollows with no reeds.
+1. Open the lake in Google Earth by its coordinates, take a straight-down shot and fit it to the outline (IoU >= 0.85; fit on nearby bunkers/greens if plants cover the water).
+2. Find where the shoreline plants really are before placing anything: use the public lidar (USGS 3DEP) canopy height map for 0.3-2.5 m tall returns right at the water's edge (0.4-4 m for bank shrubs), the green/tan fringe along the banks in the Google Earth shot, and my photos/frames. Mark thick, thin and mown (no plants) stretches and show me that map first.
+3. Reeds IN the water, 0.1-2.7 m from the waterline, ~1 m spacing, 1.5-2.5 m tall, about 1/3 cattail and 2/3 reed bush, following that map with gaps at mown banks.
+4. Bank brush only where the lidar and shot show it, stopping 1 m short of yards. Mix in a few tall grasses among the reeds (no white or pink plumes).
+5. Markers: cubes, height from the top raycast hit (water surface), scale = target height / item height, a new flat root per lake.
+6. Colours from the palette sheet; tan-textured items get a near-white warm tint, never a tan tint; nothing untinted grey.
+Show me the Google Earth overlay and counts, give me the import mapping, and tell me where to park the camera for before/after.
+```
+
+**Checkpoint:** before/after of the first lake next to Google Earth.
+
+**Key rule:** take reed heights from the water surface and scale = target height / item height.
+
+**Shoreline rules:**
+- **Check the photos before planting any reeds.** Where turf runs to a stone or rock edge, plant no reeds: bank shrubs only, on land, on the dark crowns or hedge bands the aerial and photos show.
+- **Check the shoreline classifier against the aerial colour.** A bank traced as Rough that shows tan (not green turf) in the aerial is unmown. Stay 1 m+ off the dark wet edge.
+- **Clipped hedges along a bank** (seen in tee photos) get a continuous row about 0.9 m apart in a dense rounded item, not scattered wild bushes.
+- **Cap shore scrub at bush height.**
+- **Plants on a bank** take their height from the lake-bed mesh where it exists, else the terrain.
+
+## Phase 8: Native vegetation, woods and ravines
+
+**What you'll do:** brush, meadows, woods understory and ravines that match the real course.
+
+**With the OPCD\_Claude\_Toolkit (recommended):** Claude does the deep rough, native scrub and the understory under trees in one pass (`deeprough`, or `plant-all` in auto mode), straight into the Arborist file - no masks to draw and no rebuild. It plants only the traced Deep Rough (never playing surfaces, mown rough or within 1.5 m of cart paths), covers all the vegetation your course really has (heavy scrub stays heavy), uses fuller shrubs so the count stays reasonable, and sizes every plant from the lidar: measured at its own spot, or the median of the scrub measured nearby where the lidar can't see under dense brush. Shrubs under trees come from lidar returns that pass through the crowns. Previews (top-down and low views from the tees) come before you open Arborist; colours are fine-tuned in Phase 9. Biomes are still used for grass and meadow groundcover. The steps below are the manual way.
+
+**Steps**
+
+1. For each hole, decide from your frames what each area really is (open grass, dry grass, brush, woods, ravine) before planting.
+2. Open slopes stay open. Brush only where the frames show bushes, in natural clumps, from the local plant groups.
+3. Dense cover (meadows, thickets, woods understory) uses Arborist biomes, not markers: grass and plant items ignore marker size. Duplicate a biome that already looks right and set height and density there.
+4. **You** draw masks and paint biomes from Claude's tracing guides; Claude can't Ctrl+click in Arborist.
+5. Nothing within 1.5 m of cart paths, inside yards or on playing surfaces.
+6. **Native scrub that runs to the rough line:** where your photos show scrub touching the rough, plant the deep rough edge to edge (plant centres about 1 m from the mown edge, crowns not over mown grass, 1.5 m from paths) and fill the bare patches. A wide bare margin (for example 6 m) makes a course look thin. Match each hole to its own photos (cover, colour, mix, height), and leave open holes and meadows open.
+7. **Change vegetation in steps:** before changing plants to fix a view, sample which ground that view actually shows (by hole and distance). Distant slopes often belong to other holes or out-of-play land, and past about 150 m they are drawn as distance pictures. Then set a frame-rate floor, trial on two holes, measure the slope colour (mean RGB) against the photos, benchmark before and after, then roll out. Check that no tee view is newly hidden, from the tee edges as well as the middle.
+
+**Message to Claude Code**
+
+```
+Phase 8, hole [N] vegetation (frames attached; Google Earth shot in reference_photos). Back up first; don't move my hand planting. If the OPCD_Claude_Toolkit is present, use its deeprough / plant-all commands (README) for the deep rough, native scrub and understory and show me its previews before I open Arborist; use the steps below only for what the toolkit doesn't cover (grass and meadow groundcover, rocks).
+1. Before planting, write down what each area really is from the frames: open grass, dry grass, brush, woods, ravine.
+2. Open slopes stay open grass with scattered trees and boulders. Brush only where the frames show bushes, in clumps of 3-10, from the local plant groups. Nothing brighter or more colourful than the real course; no lone bushes.
+3. Dense cover: duplicate an existing biome that already looks right, set height/density there, and give me a tracing guide for any mask.
+4. Woods understory: sunlit, natural shrubs with sticks and leaf litter, matching my frames.
+5. Ravines: a narrow strip of brush and dry reeds along the channel; banks stay mown.
+6. Nothing within 1.5 m of a cart path, inside yards or on playing surfaces. Palette colours and the tint rule.
+7. Place rock prefabs from my placemarks.
+Show me the plan on the Google Earth shot with counts, then tell me where to park the camera for a side-by-side with my frame.
+```
+
+**Message to Claude Code: colour pass after planting**
+
+```
+All planting is done. Back up the Arborist files first. Audit every Arborist item into one sheet and unify each group (trees, brush, grass, reeds) into one palette from my frames, with gradual transitions; log old values. Arborist must be closed. Remember tints multiply with the texture and can only darken: for each item set the tint to white, read the bare texture colour, then set tint = target / bare colour per channel (lower saturation for wrong-hued textures; near-white warm tints for tan textures). Remove off-palette species the real course doesn't have. Paint dirt and leaf litter under trees where my photos show it, and a narrow natural band at water edges (no hard halo). Show me before/after from 4 fixed views next to my photos, plus a change log and restore steps.
+```
+
+**Watch out:** clicking **Refresh** in Arborist's Edit Biome resets that biome's item tints. Re-check colours after using it.
+
+**Colour pass without reading textures.** The item textures are locked inside Arborist's asset bundles.
+1. Install a TEST copy with every item tinted white (keep the real file aside).
+2. Take a screenshot in Arborist from one camera spot.
+3. Restore the real file.
+4. Tint (linear) = target / bare colour, where target = Arborist turf × (photo scrub / photo turf), which cancels the difference in exposure.
+5. Check the method on an already-tinted shot: approved / bare should give back the old tint.
+6. Cap blue at the green value: blue must stay the lowest channel.
+7. **Check the far view too, not only close-ups.** Far plants are drawn with the leaf tint, so a leaf tint change shows near and far. Keep the billboard tint equal to the leaf tint for tidiness only. Check a GreenKeeper tee shot that looks across distant scrub (and GSPro, for the final call) after every tint change. In a loud test, GreenKeeper drew near and distant plants with the item's leaf tint and ignored the baked far-view pictures and the billboard tint completely, so don't expect `arb-billboards brighten` or a billboard-tint change to alter the far view. GSPro hasn't been loud-tested; if it matters, run the loud test (point 9) in GSPro.
+8. **Black distant plants:** check the leaf tint, the LOD (distant low-detail meshes can read black: raise LODFactor for those trees), and the outer terrain picture (Troubleshooting), in that order. File format, for the billboard check: each item stores its far-view picture inside arboristdata.dat (`BillboardTexture` = base64 of a 4-byte length + gzip of a base64 PNG, 8 views).
+9. **If two changes in a row make no visible difference, stop changing the art and run a loud test.** On a test copy, set the suspect setting to a loud colour (magenta or red), one setting per colour, and take the same tee shot. Whatever turns loud is what the game really draws. Then restore the file. (The toolkit's tint safety check may refuse a loud tint: write the test file with the check turned off for that one write, and never install it.)
+
+**Clean-up audit:** check every installed plant against the surfaces. Small approved trees standing in rough are normal; a trunk on bunker sand is not.
+
+**Message to Claude Code: clear cart paths and playing surfaces**
+
+```
+Clean-up pass. Arborist is closed. Back up arboristdata.dat. Using the course meshes, remove every Arborist plant that sits on a fairway, green, tee or cart path, within 1.5 m of a cart path, or on mown rough the real course keeps clear (check Google Earth), and any tree whose trunk is within 0.5 m of a path. Add exclusion masks along the path buffer so painted grass can't grow back there. Give me a per-hole table, a CSV of every removed plant, and before/after views. Install the new file in both the Course Build and Courses folders.
+```
+
+**Message to Claude Code: plants too close to a fairway**
+
+```
+On hole [N], the [plants] along the [left/right] side of the fairway are too close (screenshot attached). Arborist is closed; back up arboristdata.dat. Measure each plant's distance to the fairway mesh. Push every plant within about 14 m away from the fairway along its own away-from-fairway direction (about 4 m for the closest, tapering to 0 by about 12 m) so the strip keeps its shape and its mown gaps. [Optional: replace them with ITEM in the same colours as the course's other brown brush.] Keep them out of water and at least 1.5 m from cart paths. Show me before/after from the same view.
+```
+
+**Message to Claude Code: tree crowns over tee boxes**
+
+```
+Check every tee box for tree crowns hanging over it. Arborist is closed; back up arboristdata.dat. Estimate each nearby tree's crown radius from its species and scale, and move any tree whose crown + 1 m reaches a tee box straight away from the box onto rough (no closer to paths or other surfaces). List each moved tree with its distance, and show me the tee from above before/after.
+```
+
+**Checkpoint:** one hole side by side with its frame, then the rest.
+
+**Key rule:** plant brush only where the frames show it; open slopes stay open grass.
+
+## Phase 9: Realism pass
+
+**Message to Claude Code**
+
+```
+Phase 9, realism. For each hole, compare fixed views with my photos and list what reads as a game (repeating textures, hard edges, floating objects, empty backgrounds), ranked by impact. Fix the top items on hole [N] first, adding only details my photos show, keeping effects subtle and reporting any performance cost. Show me before/after.
+```
+
+**Realism rules:**
+- **Ground under the scrub.** The Unity renders have no Arborist plants, so the deep-rough turf reads as lawn between the bushes in the game. Raise the deep-rough vertex-paint dirt share only where scrub stands:
+  - about 0.35-0.4 at most, ramped in from 4 m to 12 m off mown edges;
+  - at most 0.2 near greens, and less where the aerial shows green turf;
+  - with gentle large-scale noise.
+  - Tint the dirt channel grey-olive and fully desaturated.
+  - Where scrub cover is near total (90 %+), the far slopes are the plants, not the ground. Darkening the deep-rough material made no visible difference from the tee and was undone. Fix far colour with the leaf tint (Phase 10, Plant colour), not the ground.
+- **Before blaming a material for an odd colour, ray-pick it:** render the view, cast rays through the off-colour pixels and name the objects hit.
+- **A procedural mesh built by script** must wind clockwise seen from above (Unity's front face), so it shows from above.
+- **Anything you add in Unity** (flower bands, strips, edging, props) gets a copy of a suitable OPCD material, tinted, never a plain Unity Standard material. Standard materials light much brighter than the OPCD turf. A flower band made with one read as a flat pink strip in GSPro and had to be removed.
+- **Power lines:**
+  - Positions from OpenStreetMap power=tower nodes, snapped to the lidar peak and kept only where the lidar confirms them.
+  - Cap tower heights (lidar peaks include spikes); H-frames where the photos show them.
+  - Measure wire clearance while building, before the towers exist (a ray from above hits the crossarms), and cap the sag so wires stay 7 m+ above the ground.
+- **Cart-path seams and cracks.** Scan the path meshes on a 0.1 m grid for gaps that have path on both sides, notches, and height steps over 3 cm where path pieces meet. Fixes that worked:
+  - **Gaps:** a thin patch that is a copy of the neighbouring path piece (same material, collider and vertex colour), as its own welded mesh. Its corners sit on the true path surface plus 3 mm, sloping straight across the gap.
+  - **Height steps at cut lines** (2-12 cm): blend the two pieces to one height over about 3 m, then patch.
+  - **Odd pieces** (a different path material that shows a saw-tooth edge): give them the path's own material.
+  - Check every spot with before/after renders from the Unity scene, one about 45 degrees from 6 m and one at golfer's eye (1.7 m). Some spots can't be fixed by a patch (a ledge too steep to blend, a seam under a bridge): list them for the user rather than forcing them.
+  - These patches live only in Unity: see the warning in Phase 5 about re-applying them after a Blender re-export.
+
+## Phase 10: GSPro test, GreenKeeper and submission
+
+**OPCD videos**
+
+- **VI. Unity - Building and Performance** (Both)
+  - [Game Mode and First Performance Check](https://youtu.be/R_mJAl8rxdk)
+  - [Building Your Course File (11/2025)](https://youtu.be/ZonDhtFhZhI)
+- **GreenKeeper V4** (Both) ([playlist](https://www.youtube.com/playlist?list=PLv5VvveQC1xJokr6IaNB0x4wEsUsYypP5))
+
+  *How this works: Claude writes the course's .GKD file directly while GreenKeeper is closed. You load, check, benchmark and save in GreenKeeper. This works because the .GKD is plain text that Claude can read and write; always try it on a backup first.*
+
+  **GreenKeeper rules:**
+  - **Launch the right copy.** If you have more than one GreenKeeper install, check which one your desktop shortcut opens.
+  - **Turn ARBORIST ON** in the Base panel, so your trees show (in GreenKeeper and in GSPro). It shows OFF on load as a viewer toggle even when the file stores it ON, so turn it on before every save.
+  - **GreenKeeper can't take you to a spot.** Its camera can't jump to x,z coordinates, and its free camera is too coarse to judge a small seam. Clicking a hole number turns that hole off, so don't click one, and exit without saving if you do. Check small fixes (path seams, slivers, pads) with Unity renders from the scene, before beside after, high and at golfer's eye. Keep GreenKeeper for tee shots, the benchmark and course images.
+  - **Splash image first:** GreenKeeper saves only with a splash image: a .jpg inside the course folder, picked with Select in the Base panel.
+  - **Keep one master .GKD.** Install the course in GSPro's Courses folder and open/save it in GreenKeeper from there. After every GreenKeeper save, Claude copies the .GKD and its files back to the Course Build folder.
+  - **Arborist file in both places:** once GSPro is installed, Claude adds GSPro's course folder as `gspro_course_dir` in the toolkit's course_config.json, so every toolkit write installs arboristdata.dat in both the Course Build and GSPro folders (and checks they match).
+  - **Course keywords are a fixed list** (pick the closest, for example Parkland); describe everything else in Course Information.
+  - **Tee colours:** GreenKeeper's slots are fixed colours, so map extra tees (for example Silver → Yellow slot, Gold → Red slot).
+  - **Drop zones:** saving in GreenKeeper re-enables any hazard drop zone that still has a position stored. To keep them off, turn them off AND clear their positions.
+  - **Yards:** set `unitOfMeasure` to 2 (yards) so the scorecard shows yards. The stored distances are metres either way.
+  - **Keep hazards simple:** about 40 penalty polygons or fewer, 60 points or fewer each. Test-load after every hazard change, with a known-good file backed up.
+  - **Aim points are shared by all tee sets:** GreenKeeper measures every set tee → AP1 → AP2 → green. Choose the aim points so all sets match the card together (search the fairway), keep AP1 150 yd+ from the forward tee, and give every set its own spot (3 m+ apart).
+  - **Heights by raycast:** take tee, green and pin heights from the course meshes. Skip the Unity terrain collider (GSPro's build disables it) and Planted objects.
+  - **Tee markers:** every marker pair goes on the centre line of its own tee pad, both markers fully on the pad surface, never in rough, fringe or on the lip, at least 0.5 m from the pad edge.
+    - Measure against the tee pad meshes, not the hole line. Keep the yardage: shift sideways first, and move along the line of play only if the pad is too narrow there. Report any yardage change; then update the totals, description and scorecards.
+    - Put a grass/scrub clear mask over every tee pad: no Arborist grass or plants on a tee.
+    - Check: Claude lists every tee's margin to the pad edge, and the helper checks the tee shots in GreenKeeper. Those show the back tee only, and on some courses no markers at all, so the numbers check covers the rest.
+  - **Pins:** 4 per green at about 15 / 50 / 85 % of the depth plus one off-side, 8 m+ apart where the green allows, 3 m+ from the edge and 4 m+ from bunkers, on slopes of 3 % or less.
+  - **Penalty areas:** where the photos show red stakes in the native scrub, mark the canyons bordering play as lateral penalty areas (not the whole deep rough), split so no piece encloses a tee, fairway or green.
+  - **Benchmark:** 1920x1080 Ultra (set in the launcher), Arborist ON, loaded from GSPro's Courses folder. Run it twice: a first-run hitch can give one hole a bad minimum. Then record the score with **SAVE > Overwrite Existing**. Afterwards Claude compares the saved .GKD with the backup: only the PerformanceScore should change (plus GreenKeeper's own sub-millimetre rounding). GreenKeeper also regenerates coursedetails.txt, the .csv and the scorecard pictures. Copy them all back to the Course Build. Compare benchmark numbers only between runs on the same PC.
+
+  **Message to Claude Code: splash image**
+
+  ```
+  GreenKeeper needs a splash image. Make a 1920x1080 .jpg from my best wide, bright photo of the course ([PHOTO]), name it [COURSE]_splash.jpg, and copy it into the course build folder (and GSPro's Courses folder copy if installed). Tell me which photo you used.
+  ```
+  - [Loading Up Your Course](https://youtu.be/ei3rkSxMFsE) (You)
+
+    ```
+    I've loaded [COURSE] in GreenKeeper V4, saved once and closed it. Find the course's .GKD file, back it up to _recovery_backups, and tell me which settings you can read and safely write (base info, OOB, hazards, tees, aim points, pins, scorecard). Don't change anything yet. From now on, only edit the .GKD while GreenKeeper is closed, and back it up before every change.
+    ```
+  - [Base Course Info](https://youtu.be/E6dEAuoM4Ok)
+
+    ```
+    GreenKeeper is closed; back up the .GKD first. Fill in the base course info: course name, designer, location and altitude (from the terrain and Google Earth), and green speed (stimp) [STIMP] and firmness [FIRMNESS]. Show me the old and new values; I'll check them in GreenKeeper.
+    ```
+  - [OOB](https://youtu.be/UzBiBsXLXFk)
+
+    ```
+    Back up the .GKD first. Draw the out-of-bounds from the real course: the course boundary, roads, house lots and anything the scorecard, local rules or white stakes in my photos mark OB. Keep cart paths and the areas around play in bounds. Write it to the .GKD and show me the OB line on a top-down view of every hole before I open GreenKeeper.
+    ```
+  - [Hazards](https://youtu.be/qlZqZ_xmcug)
+
+    ```
+    Back up the .GKD first. Mark hazards from our Blender outlines: every bunker, lake and stream, plus penalty areas (native or environmental areas) where the real course has them (red or yellow stakes in my photos, local rules). Set lateral or regular water correctly and add drop zones where the real course has them; if I want no drop zones, turn them off AND clear their stored positions (GreenKeeper turns them back on otherwise). Trace the water outlines from the water meshes so they match the real edges. Keep penalty polygons to about 40 or fewer, 60 points or fewer each. List each hazard per hole with its type and size, and flag any tiny or broken ones.
+    ```
+  - [Tees and Aim Points](https://youtu.be/3cghWdfkUME)
+
+    ```
+    Back up the .GKD first. Place every tee set from the real scorecard ([SCORECARD]): each tee on its real tee box at the tee surface height, the marker pair on the centre line of the tee pad with both markers fully on the pad (measured on the tee meshes, 0.5 m or more from the edge, never in rough, fringe or on the lip), with yardage within 3 yards of the card. Add aim points: par 3s at the green, the rest at the fairway landing area. Give me a table of card vs placed yardage and the marker margin to the pad edge for every tee. If a pad is too narrow, shift sideways first, then along the line the least needed, and report the yardage change, then update the totals, course description and scorecards. Make sure no Arborist grass or plants are on any tee pad.
+    ```
+  - [Pin Placement and Conditions](https://youtu.be/Ne53uV6-v4U)
+
+    ```
+    Back up the .GKD first. Pick at least 4 pin positions per green, spread front, middle and back, on spots flat enough to putt (within GreenKeeper's slope limit), 3-4 m in from the edge and away from false fronts. Set the conditions to match the base info. Show me a pin map per green with the slope at each pin; I'll check them in GreenKeeper.
+    ```
+  - [Scorecards and Ratings/Slopes](https://youtu.be/66ND3TTLAFE)
+
+    ```
+    Back up the .GKD first. Fill in the scorecard from the real card ([SCORECARD]): par, handicap and yardage per hole for each tee set, and the course rating and slope for each tee (from the card or the USGA/GHIN listing). Recompute the totals and show me it side by side with the real card.
+    ```
+  - [Finishing Up - Benchmark and Save](https://youtu.be/ZeYi_7KlEQM) (You)
+
+    **Low benchmark score? Find the real cost first.** Swap in temporary Arborist files (no plants → trees only → everything except runtime grass) and benchmark each. The biggest cost is often the runtime-spawned rough grass, not the trees or the Unity course. GreenKeeper's ARBORIST OFF switch doesn't change the benchmark, so don't use it for this test.
+
+    - **Shadows:** turn them off on ALL non-tree plants, including scrub shrubs planted as "trees"; keep tree shadows. On a course with hundreds of thousands of shrubs this alone can be the biggest win.
+    - **Level of detail:** set tree LODFactor to about 0.75 and native scrub/shrub items to about 0.7. On a dense scrub course, scrub LOD 0.7 was the biggest single frame-rate win, with no visible change. Very simple distant models of some trees can look black; if so, raise the LODFactor only for the trees that view sees, and benchmark again. **Never split a plant into a second "far" copy of the same item** (to tint distant plants differently): the duplicate items cost about 20 benchmark points.
+    - **Reading the result:** the score is against GreenKeeper's frame-rate target (shown on the result, e.g. 170 fps), so judge each hole's average and minimum fps against your monitor's refresh rate. How to run and record it: GreenKeeper rules > Benchmark, above.
+    - **Resolutions:** GreenKeeper lists only what your monitor supports, so tee pictures may be limited (e.g. to 1920x1200). The benchmark itself still needs 1920x1080 Ultra (GreenKeeper rules above).
+    - **Plant colour:** one leaf tint colours both the near plants and their distant pictures, so darkening a plant to fix a distant hillside also blackens the scrub beside the tees. Check the near-black share (pixels with max channel < 35) on near views before and after; keep it under about 3 %, or no higher than before. Judge distant colour in GSPro itself: GreenKeeper's tee shots read paler and browner at distance than GSPro does. Tints that are too dark read black in shade and in low evening light.
+
+    ```
+    Frame rate. My GreenKeeper benchmark is attached (score [X], worst holes [LIST]). Back up the Arborist file, scene and GKD. First find what costs the most: make temporary Arborist files (no plants; trees only; everything except runtime-spawned grass) and tell me when to benchmark each, restoring the real file after every test. Then fix the biggest cost without a visible change from the tee and fairway, for example: turn off duplicate grass biomes, space runtime grass a bit wider and shorten its draw distance, turn shadows off on grass and small plants (keep tree shadows), thin hidden branches/logs and brush more than 20 m from play, set tree LOD factors around 0.75, and fade 3D grass by about 35 m. Show me before/after views, then compare old vs new benchmark per hole.
+    ```
+  - [Loading Your Course into GSPro](https://youtu.be/7Q7l8GPgzn0) (You)
+- **GreenKeeper Tools**
+  - [Capture Course Images](https://www.loom.com/share/802b89a209fd4241a55e160aeea5145c) (Claude)
+  - [Flyover Video Only](https://www.loom.com/share/65dbb4731f9c49eb8cb15f3446c009fe) (You)
+  - [GKDalt Files - Multiple Course Layouts](https://www.loom.com/share/ed23361b65e44ab7b6b47361cf81f25c) (You)
+
+  **Course images (Claude step).** GSPro shows a tee shot and an approach shot for every hole. Claude captures them itself in GreenKeeper with computer use, after the tees, pins and Arborist work are final. The images land in the course folder's `CourseImages\TeeShot` and `CourseImages\Approach` and go to GSPro with the course.
+
+  **Message to Claude Code: capture the course images**
+
+  ```
+  Capture the GreenKeeper course images. Back up the course folder's CourseImages folder first if it exists. GreenKeeper must be closed when you start.
+  1. Start GreenKeeper from its launcher (computer use; bring its window forward by clicking it), click Play, and load [COURSE] from the course build folder.
+  2. In the Base panel, turn ARBORIST ON so the trees show in the images.
+  3. Run Tools > Capture Tee Images and wait until it finishes, then Tools > Capture Approach Images and wait again.
+  4. Exit GreenKeeper WITHOUT saving.
+  5. Check the images are in the course folder's CourseImages\TeeShot and CourseImages\Approach, one per hole each, and copy them to GSPro's Courses folder copy if it's installed. Show me a contact sheet and log it in HANDOFF.md.
+  ```
+- **Finishing Your Course**
+  - **Unity** (Both)
+    - [Adding Hole Markers to Unity Scene](https://youtu.be/HXAJy34PNgk) (optional)
+    - [Performance Troubleshooting](https://youtu.be/0Z6QRWMNm1E)
+  - **GreenKeeper Pre-Beta Checks** (Both) ([playlist](https://www.youtube.com/playlist?list=PLOHx7fwaLyc-1LFaPjoznYr-eW_vw-c3X))
+    - [Introduction](https://youtu.be/K5bzr3eGthI), [Base](https://youtu.be/L_HzwZSJycQ), [OOB](https://youtu.be/JRSfAAii6jE), [Hazards](https://youtu.be/pvAxGNtaQR8), [Tees](https://youtu.be/RS4DA0617Dw), [Pins and Conditions](https://youtu.be/4WoZuvwAe6k), [Scorecard](https://youtu.be/UvnQSR9BxnY), [Flyover Benchmark](https://youtu.be/tVyKuXYR0Hc), [Collider Inspector](https://www.youtube.com/watch?v=TycrhDLZV6g), [CPU/GPU Bounding](https://youtu.be/tE-KZRA5Ock)
+
+    ```
+    Run the pre-beta checks you can do on the files: base info, OOB, hazards, tees, pins and conditions, and scorecard, against the Pre-Beta Checks videos and the real card. Give me a pass/fail list per hole with what to fix. I'll do the flyover benchmark, Collider Inspector and CPU/GPU bounding in GreenKeeper.
+    ```
+  - **Play it on your own PC without submitting** (Claude copies; you play)
+    - [Loading Your Course into GSPro](https://youtu.be/7Q7l8GPgzn0)
+    - [GSPro Knowledge Base: How To Move Course Folder](https://gspro.gitbook.io/gspro-knowledge-base/setup-and-installation/how-to-move-course-folder) (shows where the Courses folder is and where it's set: Settings > Game > System)
+
+    *You don't have to submit to SGT to play your course. GSPro also lists courses you copy into its Courses folder yourself (by default C:\\GSProV1\\Core\\GSP\\Courses, or whatever folder Settings > Game > System > Course Folder points to). Close GSPro while copying.*
+
+    *GSPro may update itself when it starts (the launcher download took about 10-15 minutes once). Allow for it before a timed test, and don't treat the wait as a crash.*
+
+    ```
+    Put my finished course into GSPro on this PC only; don't submit or upload it anywhere. GSPro must be closed. 1. Find GSPro's course folder (Settings > Game > System > Course Folder; default C:\GSProV1\Core\GSP\Courses) and ask me to confirm it. 2. Back up any existing [COURSE] folder there. 3. Copy the built course files, the CourseImages folder and the saved .GKD from GreenKeeper into a [COURSE] folder there, laid out the same way as a course GSPro already has installed. 4. Check every copied file by MD5 against the Course Build before you report it done, and list what you copied with sizes. Then tell me to open GSPro, use Reload Courses in the Game settings (or clear the course cache if an old version shows), and find the course under Local Match.
+    ```
+
+    **Play-test it.** Play a full round and deliberately hit into every lake, bunker and out of bounds. If something odd happens (a ball vanishes, you get a "rehit", a drop lands in the wrong place), GSPro writes the reason in its log file, which Claude can read.
+
+    ```
+    I played the course in GSPro and on hole [N] [describe what happened]. Read GSPro's log at %USERPROFILE%\AppData\LocalLow\GSPro\GSPro\Player.log (note GSPro counts holes from 0, so hole 5 is "currentHole: 4"), find the errors for that shot and the ball position, and tell me the cause before changing anything. Then back up, fix it, rebuild, and reinstall the course in GSPro's Courses folder.
+    ```
+  - **Submission** (You)
+    - [Beta Submission Assistant](https://kommodo.ai/recordings/CavCdBXo9pjEaeF43qOD?onlyRecording=1) (optional)
+    - [Preparing and Submitting for Beta Testing](https://kommodo.ai/recordings/s3etVmXDRjao2XJq2un5?onlyRecording=1)
+    - [Submitting Your Course to SGT](https://youtu.be/roHgqdtMVqM)
+    - **Beta package (Claude builds it; you upload).** Zip the installed, benchmarked course folder from GSPro's Courses folder, after checking it matches the Course Build by MD5. Put in only what GSPro uses: [COURSE].gspcrse, [COURSE].GKD, arboristdata.dat, arboristspawnpositions.json, arboristversion.dat, coursedetails.txt, [COURSE].gspcrse.csv, the scorecard and benchmark .jpg files, the splash .jpg and CourseImages\ (TeeShot and Approach). Leave out every backup or test file (.bkp, .before\_\*, \*\_BAK, \*\_ORIGINAL, \*\_CHECK, GSPro play stats). Never zip the Course Build or project folder. Test the zip, unzip it to a temp folder and check it by MD5. Give the user the .GKD path for the form and the zip path. If the checklist wants Approach pictures and there are none, capture them first.
+
+**Message to Claude Code**
+
+```
+Phase 10. Wait for compiling, make sure the lidar images are compressed, back up, then Build Course. Run a self-check: the Outer terrain GameObject is active in the course scene and the inner terrain's Draw is off, no marker cubes or Default-Material objects are active in the scene, every bunker has sand physics, every lake has water physics, no plants on playing surfaces or within 1.5 m of cart paths, no missing materials, and object counts per hole. Give me a checklist of what to test in GSPro and GreenKeeper (OOB, hazards, tees, pins, course images, benchmark).
+```
+
+## Phase 11: Backups and travel copy
+
+**OPCD videos:** [Backing Up Your Entire Project](https://youtu.be/Twnmnd3eoIk)
+
+**Message to Claude Code: before a trip**
+
+```
+Refresh the travel copy on [DRIVE]: copy only what changed, hash-check it, update TRAVEL_README.md, and include the OPCD Blender add-on folder. Make sure nothing is unsaved, then tell me when it's safe to eject.
+```
+
+**Message to Claude Code: after a trip**
+
+```
+Compare my laptop's project folder with the main computer's. Back up the main copy first, list what changed on each side, copy over only the newer files, and flag anything changed on both sides.
+```
+
+**Building on a laptop, playing on another PC.** The gaming PC only needs the finished course folder (the .gspcrse and its .csv, the .GKD, arboristdata.dat, arboristspawnpositions.json, arboristversion.dat, coursedetails.txt, the scorecard/benchmark/splash .jpg files and CourseImages), not the whole project or any backup files. Build on the laptop's own drive, not straight off the USB drive, and use the USB drive only to carry copies. Keep one computer as the master copy, and always use "Safely Remove Hardware" before unplugging.
+
+**Nightly copy.** Claude can set up a Windows task that copies the project and the finished courses to the second drive every night. It goes one way, skips while Unity, Blender, Arborist, GreenKeeper or GSPro is open, never deletes, checks every copied file, and reports a conflict instead of overwriting a file that changed on the drive. After a trip, merge the laptop's work into the master before working there again.
+
+**Message to Claude Code: check a USB drive before trusting it**
+
+```
+Test my USB drive [LETTER]: before using it for project copies. Don't delete anything on it. Check Windows disk health, run chkdsk /scan (read-only), read every file and hash it, write and verify a few GB of test data (then delete it), and check the system log for disk, USB or NTFS errors in the last 30 days. Give me a SAFE / NOT SAFE verdict with the evidence, and a report file.
+```
+
+**Message to Claude Code: move the project to a laptop**
+
+```
+Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same folder layout, skipping old backup folders and Unity Temp/Logs. Verify every file by hash, then check Unity 2018.2.8f1, Blender and Arborist find the project and fix any script paths that point to another computer. Don't delete anything from the drive. When I'm done, copy only the finished course folder to the drive for the gaming PC.
+```
+
+**Key rule:** run Unity from the laptop's own drive; use the USB drive only to carry copies.
+
+## Troubleshooting
+
+| What you see | Why | Fix |
+| --- | --- | --- |
+| Claude Code doesn't pick up new inbox items | It has stopped (its last outbox entry ends with IDLE or WAITING, or there are no new entries) | Paste the helper's wake line into Claude Code's chat: "Read HELPER_INBOX.md now and carry on; keep your wait loop running." For a WAITING FOR YOU line, type the exact OK reply it asked for. These and the start-up permission pop-ups are the only things you ever type there |
+| Claude Code is waiting for a message that never comes | It was told to wait for "my next message", or the helper chat hasn't created HELPER\_INBOX.md yet | Start the helper chat (set-up step 9) so it creates the inbox and outbox and writes the next item, then paste the helper's wake line into Claude Code's chat |
+| The helper chat can't reach the course folder | The Claude desktop app isn't linked to this computer | Link it (set-up step 9): the helper loop can't run without it, so pause the build until it's linked rather than passing messages between the chats by hand |
+| A step can't be scripted or clicked by Claude | The app needs a click Claude's tools can't make | Claude opens the app with the project ready, says which monitor, and writes "APP OPEN FOR HELPER" in the outbox; the helper chat does the clicks |
+| Set Mesh Materials script fails | Batch-mode run can't finish | Claude does Set Mesh by hand in the editor (Phase 5, "Set Mesh Materials by hand"), then fixes the leftovers |
+| Batch-mode build fails | Compile errors or a dialog in the build | Claude builds in the editor with the Build Course settings in Phase 5 and handles each dialog as listed there |
+| Direct Arborist write doesn't look right | Wrong template, offset or tint | Claude restores the backup and uses the marker-cube route for that hole |
+| Trees or plants in random spots, on fairways | Placed from photos or tilted views | Positions from lidar or a fitted straight-down Google Earth shot only |
+| Reeds sunk underwater | Marker height taken from the lake bed | Height from the top raycast hit (water surface) |
+| Reeds or plants tiny | Wrong size formula | Scale = target height / Arborist item height |
+| Plant still dark after recolouring | Tints multiply and can't lighten | Near-white tint + Texture Brightness, or swap to a lighter asset |
+| Grey, dull plants | Items left untinted | Tint every item from the palette |
+| Trees turn purple-blue | Blue tint channel higher than green | Keep blue the lowest channel, saturation 1.0 |
+| Distant hillsides of plants near-black | Leaf tint too dark (it colours near and far plants), low-detail distant meshes, or a dark outer terrain picture | Lighten the leaf tint in small steps and watch near-black on near views; raise LODFactor only for the trees that view sees; lift the outer picture (see the row below). Baked billboard pictures had no visible effect in testing (Phase 8, Colour pass, point 7) |
+| Distant hills near-black in GSPro but fine in renders | The outer terrain picture is dark green, and GSPro's low or evening light crushes it to black | Lift the outer picture outside the course square (backup first), rebuild, and check the horizon for a visible square edge |
+| Grass ignores height or comes out in rows | Grass/Plant items ignore marker size | Use a painted biome with its own size settings |
+| Meshes lost their materials | Surface keyword dropped from the name | Keep OPCD surface words in every object name, rerun Set Mesh Materials |
+| New mesh see-through from above in Unity, ball falls through | Faces point down | Flip it so its average face normal points up; re-export |
+| New object has no material or collider | No OPCD surface word in its name | Add a surface word, or give it a collider and physics material by hand after Set Mesh |
+| Thin splits or gaps between surfaces | Lifted ribbons, cracks, or bad polygons dropped by Unity | Don't lift ribbons; close cracks; triangulate before export |
+| Blender fixes don't show in Unity | Unity-side vertex paint overrides them | Clear only stray Unity vertex paint, and only before the Vertex Painting step (never after, or it wipes your painting) |
+| Dark vertical lip at ponds | Lake bank cut too steep | Gentle bank; bed painted as grass to the water |
+| New bunker looks fake (flat, crowned, walled) | Built as a separate Unity mesh | Trace it in Inkscape and use the OPCD Bunker Tools; swap in only the changed pieces |
+| Claude can't draw a mask or delete in Arborist | No Ctrl/Shift+click from its tools | Masks: ask for a tracing guide and draw them yourself. Deleting, moving, recolouring or thinning: Claude edits arboristdata.dat directly while Arborist is closed (Phase 6) |
+| Plants doubled up after an import | Import was double-clicked | Delete the duplicate package in Arborist's Biomes list; click Import once |
+| Grey cubes showing in the course | Unity marker roots still on after the Arborist import | Have Claude disable the marker roots, save and rebuild |
+| Work or files missing | Only on another drive or PC, or a lost session | Rebuild from HANDOFF.md and the old session's transcript files; keep everything on one drive |
+| Brown ring around the lakes | Dirt/mud vertex paint on the rough meshes near the water | Repaint as grass 4-6 m from the water, mud band on the lake bed (Phase 5, Vertex Painting) |
+| Claude's colour or lake fixes disappeared | Set Mesh Materials "Replace Materials" was run again | Ask Claude to re-apply its fixes from HANDOFF.md |
+| Plant colours reset | Edit Biome Refresh was clicked in Arborist | Re-apply the tints from the palette sheet / HANDOFF.md |
+| No trees in GreenKeeper, GSPro or the course images | ARBORIST switched OFF in GreenKeeper | Switch ARBORIST ON in the Base panel, then save (or recapture the images) |
+| GreenKeeper won't save | No splash image in the course folder | Put a .jpg in the course folder and pick it with Select |
+| GreenKeeper stops at "Course Load 90%" | Too many hazard polygons or points | Keep hazards to about 40 polygons, 60 points or fewer each; test-load after every change |
+| Scorecard shows metres | `unitOfMeasure` is 1 in the .GKD | Set it to 2 (yards) |
+| Drop zones keep turning back on | GreenKeeper re-enables any drop zone with a stored position | Turn them off AND clear the positions in the .GKD |
+| Low benchmark score / frame rate | Usually runtime grass biomes, not trees | Test with swapped Arborist files, then fix the biggest cost (Phase 10, Benchmark) |
+| Ball falls through a lake into the sky, GSPro gives a rehit | The lake bed's collider points at no mesh (often after renames or mesh swaps); the build turns terrain collision off | Point each lake-bed MeshCollider at its own mesh, rescan with terrain off, rebuild (Phase 5, Building the Course) |
+| Ball slips through a thin gap near the water | Small seams between edge meshes with no lake bed under them | Add a hidden collider-only floor under the seam, rescan with the terrain colliders off, rebuild (Phase 5, Building the Course) |
+| Scorecard longer than your longest tee | A back tee box wasn't traced | Mark and trace the real spot; Claude builds the tee in Blender (Phase 5, Making Changes: Something missing or wrong) |
+| Play mode shows a thin strip of course with sky underneath | Main Camera starts off the course or under the ground | Claude runs the Camera fix (Phase 5) |
+| Claude repeats itself during a long job | It answers each message it gets | Don't type in its chat while it works; it reports in the outbox when done |
+| Part of a long message ignored | Message cut off | Ask Claude to list the sections it received |
+| Garbled characters (junk groups starting with an a-circumflex) in the playbook or notes | A UTF-8 file went through Windows PowerShell Get-Content/Set-Content | Fix the characters with Python (encoding='utf-8'); edit only with the Edit/Write tools or Python |
+| Blender closes on launch | Add-on, preferences or graphics driver | blender\_factory\_startup.cmd, then the GPU workaround, then read blender.crash.txt in %TEMP% |
+| Arborist stuck at "Loading Course... 0%" | AesDecrypt.dll missing from Arborist's Plugins folder, usually quarantined by a third-party antivirus (e.g. a preinstalled McAfee trial) | Close Arborist. Have Claude run check\_arborist\_ready.ps1. Remove McAfee if you don't use it (safe; Defender takes over) or restore + exclude the folder, then rerun the Arborist launcher to get the file back (Phase 6, "First time in Arborist") |
+| Video links in the playbook can't be clicked | The .md file shows as plain text in Claude and Notepad | Open the [viewable playbook](https://claude.ai/artifact/3tSnV8GSLCWdpmccbNQcFA): every video is a link there |
+| Helper chat writes [COURSE] in brackets or can't find the course folder | The starter message was sent without the course details | Tell it the course name, city and full course folder path; it connects the folder and carries on |
+| Claude says a step isn't finished before you've started it (e.g. empty Unity folder after Phase 0) | It checked for that step's files too early | Normal until you say you're done. Do the steps it lists, then tell your helper "Phase 1 done" (or the step's done line) |
+| Claude follows old steps, or your file and the viewable playbook don't match | Your course folder has an older Version of the playbook | Let Claude update it from the synced shared folder, or re-download the file and replace yours |
+
+## Credits and resources
+
+- [Viewable playbook](https://claude.ai/artifact/3tSnV8GSLCWdpmccbNQcFA): always the latest version, with every video clickable.
+- OPCD None to Done (V4 Toolset) and the [Between Two Biomes YouTube channel](https://www.youtube.com/channel/UCLAZ7Zd578DuEITdwazE6pw): the official course these phases follow.
+- [OPCD web app](https://app.opcdgolf.com/) and [OPCD Discord](https://discord.gg/HrmpTbqavq) for questions.
+- Arborist guides by the OPCD team, Cooke23 and 1970KAustin (linked in Phase 6).
+- [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
+
+## What changed in this version
+
+**2026-11-26b**
+
+- Phase 1 now has its own steps: the base Unity project and the clipping-bug fix moved there from Before you begin, because the course's Unity folder only exists after Claude builds the folders.
+- Claude Code no longer reports a step as unfinished while it's waiting for you (for example an empty Unity folder after Phase 0). It lists that step's exact actions and video links instead.
+- The Phase 0 message now waits for "Phase 1 done", not "terrain imported".
+- Viewable playbook with every video clickable, linked at the top.
+- Helper chat: reads the playbook from your course folder, asks for any missing course details first, carries on with an existing inbox/outbox, and can be added as a skill (in the toolkit).
+- Version line and this list; Claude Code checks the synced shared folder for a newer playbook (golden rule 35).
+- New Troubleshooting rows for unclickable links, missing course details, early "not finished" reports and old playbook versions.

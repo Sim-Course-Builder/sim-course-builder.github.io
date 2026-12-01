@@ -1,0 +1,11 @@
+{
+  "app_version": "1.0.0",
+  "playbook_version": "2026-11-26b",
+  "toolkit_version": "2026-11-26",
+  "released": "2026-12-01",
+  "playbook_md5": "74485a0ea471bf9a14192013cf66bde4",
+  "toolkit_md5": "3cd8e26cd3a5b46ae91cac0d0bd3b6ce",
+  "changes": [
+    "First release of the GSPro Course Builder app: playbook, toolkit and build dashboard in one place."
+  ]
+}

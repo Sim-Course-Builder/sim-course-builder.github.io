@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GSPro Course Builder</title>
+<meta name="theme-color" content="#0F1512">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><img src="icons/icon-192.png" alt=""><span>GSPro Course Builder</span><span class="pill small" id="verPill"></span></div>
+    <nav class="nav" aria-label="Main">
+      <button type="button" data-view="start">Start</button>
+      <button type="button" data-view="dash">Dashboard</button>
+      <button type="button" data-view="playbook">Playbook</button>
+      <button type="button" data-view="settings">Settings</button>
+      <button type="button" id="installBtn" hidden>Install app</button>
+    </nav>
+  </div>
+  <div id="updateBanner"></div>
+  <main id="view"></main>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+<div id="lightbox" class="lightbox" hidden><img alt=""><div class="row"><span id="lbCap" class="soft small"></span><button type="button" class="btn" id="lbClose">Close</button></div></div>
+<noscript><p style="padding:24px">This app needs JavaScript. Open it in Microsoft Edge or Google Chrome.</p></noscript>
+<script src="lib.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
