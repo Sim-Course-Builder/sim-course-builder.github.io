@@ -743,11 +743,41 @@
   $('#lightbox').addEventListener('click', function (ev) { if (ev.target.id === 'lightbox') $('#lightbox').hidden = true; });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.view === 'dash') refreshDash(true); });
 
-  // install prompt
+  // install prompt + "find the app again" help
+  function isInstalled() {
+    return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  }
+  function renderInstallBanner() {
+    const el = $('#installBanner');
+    if (isInstalled()) {
+      if (ls.get('shortcutTipDone', false)) { el.innerHTML = ''; return; }
+      el.innerHTML = '<div class="banner info"><div class="msg"><div class="kicker">Keep the app handy</div><div class="title">The app is installed and pinned to your taskbar.</div>' +
+        '<div class="soft">No desktop icon? Press the Windows key, type <b>Course Builder</b>, right-click it and choose <b>Open file location</b>. Then right-click the shortcut there and choose <b>Send to &gt; Desktop (create shortcut)</b>.</div></div>' +
+        '<button type="button" class="btn" data-act="tipDone">Got it</button></div>';
+      return;
+    }
+    if (ls.get('installDismissed', false)) { el.innerHTML = ''; return; }
+    el.innerHTML = '<div class="banner info"><div class="msg"><div class="kicker">Step 0 · Install the app</div><div class="title">Install it so it gets its own icon on your desktop and taskbar. You never have to look for it again.</div>' +
+      '<div class="soft">' + (deferredInstall ? 'Click <b>Install app</b>. ' : 'In Edge: click <b>…</b> (top right) &gt; <b>Apps</b> &gt; <b>Install this site as an app</b>. In Chrome: click the install icon at the right end of the address bar. ') +
+      'When it asks, tick <b>Create Desktop shortcut</b> and <b>Pin to taskbar</b>, then click <b>Allow</b>.</div></div><div class="row">' +
+      (deferredInstall ? '<button type="button" class="btn primary big" data-act="install">Install app</button>' : '') +
+      '<button type="button" class="btn" data-act="installLater">Not now</button></div></div>';
+  }
+  actions.install = async function () {
+    if (!deferredInstall) return;
+    deferredInstall.prompt();
+    await deferredInstall.userChoice;
+    deferredInstall = null;
+    $('#installBtn').hidden = true;
+    renderInstallBanner();
+  };
+  actions.installLater = function () { ls.set('installDismissed', true); renderInstallBanner(); };
+  actions.tipDone = function () { ls.set('shortcutTipDone', true); renderInstallBanner(); };
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
     deferredInstall = e;
     $('#installBtn').hidden = false;
+    renderInstallBanner();
   });
   $('#installBtn').addEventListener('click', async function () {
     if (!deferredInstall) return;
@@ -756,7 +786,7 @@
     deferredInstall = null;
     $('#installBtn').hidden = true;
   });
-  window.addEventListener('appinstalled', function () { toast('Installed. Open "GSPro Course Builder" from your desktop or Start menu.'); });
+  window.addEventListener('appinstalled', function () { toast('Installed. It now has its own icon on your taskbar and Start menu.'); renderInstallBanner(); });
 
   // ---------------- boot ----------------
   async function boot() {
@@ -769,6 +799,7 @@
       S.draft = { name: S.current.name, city: S.current.city, folderPath: S.current.folderPath };
       try { S.perm = await permOf(S.current.handle, false); } catch (e) { S.perm = 'prompt'; }
     }
+    renderInstallBanner();
     const want = location.hash.indexOf('#phase-') === 0 ? 'playbook' : S.current ? 'dash' : 'start';
     setView(want);
     setInterval(async function () { await loadBundle(); checkCourseUpdate(); }, UPDATE_CHECK_MS);
