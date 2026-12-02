@@ -1,9 +1,9 @@
 {
-  "app_version": "1.1.0",
-  "playbook_version": "2026-12-02h",
+  "app_version": "1.1.1",
+  "playbook_version": "2026-12-02i",
   "toolkit_version": "2026-12-02",
   "released": "2026-12-02",
-  "playbook_md5": "f54374ca99a68fc025230b5a5216d58a",
+  "playbook_md5": "89fad1a628944d5699c3bfde74d288e8",
   "toolkit_md5": "dc36b110d049adfdbff151a9a3133b41",
   "changes": [
     "Start page: start a new course, pick up a course you started, or improve a finished one; plan and browser requirements; Read this first tips.",
@@ -11,6 +11,8 @@
     "Phase 10 split into GSPro test and GreenKeeper (10, ending with playing it on your own PC) and Beta release (11: pre-beta checks, OPCD's Beta Submission Checklist, submitting, beta testing); submitting is up to you. Backups are now optional Phase 12.",
     "Playbook 2026-12-02e: one chat with review agents instead of a helper chat, SVG Jobs pre-upload checks, tracing rules, GreenKeeper OB fence rule, photoreal hero objects, always work from the newest copy, and a performance budget with quick benchmarks after the trees and the scrub.",
     "Toolkit 2026-12-02: safer installs, guides for improving a finished course, Unity editor scripts and fix scripts; the tree item library is no longer included.",
-    "Playbook 2026-12-02h: optional community tools by jannesep: Green Studio and Shoreline Studio (Phase 4), Tree Ground Painter (Phase 9) and the Beta Submission Assistant (Phase 11)."
+    "Playbook 2026-12-02h: optional community tools by jannesep: Green Studio and Shoreline Studio (Phase 4), Tree Ground Painter (Phase 9) and the Beta Submission Assistant (Phase 11).",
+    "Playbook 2026-12-02i: performance first: giant-tree and per-hole tree budgets, billboard distance and brightness in Phase 6, runtime grass numbers, 85/90 minimums to continue, a fix-in-this-order list, a one-sitting benchmark plan (predict, test 2-3 versions together, decide once, 3-round limit), benchmarks planned for when you are at the computer; speed rules (commands before clicks, batched clicks, no screenshots during benchmarks); OpenStreetMap / FairwayMapper shapes as a starting draft for holes that pass the existing map check; Claude reads only what it needs (golden rules and the current phase, a short HANDOFF summary).",
+    "App 1.1.1: the helper suggests the next move during long rounds (benchmarks, batches), one at a time with a Dismiss button."
   ]
 }
