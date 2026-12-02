@@ -18,12 +18,15 @@ Keep it valid JSON (UTF-8, no comments, no trailing commas).
       "status": "now",
       "steps": [
         { "who": "You", "text": "Submit the course in the OPCD Lidar Tool and import the Unity file", "status": "done" },
-        { "who": "Claude Code", "text": "Check the terrain and that the imagery lines up", "status": "now" },
+        { "who": "Claude Code", "text": "Check the terrain and that the imagery lines up", "status": "review",
+          "pictures": [ { "path": "../Pine Valley_ClaudeOutput/previews/terrain_overlay_H01-H09.png", "caption": "Overlay, holes 1-9" } ] },
         { "who": "Claude Code", "text": "Find free public lidar for tree placement", "status": "todo" }
       ]
     }
   },
   "waiting": {
+    "phase": 2,
+    "step": 2,
     "title": "Phase 2: approve the terrain check",
     "detail": "Look at the hillshade overlay in the pictures panel.",
     "reply": "Terrain approved, carry on with Phase 2.",
@@ -38,10 +41,14 @@ Keep it valid JSON (UTF-8, no comments, no trailing commas).
 
 Fields:
 
-- `state`: `working`, `waiting` (a step is the builder's or needs their OK) or `idle` (wait loop running, nothing to do).
-- `phase_current`: the phase number (0-11) the build is on. Phases before it show as done unless `phases` says otherwise.
-- `phases`: optional per phase. `status` is `done`, `now` or `todo`. `steps` (optional) replaces the dashboard's short default steps for that phase; `who` is `You`, `Claude Code`, `Helper` or `Both`; step `status` is `done`, `now`, `todo` or `skipped`.
-- `waiting`: only while something is the builder's to do; otherwise `null`. `reply` is the exact line the builder (or their helper) should send. The dashboard shows it in a red banner with a Copy button.
+- `state`: `working`, `waiting` (a step is the builder's or needs their OK), `idle` (wait loop running, nothing to do) or `paused` (the builder asked for a break; add `paused_note`: what's done and what's next).
+- `phase_current`: the phase number (0-12) the build is on. Phases before it show as done unless `phases` says otherwise.
+- `phases`: optional per phase. `status` is `done`, `now` or `todo`. `steps` (optional) replaces the dashboard's short default steps for that phase; `who` is `You`, `Claude Code`, `Helper` or `Both`; step `status` is `done`, `now`, `review`, `todo` or `skipped`. Any step may carry `tip`: a short line about time or expectations (shown in gold under the step). A builder's step may carry `"feedback": true` (or {"ok","fix","ph"} labels) when they should look at something and tell you what's wrong; the dashboard then shows "Looks good" and a box to write changes. A step may carry `"optional": true` when a course may not have it (waterfalls, bridges, lakes...); the dashboard then offers "Skip: not on my course". A step may also carry `howto`: a short piece of text copied exactly from the playbook line where that step's instructions start (for example "**Flatten Tees**"); the dashboard then shows a "How to do this" link that opens just that part. A step may also carry `videos`: playbook video titles (["OPCD Bunker Tools"]) or {"title","url"} objects; the dashboard shows them as links on that step. Use `review` when a step's result is ready for the builder to look at, and list that step's review sheets in its own `pictures` (same form as the top-level `pictures`). The dashboard then shows **View pictures**, **Approve** and **Ask for changes** on that step.
+- `waiting`: only while something is the builder's to do; otherwise `null`. When it's a review, add `phase` and `step` (the step's number, counting from 1) so the banner's **Approve** button approves that step; `pictures` here is optional. `reply` is the exact reply you expect; the dashboard shows it in a red banner with a **Send this reply** button, plus a box where the builder can answer in their own words. Every answer arrives in HELPER_INBOX.md as `DASHBOARD: ANSWER - <title>`; never wait for an answer in your chat.
+- `waiting.options`: for a question with choices, a list like `[{"label": "Yes", "why": "one line", "recommended": true}, {"label": "No"}]` (or plain strings plus `waiting.recommend`: the recommended label). The dashboard shows one button per option (at most 6) with the recommended one marked.
+- `waiting.approval`: set it when you need the builder's OK for `fbx_export`, `unity_import`, `unity_build`, `arborist` or `gspro`. The dashboard shows an Approve button; the builder confirms by typing OK, which writes `DASHBOARD: OK FOR ...` to the inbox. That item is the builder's OK for that one step only. Passwords and purchases are never approved this way: ask in your chat.
+- `waiting.where`: set it to `claude` when the builder must come to your window (a permission pop-up, or anything only your chat can do). The dashboard then tells them to open Claude Code instead of showing app buttons.
+- `tree_mode`: `auto` or `guided` once the builder has chosen how Phases 6 and 8 are planted (the dashboard sends a `DASHBOARD: CHOICE` item).
 - `checks`: final numbers once known (`benchmark` = GreenKeeper flyover score, `lowest_hole` = lowest hole minimum). Use `null` until known.
 - `pictures`: newest first, at most 24. Paths are relative to the course folder; `../` reaches the course's `_ClaudeOutput` notes folder next to it. PNG or JPG only. Add every review image you would show the builder.
 
@@ -50,7 +57,20 @@ Inbox items from the dashboard are headed `DASHBOARD:` in HELPER_INBOX.md and co
 - `DASHBOARD: DO Phase N step M - ...`: do that step now, following the playbook's Phase N section.
 - `DASHBOARD: DONE BY ME Phase N step M - ...`: the builder says they finished their step; check it and say what's next.
 - `DASHBOARD: CANCEL Phase N step M - ...`: don't do it; if it's under way, stop at the next safe point, restore your backup and report what was undone.
+- `DASHBOARD: APPROVED Phase N step M - ...`: the builder looked at the review pictures and approves; carry on.
+- `DASHBOARD: CHANGES Phase N step M - ...`: not approved; the item says what to change. Fix it, re-check with a fresh review agent, post a new review.
+- `DASHBOARD: REDO <phase/step> - <step>`: the builder wants to go back and redo a finished step. Back up, work out which later steps depend on it, ask in `waiting` (plan, time estimate, recommendation) before changing anything, mark the affected steps `now`/`todo`, then rebuild forward. If the redo is the builder's job (like Inkscape), say exactly which shapes on which holes.
+- `DASHBOARD: PAUSE`: the builder is taking a break. Finish only the current task, save (never GreenKeeper), back up, update HANDOFF.md, set `state` to `paused` with `paused_note`, and check the inbox only every 5 minutes.
+- `DASHBOARD: RESUME`: carry on from the next step; set `state` back to `working`.
+- `DASHBOARD: ANSWER - <title>`: the builder's answer to your `waiting` question (an option label or their own words). Carry on and clear `waiting`.
+- `DASHBOARD: OK FOR <APPROVAL> ...`: the builder's OK (confirmed by typing OK) for the approval you asked for in `waiting.approval`. Back up first, as the playbook says.
+- `DASHBOARD: CHOICE ...`: a choice the builder made in the dashboard (for example AUTO or GUIDED mode for Phases 6 and 8); follow it when you get there.
+- `DASHBOARD: NOTE Phase N step M - ...`: the builder's note about one of your steps (details, photos to use); use it when you do that step, or now if it's under way.
+- `DASHBOARD: FIX Phase N step M - ...`: a step marked done needs fixing; back up, fix, review agent, show before/after.
+- `DASHBOARD: MESSAGE`: a message or an answer to your question, typed in the dashboard.
+- `DASHBOARD: SKIP Phase N step M - ...`: the course doesn't have this (no waterfall, no bridges...); mark the step `skipped` and carry on.
 - `DASHBOARD: RESTORE Phase N step M - ...`: the builder cancelled it by mistake; it's back on the list.
 - `DASHBOARD: PLAYBOOK UPDATED ...`: the app replaced COURSE_BUILD_PLAYBOOK.md with a newer version (old copy backed up); follow the versioning golden rule.
 
-Approvals still apply: a DO item never counts as the builder's OK for an FBX export, Unity import or build, Arborist write, GSPro, passwords or purchases. Ask for that OK in your own chat as usual.
+Approvals: a DO item never counts as the builder's OK for an FBX export, Unity import or build, Arborist write or GSPro; only a `DASHBOARD: OK FOR ...` item (or the builder typing it in your chat) does. Passwords and purchases only ever come from the builder in your chat.
+If `state` stays `working` with no update for 20 minutes, the dashboard tells the builder you may have stopped and gives them a wake line. Keep `updated` fresh during long jobs.
