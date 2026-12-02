@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-02b** · Dec 2, 2026
+**Version 2026-12-02g** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -251,7 +251,7 @@ Phase 0 puts these into a CLAUDE.md file in your project folder, so every Claude
 22. Never write to a second drive or USB drive unless the user asks; keep the master copy on one computer. The exception is a nightly copy the user has set up: one way (master to second drive), never deletes, checks every file, and leaves alone any file that changed on the second drive.
 23. **Explicit OK:** never start the FBX fixes or export, a Unity import or build, and never open or write Arborist or open GSPro, without the user's explicit OK for that step. Ask through BUILD\_STATUS.json `waiting.approval` (`fbx_export`, `unity_import`, `unity_build`, `arborist`, `gspro`): the user clicks Approve and types OK in the app, and it arrives as `DASHBOARD: OK FOR ...`. Each OK covers one step; back up first. If the user switched this off in the app's Settings, they type the OK in your own chat instead. Passwords and purchases only ever in your own chat. **Before starting any new phase** (every phase after Phase 0, which follows the folder build straight away), ask the user through BUILD\_STATUS.json `waiting` (name the phase, what it involves and your recommendation); the user answers in the app, and you start the phase only after that answer. "Move on" or "next item" is not approval. When a fix is saved, stop and wait for the user.
 24. **Dashboard loop (the way of working):**
-   - The user talks to you through the Course Builder app. The app writes the user's answers, notes and button clicks to `HELPER_INBOX.md` as items headed `DASHBOARD:`, and they count as the user's own messages: `DO`, `DONE BY ME`, `CANCEL`, `RESTORE`, `APPROVED`, `CHANGES`, `MESSAGE`, `ANSWER`, `OK FOR ...`, `PAUSE`, `RESUME`, `REDO` and `PLAYBOOK UPDATED`. Inbox item 1 is the folder build; after it, go straight on to Phase 0.
+   - The user talks to you through the Course Builder app. The app writes the user's answers, notes and button clicks to `HELPER_INBOX.md` as items headed `DASHBOARD:`, and they count as the user's own messages: `DO`, `DONE BY ME`, `CANCEL`, `RESTORE`, `APPROVED`, `CHANGES`, `MESSAGE`, `ANSWER`, `OK FOR ...`, `PAUSE`, `RESUME`, `REDO`, `ASK` and `PLAYBOOK UPDATED`. Inbox item 1 is the folder build; after it, go straight on to Phase 0.
    - Keep `BUILD_STATUS.json` current after every step, as BUILD\_STATUS\_FORMAT.md describes: `phase_current`, `phases` (done / now / todo), each phase's step list with status done / now / review / todo / skipped, `waiting` (title, detail, reply), `checks` and `pictures`.
    - **Reviews:** a step ready for the user is set to `review` with its review sheets listed on the step, and `waiting` gets the phase and step. The app shows View pictures, Approve and Ask for changes. Before that, a fresh review agent checks the result (rule 8).
    - When the user must come to your window (a permission pop-up, a password, a purchase), set `waiting.where` to `"claude"`; the app tells them where to go.
@@ -281,13 +281,18 @@ Phase 0 puts these into a CLAUDE.md file in your project folder, so every Claude
 35. **Playbook version check:** the Course Builder app checks for a newer playbook (on open and hourly; automatic by default, or Ask me first in its Settings). When it updates, it backs up the old playbook to \_recovery\_backups, puts the new one in the course folder, refreshes the toolkit if its version changed (course\_config.json untouched) and writes `DASHBOARD: PLAYBOOK UPDATED <old> -> <new>`. Then read the new "What changed" bullets, merge new or changed golden rules into CLAUDE.md (keep the user's own rules) and list the changes for the current phase. Without the app: at the start of every session and about once an hour, compare this folder's COURSE\_BUILD\_PLAYBOOK.md Version line with the synced shared copy; if the shared one is newer, report both versions, its "What changed" bullets and a recommendation, and after the user's OK back up the old file and copy the new one in with an MD5 check.
 36. **Course Builder app: ask through the app.** Ask every question through BUILD\_STATUS.json (`waiting`, with the options and your recommended one marked). Never wait for an answer in your own chat, and don't use the multiple-choice pop-up. Keep your wait loop checking HELPER\_INBOX.md about every 30 seconds for `DASHBOARD: ANSWER`, `APPROVED`, `CHANGES`, `OK FOR` and `MESSAGE` items. Only permission pop-ups, passwords and purchases need the user in your own window; the OKs in rule 23 come from the app as `DASHBOARD: OK FOR ...` unless the user switched that off.
 37. **Breaks:** on `DASHBOARD: PAUSE` (or "stop here"), finish only the current task. Save the open Blender, Unity and Inkscape work to separate PAUSE COPIES (for example `<name>_pause_<date>`), never over the real files, which stay as the user last approved them; never save GreenKeeper. Back up, update HANDOFF.md, set BUILD\_STATUS.json's state to `paused` with a `paused_note`, and check the inbox every 5 minutes. On `DASHBOARD: RESUME` or the pasted resume line, read HANDOFF.md and carry on.
-38. **Keep the app rules in CLAUDE.md:** keep the Course Builder app rules (36, 37, 39, 40 and 41 and the dashboard items) in the course folder's CLAUDE.md, so a new chat after a restart follows them. The app's resume line has a new chat read CLAUDE.md, COURSE\_BUILD\_PLAYBOOK.md, BUILD\_STATUS\_FORMAT.md and HANDOFF.md first.
+38. **Keep the app rules in CLAUDE.md:** keep the Course Builder app rules (36, 37, 39, 40, 41 and 43 and the dashboard items) in the course folder's CLAUDE.md, so a new chat after a restart follows them. The app's resume line has a new chat read CLAUDE.md, COURSE\_BUILD\_PLAYBOOK.md, BUILD\_STATUS\_FORMAT.md and HANDOFF.md first.
 39. **Parallel agents:** investigate, check and review in parallel (one agent per group of items or holes), but only one agent at a time changes the .blend, the Unity project or the .GKD, always after a backup. More agents use the plan's usage limit faster, so say how many you start.
 40. **Redo a finished step** (`DASHBOARD: REDO`, from the app's "Redo this step" button): back up, then work out which later steps depend on it (for example, retracing in Inkscape means SVG Jobs, merging the new shapes into the course, Unity, the build and, in beta, a new beta zip). Ask in the app with the plan, the time it takes and your recommendation before changing anything. If part of it is the user's job, say exactly which shapes on which holes. Then rebuild forward, step by step.
 41. **Always work from the newest copy.** Before any build, test, benchmark, install or transfer, check that every copy involved is the newest version: the Unity project and its scene, the Course Build folder (gspcrse and GKD), GSPro's installed course, the Arborist files and the playbook. Compare MD5s and dates against HANDOFF.md, which always names the computer and folder holding the newest version of each.
    - **Test what you built.** GreenKeeper's benchmark and GSPro must open the version you just built: update the Course Build folder and GSPro's Courses copy together, and say which folder to open.
    - **Two computers:** a transfer pack carries everything that changed since the other computer last matched (check the scene's references, not just today's files), with an MD5 list. Before applying it, compare both sides, back up, and show the builder any file that is newer on the receiving computer instead of overwriting it.
    - Never benchmark, submit or build from a copy you haven't just checked.
+42. **Build within the performance budget from the start,** so the final benchmark isn't a surprise (see "Performance budget" in Phase 6):
+   - Every plant write uses the budget settings: tree LODFactor about 0.75 and scrub about 0.7, shadows only on trees near play (never on grass, scrub or small plants), runtime grass spaced wider with a short draw distance and no shadows, no duplicate grass biomes, 3D grass fading out by about 35 m, and hidden brush more than 20 m from play thinned.
+   - Run a quick benchmark after the trees (Phase 6) and after the scrub and grass (Phase 8). If one step costs 10 points or more, or one hole falls far below the others, find the cause and fix it before moving on.
+   - Benchmark clean every time: GreenKeeper started from the internal drive, Fullscreen, 1920x1080 Ultra, Arborist ON, everything else closed (Discord, browsers, Copilot, uploads), run twice, same PC.
+43. **The helper (plain-language help in the app):** whenever you put something in BUILD\_STATUS.json `waiting` that the user must act on (their step, a question, a review, a long report), first have a fresh helper agent write `waiting.helper`: what it means in one or two plain sentences, the exact steps (which computer, which window), the traps to watch out for, and the recommended answer with the reason. On `DASHBOARD: ASK`, have a helper agent answer the user's question in plain words in `helper_answers`, without stopping the main work. After `DASHBOARD: DONE BY ME`, have a helper agent check the step really worked (files where they should be, uploads landed, settings right) and report it in `helper_answers`. Only for things the user acts on, not every small update: each helper agent uses some of the plan's usage.
 
 **Message to Claude Code** (if you're joining partway through, or anytime Claude drifts from the rules, ask for it in the app's note box)
 
@@ -1350,6 +1355,16 @@ Phase 6, trees. Back up first. Hole [N] first, then the rest after my OK. Use th
 4. **Keeps rebuilds short:** builds in batch mode with the Unity window closed, keeps 3D grass and 8k textures switched off during tree work (back on for the final build), and only rebuilds when something in Unity actually changed.
 5. **Checks the drive:** if the project is on a USB drive, it tells you how much faster builds and Arborist loads would be from the internal drive, and whether there's room to move it there.
 
+**Performance budget (Claude applies it while planting, golden rule 42).** On one course, trees cost about 21 benchmark points and runtime grass about 15, which meant hours of testing at the end. Build them light from the start:
+- **Trees:** LODFactor about 0.75; shadows only on trees near play; cull trees hidden behind others or far from any hole; watch the trees in view from each tee (the worst hole on that course had the densest view).
+- **Scrub and small plants:** LODFactor about 0.7, no shadows, fuller shrubs instead of many small ones.
+- **Runtime grass:** wider spacing, a short draw distance, no shadows, and never two grass biomes on the same ground.
+- **The score follows each hole's worst moment.** GreenKeeper's score tracks each hole's minimum fps far more than its average, so general savings stop helping once only a few spots are slow. On one course, a whole-course score of 75 needed every hole's minimum at about 140 fps or more on the build PC (an estimate from that course's runs, not GreenKeeper's formula). Fix the holes with the lowest minimums first.
+- **Giant trees in dense stands cost the most.** Give the biggest tree items a lower LOD (about 0.6) and thin trees that can't be seen from any tee, fairway, green or the benchmark flyover path (check with sight lines): mostly deep inside stands and behind tree lines. Keep the outer rows and every tree along the edge of play, so the woods still look full from other holes and when a ball goes in. Switching trees to billboards sooner can turn far trees dark, so check the tee views.
+- **Starting budget** (on the build PC, 1920x1080 Ultra): the course without plants about 100, after trees 85 or more, after scrub and grass 75 or more, with no hole's minimum under about 100 fps. Starting points, not rules.
+
+**Quick benchmark** (Both; after the trees are written, and again after Phase 8). Claude makes the splash image if GreenKeeper needs one, and guides you through one clean benchmark run in the app (golden rule 42). If it's more than about 10 points below the budget, or one hole stands out, Claude finds the cause on that hole (trees in view, item, LOD, shadows) and fixes it before moving on.
+
 **Key rule:** tree positions come from lidar or a straight-down shot only, never from photos or tilted views.
 
 ## Phase 7: Lake reeds and shorelines
@@ -1457,6 +1472,8 @@ Check every tee box for tree crowns hanging over it. Arborist is closed; back up
 ```
 
 **Checkpoint:** one hole side by side with its frame, then the rest.
+
+**Quick benchmark again** after the scrub and grass, with the budget settings in Phase 6 (scrub LOD about 0.7, no shadows on scrub, small plants or grass, light runtime grass). Fix anything that costs 10 points or more before the realism pass.
 
 **Key rule:** plant brush only where the frames show it; open slopes stay open grass.
 
@@ -1617,7 +1634,13 @@ Photoreal hero object: [OBJECT, e.g. the clubhouse] on hole [N]. My photos are i
     ```
   - [Finishing Up - Benchmark and Save](https://youtu.be/ZeYi_7KlEQM) (You)
 
-    **Low benchmark score? Find the real cost first.** Swap in temporary Arborist files (no plants → trees only → everything except runtime grass) and benchmark each. The biggest cost is often the runtime-spawned rough grass, not the trees or the Unity course. GreenKeeper's ARBORIST OFF switch doesn't change the benchmark, so don't use it for this test.
+    **Low benchmark score? Find the real cost first** (only needed if the budget in Phase 6 wasn't kept). Claude swaps in temporary Arborist files and you benchmark each, clean (golden rule 42):
+    1. **A, no plants:** the Unity course alone (expect about 100).
+    2. **B, trees only:** the trees' cost.
+    3. **C, everything except runtime-spawned grass:** the scrub's cost.
+    4. **D, the full course:** the runtime grass's cost.
+
+    **Stop and fix as you go:** when one test drops 10 points or more, or one hole falls far below the others, Claude looks into that layer right away (counts in view from that hole's tee, items, LOD, shadows), fixes it and re-runs that test, then carries on with the next. Finish the ladder either way: the costs add up. On one course, old spawn points of a switched-off grass biome cost nothing (GSPro ignores them), while the trees cost about 21 points and the active runtime grass about 15. GreenKeeper's ARBORIST OFF switch doesn't change the benchmark, so don't use it for this test.
 
     - **Shadows:** turn them off on ALL non-tree plants, including scrub shrubs planted as "trees"; keep tree shadows. On a course with hundreds of thousands of shrubs this alone can be the biggest win.
     - **Level of detail:** set tree LODFactor to about 0.75 and native scrub/shrub items to about 0.7. On a dense scrub course, scrub LOD 0.7 was the biggest single frame-rate win, with no visible change. Very simple distant models of some trees can look black; if so, raise the LODFactor only for the trees that view sees, and benchmark again. **Never split a plant into a second "far" copy of the same item** (to tint distant plants differently): the duplicate items cost about 20 benchmark points.
@@ -1647,12 +1670,6 @@ Photoreal hero object: [OBJECT, e.g. the clubhouse] on hole [N]. My photos are i
   - **Unity** (Both)
     - [Adding Hole Markers to Unity Scene](https://youtu.be/HXAJy34PNgk) (optional)
     - [Performance Troubleshooting](https://youtu.be/0Z6QRWMNm1E)
-  - **GreenKeeper Pre-Beta Checks** (Both) ([playlist](https://www.youtube.com/playlist?list=PLOHx7fwaLyc-1LFaPjoznYr-eW_vw-c3X))
-    - [Introduction](https://youtu.be/K5bzr3eGthI), [Base](https://youtu.be/L_HzwZSJycQ), [OOB](https://youtu.be/JRSfAAii6jE), [Hazards](https://youtu.be/pvAxGNtaQR8), [Tees](https://youtu.be/RS4DA0617Dw), [Pins and Conditions](https://youtu.be/4WoZuvwAe6k), [Scorecard](https://youtu.be/UvnQSR9BxnY), [Flyover Benchmark](https://youtu.be/tVyKuXYR0Hc), [Collider Inspector](https://www.youtube.com/watch?v=TycrhDLZV6g), [CPU/GPU Bounding](https://youtu.be/tE-KZRA5Ock)
-
-    ```
-    Run the pre-beta checks you can do on the files: base info, OOB, hazards, tees, pins and conditions, and scorecard, against the Pre-Beta Checks videos and the real card. Give me a pass/fail list per hole with what to fix. I'll do the flyover benchmark, Collider Inspector and CPU/GPU bounding in GreenKeeper.
-    ```
   - **Play it on your own PC without submitting** (Claude copies; you play)
     - [Loading Your Course into GSPro](https://youtu.be/7Q7l8GPgzn0)
     - [GSPro Knowledge Base: How To Move Course Folder](https://gspro.gitbook.io/gspro-knowledge-base/setup-and-installation/how-to-move-course-folder) (shows where the Courses folder is and where it's set: Settings > Game > System)
@@ -1664,6 +1681,8 @@ Photoreal hero object: [OBJECT, e.g. the clubhouse] on hole [N]. My photos are i
     ```
     Put my finished course into GSPro on this PC only; don't submit or upload it anywhere. GSPro must be closed. 1. Find GSPro's course folder (Settings > Game > System > Course Folder; default C:\GSProV1\Core\GSP\Courses) and ask me to confirm it. 2. Back up any existing [COURSE] folder there. 3. Copy the built course files, the CourseImages folder and the saved .GKD from GreenKeeper into a [COURSE] folder there, laid out the same way as a course GSPro already has installed. 4. Check every copied file by MD5 against the Course Build before you report it done, and list what you copied with sizes. Then tell me to open GSPro, use Reload Courses in the Game settings (or clear the course cache if an old version shows), and find the course under Local Match.
     ```
+
+    **Keeping the course just for yourself?** Then your build is done here: enjoy it on your own PC! Submitting is up to you. Just know that OPCD's Discord says courses made with the OPCD app are meant to be shared with everyone in the end, so when you're happy with it, please consider going on to Phase 11 so the whole community can play it too. (In the Course Builder app: **Continue to Phase 11** or **I'm keeping it for myself**.)
 
     **Play-test it.** Play a full round and deliberately hit into every lake, bunker and out of bounds. If something odd happens (a ball vanishes, you get a "rehit", a drop lands in the wrong place), GSPro writes the reason in its log file, which Claude can read.
 
@@ -1679,12 +1698,20 @@ Phase 10. Wait for compiling, make sure the lidar images are compressed, back up
 
 ## Phase 11: Beta release
 
+*Thanks for sharing your course with the community! Phase 11 takes it through OPCD's checks and beta testing.*
+
 **OPCD videos**
 
 - **Submission** (You)
   - [Beta Submission Assistant](https://kommodo.ai/recordings/CavCdBXo9pjEaeF43qOD?onlyRecording=1) (optional)
   - [Preparing and Submitting for Beta Testing](https://kommodo.ai/recordings/s3etVmXDRjao2XJq2un5?onlyRecording=1)
   - [Submitting Your Course to SGT](https://youtu.be/roHgqdtMVqM)
+- **GreenKeeper Pre-Beta Checks** (Both) ([playlist](https://www.youtube.com/playlist?list=PLOHx7fwaLyc-1LFaPjoznYr-eW_vw-c3X))
+  - [Introduction](https://youtu.be/K5bzr3eGthI), [Base](https://youtu.be/L_HzwZSJycQ), [OOB](https://youtu.be/JRSfAAii6jE), [Hazards](https://youtu.be/pvAxGNtaQR8), [Tees](https://youtu.be/RS4DA0617Dw), [Pins and Conditions](https://youtu.be/4WoZuvwAe6k), [Scorecard](https://youtu.be/UvnQSR9BxnY), [Flyover Benchmark](https://youtu.be/tVyKuXYR0Hc), [Collider Inspector](https://www.youtube.com/watch?v=TycrhDLZV6g), [CPU/GPU Bounding](https://youtu.be/tE-KZRA5Ock)
+
+  ```
+  Run the pre-beta checks you can do on the files: base info, OOB, hazards, tees, pins and conditions, and scorecard, against the Pre-Beta Checks videos and the real card. Give me a pass/fail list per hole with what to fix. I'll do the flyover benchmark, Collider Inspector and CPU/GPU bounding in GreenKeeper.
+  ```
 - **Beta Submission Checklist (Both).** OPCD's beta testers check these things, so check them before you submit. Claude checks everything it can from the files, the Unity scene and renders; you check the rest in GreenKeeper and GSPro. Nothing is fixed without your OK.
   - **Visuals (Claude, with renders from the tees and common viewpoints):**
     - Tree billboards match the colour of the trees' highest-detail (LOD0) model, and LOD changes, billboards included, are smooth and hard to notice.
@@ -1862,6 +1889,27 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-02g**
+
+- Performance budget: the score follows each hole's minimum fps (fix the slowest spots first), and giant trees in dense stands are the first thing to lighten (lower LOD, thin trees nobody can see, keep the outer rows).
+
+**2026-12-02f**
+
+- **The helper (golden rule 43):** for everything you act on, a helper agent adds a plain-language card in the app (what it means, what to do, what to watch out for, the recommended answer); an **Ask the helper** box answers your questions without stopping Claude Code; and the helper checks your steps really worked.
+
+**2026-12-02e**
+
+- **Performance budget from the start (golden rule 42):** light settings for trees, scrub and runtime grass while planting, a quick benchmark after Phase 6 and Phase 8, a starting budget, and a clean benchmark setup, so the final benchmark isn't a surprise.
+- Phase 10: the benchmark test ladder (no plants, trees only, no runtime grass, full) with a stop-and-fix rule.
+
+**2026-12-02d**
+
+- The GreenKeeper pre-beta checks moved from the end of Phase 10 to the start of Phase 11, since they're only needed if you submit. Phase 10 now ends with playing the course on your own PC.
+
+**2026-12-02c**
+
+- End of Phase 10: a friendly note that submitting is up to you (you can keep the course on your own PC), and that OPCD asks for courses made with its app to be shared in the end; in the app, Continue to Phase 11 or I'm keeping it for myself.
 
 **2026-12-02b**
 
