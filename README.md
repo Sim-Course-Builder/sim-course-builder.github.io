@@ -11,8 +11,8 @@ the folder they pick. It needs Microsoft Edge or Google Chrome on Windows.
 2. Click **Install app** (top right, or the install icon in the address bar). It becomes a program with its own
    icon on the desktop, Start menu and taskbar, and it works offline.
 3. Follow the Start page: install the tools, enter your course, press **Start**, then copy the Starter message
-   into Claude Code and the helper message into a new Claude chat.
-4. Settings > Updates: **Update automatically** or **Ask me first** for new playbook versions.
+   into Claude Code. From then on the dashboard shows every phase and talks to Claude Code for you.
+4. Playbook updates are automatic (Settings > Updates can switch to **Ask me first**).
 
 This is a basic guide: always check Claude's work, and if something isn't right, say so. Creative thinking is encouraged.
 

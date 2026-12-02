@@ -1,0 +1,15 @@
+{
+  "app_version": "1.1.0",
+  "playbook_version": "2026-12-02b",
+  "toolkit_version": "2026-12-02",
+  "released": "2026-12-02",
+  "playbook_md5": "f389ab17c364ed653ddda49ce98128a5",
+  "toolkit_md5": "dc36b110d049adfdbff151a9a3133b41",
+  "changes": [
+    "Start page: start a new course, pick up a course you started, or improve a finished one; plan and browser requirements; Read this first tips.",
+    "Dashboard: answer Claude Code's questions with buttons or your own words, Take a break / Continue building, Redo this step, and 'Last update from Claude Code'.",
+    "Phase 10 split into GSPro test and GreenKeeper (10) and Beta release (11, with OPCD's Beta Submission Checklist); backups are now optional Phase 12.",
+    "Playbook 2026-12-02b: one chat with review agents instead of a helper chat, SVG Jobs pre-upload checks, tracing rules, GreenKeeper OB fence rule, photoreal hero objects, always work from the newest copy.",
+    "Toolkit 2026-12-02: safer installs, guides for improving a finished course, Unity editor scripts and fix scripts; the tree item library is no longer included."
+  ]
+}

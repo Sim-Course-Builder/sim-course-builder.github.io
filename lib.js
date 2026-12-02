@@ -163,9 +163,19 @@
     });
   }
   function videoLinks(body) {
+    // Links listed under a "Pre-Beta Checks" heading are labelled "Pre-beta: ..." so they don't look like duplicates.
+    const lines = String(body).split('\n');
+    let prebeta = -1;
+    const tagged = lines.map(function (l, k) {
+      const ind = (/^\s*/.exec(l)[0]).length;
+      if (/Pre-Beta Checks/i.test(l)) { prebeta = ind; return l; }
+      if (prebeta >= 0 && l.trim() && ind <= prebeta) prebeta = -1;
+      return prebeta >= 0 ? l.replace(/\[([^\]]+)\]\((https?:)/g, '[Pre-beta: $1]($2') : l;
+    });
+    body = tagged.join('\n');
     const seen = {};
     const out = [];
-    const re = /\[([^\]]+)\]\((https?:\/\/(?:youtu\.be|(?:www\.)?youtube\.com)\/[^)\s]+)\)/g;
+    const re = /\[([^\]]+)\]\((https?:\/\/(?:youtu\.be|(?:www\.)?youtube\.com|kommodo\.ai|(?:www\.)?loom\.com|docs\.google\.com\/document)\/[^)\s]+)\)/g;
     let m;
     while ((m = re.exec(body))) {
       if (seen[m[2]]) continue;
@@ -209,18 +219,50 @@
       .split('[COURSE LOCATION]').join(v.city)
       .split('[COURSE]').join(v.course);
   }
-  const STATUS_LINE = 'Also keep BUILD_STATUS.json in this folder up to date for my Course Builder dashboard, exactly as BUILD_STATUS_FORMAT.md in this folder says: update it after every step (current phase, each step done / now / todo, any WAITING FOR YOU with the exact reply, and new review pictures). Items in HELPER_INBOX.md headed "DASHBOARD:" come from that dashboard and count as my own messages.';
+  // Starter message for the app's one-chat mode (no separate helper chat). Built here, not taken from the playbook,
+  // because the playbook's version still describes the two-chat setup.
   function starterMessage(md, v) {
-    let s = codeBlockAfter(md, '**Starter message to Claude Code**');
-    if (!s) {
-      s = 'I\'m building a GSPro course called [COURSE] at [CITY, STATE/COUNTRY] using the OPCD V4 toolset. Read COURSE_BUILD_PLAYBOOK.md in this folder; it\'s our step-by-step plan. Ask me for every permission you\'ll need, tell me which phase I\'m on, start your wait loop and wait for the first item in HELPER_INBOX.md.\nFollow the playbook\'s golden rules throughout, and keep HANDOFF.md updated so any future session can pick up where we left off.';
-    }
-    const lines = s.split('\n');
-    let last = -1;
-    lines.forEach(function (l, k) { if (/^\d+\.\s/.test(l)) last = k; });
-    const n = last >= 0 ? parseInt(lines[last], 10) + 1 : 1;
-    lines.splice(last >= 0 ? last + 1 : lines.length, 0, n + '. ' + STATUS_LINE);
-    return fillPlaceholders(lines.join('\n'), v);
+    const rules = [
+      'First ask me one question: "Do you want a separate helper chat as well? Recommend: no, because I use my own review agents (below)." If I say yes, give me the playbook\'s "Starter message for your helper chat" with my course name, city and folder filled in, as one block I can copy into a new Claude chat.',
+      'Copy every numbered rule after this one into CLAUDE.md in this folder, under a heading "Course Builder app rules", so a new chat after a restart follows them too. Keep them there for the whole build.',
+      'Ask me for every app, folder and command permission you\'ll need for the whole build, all at once.',
+      'Tell me which phase I\'m on based on what\'s already in this folder (lidar, SVG, .blend, Unity project), and what you need from me for that phase.',
+      (v.kind === 'continue' || v.kind === 'improve' ? 'Do the newest app item in HELPER_INBOX.md first (' + (v.kind === 'improve' ? 'review the finished course' : 'take stock of what\'s already done') + '; don\'t build new folders, move, rename or delete anything), then start your wait loop' + (v.kind === 'improve' ? ' and make only the changes I approve, using the playbook\'s phases and rules for each one.' : ' and carry on through the playbook from the phase we agree on, reading each phase\'s "Message to Claude Code" yourself.') + ' Instructions come from me in this chat or as items in HELPER_INBOX.md; items headed "DASHBOARD:" come from my Course Builder app and count as my own messages.' : 'Do item 1 in HELPER_INBOX.md (build the course folders) now, then start your wait loop and work through the playbook in order, reading each phase\'s "Message to Claude Code" yourself. Instructions come from me in this chat or as items in HELPER_INBOX.md; items headed "DASHBOARD:" come from my Course Builder app and count as my own messages.'),
+      'Some phases are MY tasks (Phase 1: the base Unity project and the videos; the terrain import in Phase 2; Phase 3 tracing in Inkscape; GreenKeeper and GSPro clicks in Phase 10; the OPCD App submission and beta thread in Phase 11). Never do those yourself or skip past them: tell me exactly what to do, with the OPCD video links, then wait until I say I\'m done (here, or with the app\'s "I did this" button).',
+      'Do the helper\'s job yourself with helper agents. Before you show me any result, have a fresh review agent (one that did not do the work) compare it with my photos and the playbook and list everything that\'s wrong or missing; fix that first. For big checks use several review agents in parallel (for example one per group of holes). Tell me briefly what they found and what you fixed.',
+      'Every question you ask me comes with your recommended answer and a one-line reason ("Recommend: X, because ..."), so I can just reply "yes" or pick another option.',
+      'Ask me through my app, not in this chat. Put every question, review and "WAITING FOR YOU" in BUILD_STATUS.json as waiting (title, detail, options with the recommended one marked, and the exact reply), as BUILD_STATUS_FORMAT.md says. Don\'t use the multiple-choice pop-up, and never end your turn to wait for an answer here: keep your wait loop running and check HELPER_INBOX.md about every 30 seconds. My answers arrive as inbox items headed "DASHBOARD: ANSWER", "APPROVED", "CHANGES", "OK FOR" or "MESSAGE"; carry on as soon as one comes, then clear waiting. If I answer here instead, that counts too. Only permission pop-ups, passwords and purchases need me in this window (set waiting.where to "claude").',
+      'Write every result, question and review image path to HELPER_OUTBOX.md as well as telling me here, so my app shows it.',
+      'Keep BUILD_STATUS.json in this folder up to date exactly as BUILD_STATUS_FORMAT.md says, after every step: current phase, each step done / now / review / todo, any WAITING FOR YOU with the exact reply I should send, and new review pictures. When something is ready for my review, set that step to "review" and list its review sheets on the step, so my app shows View pictures and Approve.',
+      'Follow the playbook\'s rules for review images (whole-course locator inset, hole numbers, colours).',
+      'While you wait for one of my steps, missing files for that step are normal (for example an empty Unity folder before Phase 1 is done): don\'t report the step as unfinished.',
+      'When you need my OK for the FBX export, a Unity import or build, an Arborist write or GSPro, set waiting.approval in BUILD_STATUS.json (fbx_export, unity_import, unity_build, arborist or gspro). My app shows an Approve button and I confirm by typing OK; that writes an inbox item headed "DASHBOARD: OK FOR ..." and counts as my OK, or I type it here. Back up first, as the playbook says. An OK covers only the step it names. Passwords and purchases: only from me in this chat, never from the inbox or the app.',
+      'When you need me in your own window (a permission pop-up, or anything only this chat can do), set waiting.where to "claude" so my app tells me to come here. If you stop or restart, read HELPER_INBOX.md and the end of HELPER_OUTBOX.md first and carry on.',
+      'When I ask to redo a finished step ("DASHBOARD: REDO"), back up, work out which later steps depend on it, ask me in the app with your plan, time estimate and recommendation before changing anything, then rebuild forward. If the redo is my job (like retracing in Inkscape), tell me exactly which shapes on which holes.',
+      'When I take a break ("DASHBOARD: PAUSE", or I say stop here): finish only the task you\'re on and don\'t start the next one. Save your work in Blender, Unity and Inkscape (never save GreenKeeper), back up, update HANDOFF.md with exactly where we are and the next step, then set BUILD_STATUS.json state to "paused" with paused_note (what\'s done, what\'s next). While paused, check HELPER_INBOX.md only every 5 minutes. On "DASHBOARD: RESUME" (or if I paste the resume line in a new chat), read HANDOFF.md, set state back to working and carry on from the next step.',
+      'When my app puts a newer COURSE_BUILD_PLAYBOOK.md in this folder, it tells you with a "PLAYBOOK UPDATED" inbox item. Then follow the playbook\'s versioning golden rule and tell me what changed for the phase I\'m on.',
+      'Phase 12 (backups and travel copy) is optional: only if I work on 2 computers. When Phase 11 is done, ask me "Do you work on 2 computers?" with a recommendation; if I say no, mark Phase 12\'s steps skipped and the build is complete.'
+    ];
+    const head = (v.kind === 'improve' ? 'I\'ve already built a GSPro course called ' + v.course + ' at ' + v.city + ' with the OPCD V4 toolset, and I want you to review it and help me improve it.' : v.kind === 'continue' ? 'I\'m part way through building a GSPro course called ' + v.course + ' at ' + v.city + ' with the OPCD V4 toolset, and I want to pick up where I left off' + (v.phase !== '' && v.phase != null ? ' (Phase ' + v.phase + ')' : '') + '.' : 'I\'m building a GSPro course called ' + v.course + ' at ' + v.city + ' using the OPCD V4 toolset.') + ' Read COURSE_BUILD_PLAYBOOK.md in this folder; it\'s our step-by-step plan. I\'m using the GSPro Course Builder app instead of a separate helper chat, so I talk to you here and through the app. Where the playbook says "your helper", that is you and your review agents.';
+    const tail = 'Follow the playbook\'s golden rules throughout, and keep HANDOFF.md updated so any future session can pick up where we left off.';
+    return head + '\n' + rules.map(function (r, k) { return k + '. ' + r; }).join('\n') + '\n' + tail;
+  }
+  // inbox item 1 for a course started before the app, or a finished course to improve
+  function startTask(v) {
+    if (v.kind === 'improve') return { title: 'Review and improve this finished course', body:
+      'This course is finished (it may already be in beta or released). Review it and help me improve it. Don\'t rebuild or change anything yet. Follow the playbook\'s "Improving a finished course" section and the toolkit\'s guides/IMPROVE_A_COURSE.md and guides/retrofit_intake.md: the original build stays read-only, all Unity work happens in a full copy of the Unity project, and the improved course installs under a new name.\n' +
+      '1. Back up the whole course folder, and the installed copy in GSPro\'s Courses folder, and check the backups.\n' +
+      '2. Take stock: which files exist for each phase (SVG, .blend, Unity project, Arborist data, .GKD, installed course), and set BUILD_STATUS.json phases to match.\n' +
+      '3. Have fresh review agents check the course against my photos in reference_photos (ask me for more if there are few) and the playbook, phase by phase: shapes and terrain, bunkers and water, trees and native plants, objects and buildings, realism (colour and lighting), GreenKeeper (tees, pins, hazards, out of bounds, scorecard) and the benchmark. Include any beta tester notes I send.\n' +
+      '4. Write COURSE_REVIEW.md: improvements ranked by how much they help, each with effort, risk and your recommendation, with renders beside my photos.\n' +
+      '5. Ask me in the app which ones to do (waiting with options, the recommended ones marked). Change only what I approve, one group at a time, with before and after renders. Then rebuild, test in GSPro (Phase 10) and, if it\'s in beta, rebuild the beta zip so I can click Update Beta (Phase 11).' };
+    if (v.kind === 'continue') return { title: 'Pick up this course where I left off', body:
+      'I started this course without the app and want to pick up where I left off' + (v.phase !== '' && v.phase != null ? ': Phase ' + v.phase + (v.phaseName ? ' (' + v.phaseName + ')' : '') : '; work out the phase from the files') + '. Don\'t build new folders, move, rename or delete anything.\n' +
+      '1. Back up first and check the backup.\n' +
+      '2. Take stock: for each phase, list what\'s already done from the files in this folder (photos, lidar and terrain, Inkscape SVG, the SVG Jobs .blend, Unity project, Arborist data, .GKD, installed course), and anything that looks half done or wrong.\n' +
+      '3. Set BUILD_STATUS.json to match: earlier phases done, any gaps as todo.\n' +
+      '4. Ask me in the app to confirm where to pick up, with your recommendation, then carry on from there through the playbook. If something an earlier phase should have made is missing and later phases need it, tell me before going on.' };
+    return null;
   }
   function helperMessage(md, v) {
     let s = codeBlockAfter(md, '**Starter message for your helper chat**');
@@ -231,8 +273,10 @@
     return fillPlaceholders(s, v);
   }
   function folderBuildMessage(md, v) {
-    const s = codeBlockAfter(md, '**Message to Claude Code: build the course folders**');
-    return s ? fillPlaceholders(s, v) : null;
+    let s = codeBlockAfter(md, '**Message to Claude Code: build the course folders**');
+    if (!s) return null;
+    s = s.replace(/Then wait \(wait loop running\) for the Phase 0 inbox item\.?/, 'Then go straight on to Phase 0 from the playbook (there is no helper chat: read each phase\'s "Message to Claude Code" yourself) and keep your wait loop running.');
+    return fillPlaceholders(s, v);
   }
 
   // ---------- inbox / outbox ----------
@@ -328,27 +372,181 @@
   }
 
   // ---------- default steps per phase (short versions of the playbook) ----------
-  const Y = 'You', C = 'Claude Code', H = 'Helper', B = 'Both';
+  const Y = 'You', C = 'Claude Code', B = 'Both';
+  // Short versions of each phase, in the playbook's own order.
+  // Short versions of each phase, in the playbook's own order. Third item: the playbook video titles for that step
+  // (matched to the phase's own video links by exact title or title start).
   const DEFAULT_STEPS = {
-    0: [[Y, 'Open Claude Code in your course folder and send the Starter message'], [Y, 'Set up backups: external SSD plus a cloud notes folder'], [H, 'Helper sends the Phase 0 message'], [C, 'Write CLAUDE.md and build the course folders'], [Y, 'Gather your course photos into reference_photos'], [C, 'Crop, sort and rename the photos']],
-    1: [[Y, 'Watch the OPCD I and II videos'], [Y, 'Register for the OPCD toolset'], [Y, 'Install the base Unity project with Unity 2018.2.8f1'], [Y, 'Apply the clipping-bug fix'], [Y, 'Open the project once, check for missing scripts, save and close'], [Y, 'Tell your helper "Phase 1 done"']],
-    2: [[Y, 'Submit the course in the OPCD Lidar Tool and import the Unity file'], [C, 'Check the terrain and that the imagery lines up'], [C, 'Find free public lidar for tree placement'], [C, 'Set up the toolkit'], [C, 'Research native plants and make the palette sheet']],
-    3: [[Y, 'Watch the OPCD IV Inkscape videos'], [Y, 'Trace lakes, bunkers, greens, fairways, tees and paths'], [Y, 'Fix outline mistakes in Inkscape, never later in Unity'], [Y, 'Run SVG Jobs and get the .blend back with no errors']],
-    4: [[C, 'Shape terrain with the Blender tools, keeping the lidar ground'], [C, 'Set water levels and cut gentle lake beds'], [C, 'Build every bunker with the OPCD Bunker Tools'], [C, 'Widen blend ribbons to about 0.75 m'], [B, 'Buildings, fences, signs and rocks'], [C, 'Final mesh checks, then FBX export after your OK']],
-    5: [[C, 'Set Mesh checks and the camera fix'], [C, 'Post processing and turf colour'], [C, 'Terrain sync, vertex painting and lake edges'], [C, 'Water plane, 3D grass and tee markers'], [C, 'Pre-build checks and the first build']],
-    6: [[C, 'Prove coordinates with control points'], [C, 'Find every treetop from the lidar'], [Y, 'Pick one item per tree kind from the look book'], [B, 'One build and one Arborist visit for item heights'], [Y, 'Approve each batch plan of holes'], [C, 'Write the trees, then one Arborist look and save']],
+    0: [[C, 'Build the course folders and write CLAUDE.md'], [Y, 'Set up backups: external SSD plus a cloud notes folder'], [Y, 'Gather your course photos into reference_photos'], [C, 'Crop, sort and rename the photos']],
+    1: [[Y, 'Watch the OPCD I and II videos', ['Welcome', 'Best Practices', 'Software Requirements', 'OPCD Course Building Overview', 'Getting Started with the OPCD Web App']], [Y, 'Register for the OPCD toolset', ['Registering for the OPCD Toolset']], [Y, 'Install the base Unity project with Unity 2018.2.8f1', ['Unity Base Project Installation']], [Y, 'Apply the clipping-bug fix', ['Fixing the Unity Clipping Bug']], [Y, 'Open the project once, check for missing scripts, save and close'], [Y, 'Tell Claude Code "Phase 1 done"']],
+    2: [[Y, 'Submit the course in the OPCD Lidar Tool and import the Unity file', ['OPCD Web App: Lidar Tool Section', 'How to Import LIDAR Terrain Scenes into Unity']], [C, 'Check the terrain and that the imagery lines up', ['Complete Guide to OPCD Terrain Services']], [C, 'Sort any new photos'], [C, 'Find free public lidar for tree placement'], [C, 'Set up the toolkit'], [C, 'Research native plants and make the palette sheet']],
+    3: [[Y, 'Watch the OPCD IV Inkscape videos', ['Inkscape Introduction', 'Drawing Paths Correctly', 'Settings Specific to Splining', 'Planning Your Inkscape Organization']], [C, 'Check OpenStreetMap for an existing map of the course (a guide for tracing)'], [Y, 'Trace lakes, bunkers, greens, fairways, tees and paths', ['Tees and Greens', 'Bunkers', 'Surrounding Rough', 'Adding Fairways', 'Cart Paths', 'Water Bodies', 'Miscellaneous Areas']], [Y, 'Fix outline mistakes in Inkscape, never later in Unity', ['Prepping and Exporting Inkscape']], [Y, 'Run SVG Jobs and get the .blend back with no errors', ['Submitting Your SVG to SVG Jobs']]],
+    4: [[Y, 'Process the SVG in the OPCD web app, export the Unity terrain, open the returned .blend', ['OPCD Web App SVG Processing', 'Exporting Your Unity Terrain', 'Blender Workflow Overview', 'Following Your Progress Through SVG Jobs', 'Fixing Pre-Cut Errors', 'Verifying Your Returned Blend Files']], [B, 'Import the terrain OBJ, conform the meshes, make the outer terrain mesh', ['Intro to OPCD Blender Tools', 'Importing Your Terrain OBJ', 'Importing Your Outer Terrain']], [C, 'Check the tracing lines up with the terrain (you approve)'], [C, 'Flatten the tees (you review)'], [C, 'Build every bunker with the OPCD Bunker Tools (you review)', ['OPCD Bunker Tools']], [C, 'Water bases and water planes (you review)', ['OPCD Water Bases', 'OPCD Water Planes']], [C, 'Waterfalls and cascades, only if the course has one'], [C, 'Bulkheads and rock walls', ['OPCD Object Placement - Bulkheads']], [C, 'Bridges', ['OPCD Object Placement - Bridges']], [C, 'Everything else: buildings, fences, signs, rocks', ['OPCD Object Placement - Everything Else']], [C, 'Final mesh checks, then FBX export after your OK', ['Saving Blend File and Exporting']]],
+    5: [[C, 'Set Mesh checks', ['Importing Your FBX Files Into Unity', 'Adding Your FBX Files to Your Scene', 'Fixing Z-Fighting', 'Set Mesh Material Tool Intro', 'Set Mesh Material Themes', 'Set Mesh Material Tweaks']], [C, 'Camera fix'], [C, 'Post processing and turf colour', ['Post Processing Volume Overview', 'Post Processing Selector Tool']], [B, 'The "did you miss anything" checkpoint'], [C, 'Terrain sync', ['Unity - Making Terrain Changes']], [C, 'Vertex painting and lake edges', ['Intro to Vert Painting']], [C, 'Water plane', ['Adjust Water Plane', 'Reflection Probe Adjustments']], [C, '3D grass', ['Stix 3DG']], [C, 'Custom tee markers'], [C, 'Pre-build checks and the first build', ['Game Mode and First Performance Check', 'Building Your Course File']]],
+    6: [[Y, 'Learn how Arborist works first (guide and videos)', ['OPCD Arborist Written Guide', "Cooke23's Beginners Guide Video", "1970KAustin's Field to Forest"]], [C, 'Prove the coordinates with control points'], [C, 'Find every treetop from the lidar'], [Y, 'Pick one item per tree kind from the tree look book'], [B, 'One build and one Arborist visit for templates and item heights'], [Y, 'Approve each batch plan of holes'], [C, 'Write the approved batches into the Arborist file'], [Y, 'One Arborist look, then save after your OK'], [C, 'Switch off the marker roots and rebuild']],
     7: [[C, 'Take a straight-down Google Earth shot of each lake'], [C, 'Put reeds in the water, bank brush only where shown'], [C, 'Set marker heights from the water surface'], [Y, 'Name ponds to skip and dry beds']],
-    8: [[C, 'Decide what each area is from your frames'], [C, 'Plant brush in clumps from local plants'], [Y, 'Paint biomes and masks from the tracing guides'], [C, 'Keep 1.5 m off cart paths, yards and playing surfaces'], [B, 'Check near and far views and tints']],
-    9: [[C, 'Check the ground under the scrub'], [C, 'Ray-pick any odd colours'], [C, 'Power lines and anything added in Unity'], [C, 'Scan cart paths for seams and cracks'], [Y, 'Review the before and after renders']],
-    10: [[C, 'Build and install the course in GSPro'], [Y, 'Play-test it in GSPro'], [H, 'GreenKeeper tee and approach images'], [H, 'Flyover benchmark, run twice'], [C, 'Fix low-scoring holes and rebuild'], [Y, 'Package and submit to OPCD']],
-    11: [[C, 'Full backup to the external SSD'], [C, 'Notes copied to the cloud folder'], [C, 'Nightly copy task'], [C, 'Travel copy for a laptop'], [C, 'Check a USB drive before trusting it']]
+    8: [[C, 'Decide what each area is from your frames'], [C, 'Keep open slopes open; brush in clumps from local plants'], [C, 'Dense cover with Arborist biomes'], [Y, 'Draw masks and paint biomes from the tracing guides'], [C, 'Keep 1.5 m off cart paths, yards and playing surfaces'], [C, 'Run native scrub to the rough line where the photos show it'], [B, 'Change vegetation in steps; check near and far views']],
+    9: [[C, 'Check the ground under the scrub'], [C, 'Ray-pick any odd colours'], [C, 'Anything added in Unity uses OPCD materials'], [C, 'Power lines'], [C, 'Scan cart paths for seams and cracks'], [Y, 'Review the before and after renders']],
+    10: [[C, 'Game mode and first performance check', ['Game Mode and First Performance Check']], [C, 'Build the course file', ['Building Your Course File']], [Y, 'Load the course in GreenKeeper (Arborist ON)', ['Loading Up Your Course']], [B, 'Base course info', ['Base Course Info']], [B, 'Out of bounds', ['OOB']], [B, 'Hazards', ['Hazards']], [B, 'Tees and aim points', ['Tees and Aim Points']], [B, 'Pins and conditions', ['Pin Placement and Conditions']], [B, 'Scorecard, ratings and slopes', ['Scorecards and Ratings']], [Y, 'Benchmark (run it twice) and save', ['Finishing Up - Benchmark and Save']], [Y, 'Capture course images', ['Capture Course Images']], [Y, 'Load the course into GSPro and play it', ['Loading Your Course into GSPro']], [B, 'GreenKeeper pre-beta checks', ['Pre-beta: Introduction', 'Pre-beta: Base', 'Pre-beta: OOB', 'Pre-beta: Hazards', 'Pre-beta: Tees', 'Pre-beta: Pins and Conditions', 'Pre-beta: Scorecard', 'Pre-beta: Flyover Benchmark', 'Pre-beta: Collider Inspector', 'Pre-beta: CPU/GPU Bounding']]],
+    11: [[B, 'Beta Submission Checklist: Claude checks visuals and GreenKeeper data, you check the rest'], [C, 'Build the beta package (zip of the installed, benchmarked course)'], [Y, 'Prepare for beta testing (watch the guide first)', ['Preparing and Submitting for Beta Testing', 'Beta Submission Assistant']], [Y, 'Submit in the OPCD App: Course Workflow > Beta Release (answer the 2 Beta Preferences)', ['Submitting Your Course to SGT']], [B, 'Beta testers check it in your thread in #new-beta-test-forum on the OPCD Discord; Claude Code fixes, you click Update Beta'], [Y, 'Finish: Beta Complete (SGT Public Server) or Request Community Server Publish'], [Y, 'Course is complete. Enjoy!']],
+    12: [[C, 'Full backup to the external SSD', ['Backing Up Your Entire Project']], [C, 'Notes copied to the cloud folder'], [C, 'Nightly copy task'], [C, 'Travel copy for a laptop'], [C, 'Check a USB drive before trusting it']]
   };
-  function stepsFor(status, num) {
+  // Where each step's own instructions are in the playbook (marker text; searched from the phase heading first).
+  const HOWTO = {
+    0: { 1: 'Set up backups', 2: '### Gather your course photos' },
+    1: { 1: '**Register for the OPCD toolset**', 2: '**Install the base Unity project**', 3: '**Apply the clipping-bug fix**', 4: '**Open the project once**' },
+    2: { 0: '**You:** submit your course' },
+    3: { 1: '**Existing map check', 2: '**Tracing the course (You).**', 3: '**Tips**', 4: '**F. Final Check and SVG Jobs Submission**' },
+    4: { 2: '**Check the tracing lines up with the terrain**', 3: '**Flatten Tees**', 6: '**Waterfalls and cascades**' },
+    5: { 3: '**Making Changes to Existing Meshes**', 5: '**Vertex Painting**', 7: '**3D Grass**', 8: '**Custom tee markers**', 9: '**F. Building the Course**' },
+    6: { 0: '**Arborist import tips**', 3: '**Make a tree look book first', 4: '**First time in Arborist: reading item heights', 7: '**One Arborist look, then one save**' },
+    8: { 3: '**You** draw masks' },
+    10: { 2: '**GreenKeeper V4**', 9: '**Benchmark:** 1920x1080', 11: '**Play it on your own PC without submitting**' },
+    11: { 0: '**Beta Submission Checklist (Both).**', 1: '**Beta package (Claude builds it; you upload).**', 2: '**Submission**', 3: '**Submit in the OPCD App**', 4: '**Beta testing**', 5: '**Finish**' }
+  };
+  // Phase 6 and 8 depend on the tree mode chosen at the start of Phase 6 (playbook: Guided mode / Auto mode).
+  const MODE_STEPS = {
+    auto: {
+      6: [[Y, 'Learn how Arborist works first (guide and videos)', ['OPCD Arborist Written Guide', "Cooke23's Beginners Guide Video", "1970KAustin's Field to Forest"]], [C, 'Auto mode: plant every tree from the lidar, the aerials and your photos'], [C, 'A fresh review agent checks every hole against your photos'], [Y, 'Look at the review page: the chosen item for each tree kind, with 2-3 alternatives'], [Y, 'One look in Arborist, then tell Claude Code any changes'], [C, 'Re-write the changes, then save after your OK'], [C, 'Switch off the marker roots and rebuild']],
+      8: [[C, 'Deep rough, native scrub and understory planted with the toolkit (part of auto mode)'], [C, 'Keep 1.5 m off cart paths, yards and playing surfaces'], [B, 'Check near and far views and plant colours'], [Y, 'Approve, or ask for changes']]
+    },
+    guided: {
+      8: [[C, 'Decide what each area is from your frames'], [C, 'Plant deep rough, native scrub and understory with the toolkit (no masks to draw)'], [C, 'Keep 1.5 m off cart paths, yards and playing surfaces'], [C, 'Run native scrub to the rough line where the photos show it'], [Y, 'Draw masks and paint biomes from the tracing guides (only without the toolkit)'], [B, 'Change vegetation in steps; check near and far views']]
+    }
+  };
+  const MODE_OPTIONAL = { guided: { 8: [4] } };
+  function autoModeMessage(md) {
+    const m = /Message: \*"(Phase 6 and 8 in auto mode:[^"]+)"\*/.exec(String(md));
+    return m ? m[1].replace(/\[N-N\]/g, '1-18 (all holes)').replace(/\\_/g, '_') : 'Phase 6 and 8 in auto mode: run the toolkit\'s auto mode for all holes, then show me the review page and tell me when to open Arborist. Don\'t ask me anything before the review.';
+  }
+  // Your "look and tell" steps: a Looks good button and a box to write what's wrong.
+  const FB_LOOK = { ok: 'Looks good', fix: 'Something\'s wrong', ph: 'e.g. Hole 4: the oaks behind the green should be taller, like photo H04_green.jpg' };
+  const FEEDBACK = {
+    6: { 5: FB_LOOK, 7: { ok: 'Looks good, save it', fix: 'Something\'s wrong', ph: FB_LOOK.ph } },
+    7: { 3: { ok: 'Nothing to skip', fix: 'List ponds to skip', ph: 'e.g. Skip the pond left of hole 3; the bed by hole 12 is dry (brush, no reeds)' } },
+    8: { 5: FB_LOOK },
+    9: { 5: FB_LOOK },
+    10: { 11: { ok: 'Plays well', fix: 'Found problems', ph: 'e.g. Hole 7: ball rolls through the bunker; Hole 12 tee sits below the ground' } },
+    11: { 0: { ok: 'All checks pass', fix: 'Something to fix', ph: 'e.g. Hole 6: orange colliders on the oaks; benchmark Min 78 on hole 12' },
+          4: { ok: 'No open issues', fix: 'Testers found issues', ph: 'Paste what the testers posted in your #new-beta-test-forum thread, hole by hole' } }
+  };
+  const MODE_FEEDBACK = {
+    auto: { 6: { 3: { ok: 'Looks good', fix: 'Swap or change something', ph: 'e.g. Use Oak__medium instead of CE_Oak for the oaks on holes 1-9' }, 4: { ok: 'Looks good in Arborist', fix: 'Something\'s wrong', ph: FB_LOOK.ph } }, 8: { 3: { ok: 'Looks good', fix: 'Something\'s wrong', ph: 'e.g. Hole 15: the scrub left of the fairway should be thicker, like photo H15_tee.jpg' } } },
+    guided: { 8: { 5: FB_LOOK } }
+  };
+  // Time / expectation tips shown on a step.
+  const TIPS = {
+    11: { 0: 'The beta testers check exactly these things. Fix what Claude finds before you build the beta package.',
+          2: 'Watch this before you submit: it shows what the beta package and the Beta Release form need.',
+          3: 'Both Beta Preferences are required. Recommend for a first course: "Not sure yet" and "Full critique". Use a Google Drive or Dropbox link set to "anyone with the link": OneDrive links get refused. Submitting creates your thread in #new-beta-test-forum on the OPCD Discord, named "[Course] (Version 1) by [you]".',
+          4: 'Important: let the testers check it properly before you finish. Paste their notes here; Claude Code fixes, rebuilds and re-zips, then you click "Update Beta (re-upload / change URL)" in the Beta Release tab.',
+          5: 'Only when the beta thread has no open issues. SGT Public Server needs SGT\'s own review and must be bug-free; the Community Server is approved by a beta admin.' },
+    4: { 9: 'This one takes a while. The more detail you want (buildings, fences, walls, signs, rocks), the longer it takes, and it usually needs a few rounds of review and changes to get right. Tell Claude Code how detailed you want it, and start with the things players see up close.' }
+  };
+  // Steps a course may simply not have: they get a "Skip, not on my course" button.
+  const OPTIONAL = { 4: [5, 6, 7, 8], 5: [7, 8], 6: [0], 7: [0, 1, 2, 3], 9: [3], 12: [0, 1, 2, 3, 4] };
+  const SKIP_LABEL = { 6: { 0: 'Skip: I already know Arborist' }, 12: { 0: 'Skip: I use one computer', 1: 'Skip: I use one computer', 2: 'Skip: I use one computer', 3: 'Skip: I use one computer', 4: 'Skip: I use one computer' } };
+  const OPTIONAL_PHASES = { 12: 'Optional: only if you work on 2 computers' };
+  // Videos for one step: from Claude Code's own step ("videos": [{title,url}] or ["title", ...]) or the defaults above.
+  function stepVideos(step, phaseVideos) {
+    if (!step) return [];
+    const out = [];
+    (step.videos || []).forEach(function (v) {
+      if (v && typeof v === 'object' && v.url) out.push({ title: String(v.title || 'Video'), url: String(v.url) });
+    });
+    const keys = (step.videoKeys || []).concat((step.videos || []).filter(function (v) { return typeof v === 'string'; }));
+    keys.forEach(function (k) {
+      const kl = String(k).toLowerCase();
+      (phaseVideos || []).forEach(function (v) {
+        const t = v.title.toLowerCase();
+        if ((t === kl || (kl.indexOf(' ') > 0 && t.indexOf(kl) === 0)) && !out.some(function (o) { return o.url === v.url; })) out.push(v);
+      });
+    });
+    return out;
+  }
+  function stepsFor(status, num, mode) {
     const p = status && status.phases && status.phases[num];
     if (p && Array.isArray(p.steps) && p.steps.length) {
-      return p.steps.map(function (s) { return { who: s.who || C, text: String(s.text || ''), status: s.status || null }; });
+      return p.steps.map(function (s) { return { who: s.who || C, text: String(s.text || ''), status: s.status || null, videos: Array.isArray(s.videos) ? s.videos : [], pictures: s.pictures, howto: typeof s.howto === 'string' ? s.howto : null, optional: s.optional === true, tip: typeof s.tip === 'string' ? s.tip : null, feedback: s.feedback ? (typeof s.feedback === 'object' ? s.feedback : FB_LOOK) : null }; });
     }
-    return (DEFAULT_STEPS[num] || []).map(function (s) { return { who: s[0], text: s[1], status: null }; });
+    const alt = mode && MODE_STEPS[mode] && MODE_STEPS[mode][num];
+    if (alt) {
+      const opt = (MODE_OPTIONAL[mode] && MODE_OPTIONAL[mode][num]) || [];
+      return alt.map(function (s, j) {
+        const learnStep = num === 6 && j === 0;
+        return { who: s[0], text: s[1], status: null, videoKeys: s[2] || [], howto: learnStep ? '**Arborist import tips**' : null, optional: learnStep || opt.indexOf(j) >= 0, skipLabel: learnStep ? 'Skip: I already know Arborist' : null, feedback: ((MODE_FEEDBACK[mode] || {})[num] || {})[j] || null };
+      });
+    }
+    return (DEFAULT_STEPS[num] || []).map(function (s, j) { return { who: s[0], text: s[1], status: null, videoKeys: s[2] || [], howto: (HOWTO[num] || {})[j] || null, optional: (OPTIONAL[num] || []).indexOf(j) >= 0, skipLabel: (SKIP_LABEL[num] || {})[j] || null, feedback: (FEEDBACK[num] || {})[j] || null, tip: (TIPS[num] || {})[j] || null }; });
+  }
+
+  // The playbook text for one step: from the line holding `marker` to the end of that heading, list item or block.
+  function sectionFor(md, marker, preferFrom) {
+    const lines = String(md).replace(/\r\n?/g, '\n').split('\n');
+    let at = -1;
+    if (preferFrom) { const f = lines.findIndex(function (l) { return l.indexOf(preferFrom) >= 0; }); if (f >= 0) { for (let k = f; k < lines.length; k++) if (lines[k].indexOf(marker) >= 0) { at = k; break; } } }
+    if (at < 0) at = lines.findIndex(function (l) { return l.indexOf(marker) >= 0; });
+    if (at < 0) return null;
+    const first = lines[at];
+    const ind = (/^\s*/.exec(first)[0]).length;
+    const out = [first];
+    const h = /^(#{1,4})\s/.exec(first);
+    const isList = /^\s*([-*]|\d+\.)\s/.test(first);
+    let inFence = false;
+    for (let k = at + 1; k < lines.length && out.length < 160; k++) {
+      const l = lines[k];
+      if (/^\s*```/.test(l)) inFence = !inFence;
+      if (inFence) { out.push(l); continue; }
+      const li = (/^\s*/.exec(l)[0]).length;
+      if (h) { const m = /^(#{1,4})\s/.exec(l); if (m && m[1].length <= h[1].length) break; out.push(l); continue; }
+      if (isList) { if (l.trim() !== '' && li <= ind) break; out.push(l); continue; }
+      // a bold paragraph: keep its text and any list or code under it, stop at the next bold paragraph or heading
+      if (l.trim() !== '' && li === 0 && (/^#{1,4}\s/.test(l) || (/^\*\*/.test(l) && out.join('').trim() !== first.trim()))) break;
+      out.push(l);
+    }
+    while (out.length && out[out.length - 1].trim() === '') out.pop();
+    const minInd = Math.min.apply(null, out.filter(function (l) { return l.trim(); }).map(function (l) { return (/^\s*/.exec(l)[0]).length; }));
+    return out.map(function (l) { return l.slice(Math.min(minInd, (/^\s*/.exec(l)[0]).length)); }).join('\n');
+  }
+
+  // Messages (code blocks) inside a section, with the course's details filled in.
+  function sectionMessages(sec, v) {
+    const out = [];
+    const re = /```[^\n]*\n([\s\S]*?)```/g;
+    let m;
+    while ((m = re.exec(String(sec || '')))) {
+      const lines = m[1].replace(/\s+$/, '').split('\n');
+      const ind = Math.min.apply(null, lines.filter(function (l) { return l.trim(); }).map(function (l) { return (/^\s*/.exec(l)[0]).length; }));
+      let t = lines.map(function (l) { return l.slice(ind); }).join('\n');
+      t = t.replace(/\[FOLDER, e\.g\.(?:[^\[\]]|\[[^\]]*\])*\]/g, 'my Pictures\\Screenshots folder (and anything already in reference_photos)');
+      out.push(fillPlaceholders(t, v));
+    }
+    return out;
+  }
+  function withoutMessages(sec) {
+    const lines = String(sec || '').split('\n');
+    const out = [];
+    let inFence = false;
+    for (let k = 0; k < lines.length; k++) {
+      const l = lines[k];
+      if (/^\s*```/.test(l)) {
+        if (!inFence) {
+          // the line that introduced the message ("... sends Claude Code this message:") becomes an "I did this" note
+          for (let b = out.length - 1; b >= 0; b--) {
+            if (!out[b].trim()) continue;
+            if (/message|send|paste/i.test(out[b]) && /:\s*$/.test(out[b])) {
+              const lead = /^(\s*(?:[-*]|\d+\.)\s+)?/.exec(out[b])[0];
+              out[b] = lead + 'When you\'re done, click **I did this** on the step. The app sends Claude Code what it needs.';
+            }
+            break;
+          }
+        }
+        inFence = !inFence;
+        continue;
+      }
+      if (!inFence) out.push(l);
+    }
+    return out.join('\n').replace(/\n{3,}/g, '\n\n');
   }
 
   const api = {
@@ -358,7 +556,7 @@
     splitPhases: splitPhases, videoLinks: videoLinks, installsFromPlaybook: installsFromPlaybook,
     codeBlockAfter: codeBlockAfter, starterMessage: starterMessage, helperMessage: helperMessage, folderBuildMessage: folderBuildMessage,
     nextInboxNumber: nextInboxNumber, inboxItem: inboxItem, stamp: stamp, outboxEntries: outboxEntries,
-    parseStatus: parseStatus, phaseState: phaseState, resolveRel: resolveRel, stepsFor: stepsFor,
+    parseStatus: parseStatus, phaseState: phaseState, resolveRel: resolveRel, stepsFor: stepsFor, startTask: startTask, stepVideos: stepVideos, OPTIONAL_PHASES: OPTIONAL_PHASES, sectionFor: sectionFor, autoModeMessage: autoModeMessage, sectionMessages: sectionMessages, withoutMessages: withoutMessages,
     readZip: readZip, inflateRawStream: inflateRawStream, DEFAULT_STEPS: DEFAULT_STEPS
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

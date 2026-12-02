@@ -27,7 +27,8 @@
   <main id="view"></main>
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
-<div id="lightbox" class="lightbox" hidden><img alt=""><div class="row"><span id="lbCap" class="soft small"></span><button type="button" class="btn" id="lbClose">Close</button></div></div>
+<div id="howto" class="howto-dlg" hidden role="dialog" aria-modal="true" aria-labelledby="howtoTitle"><div class="howto-box"><div class="row between"><h2 id="howtoTitle">How to do this</h2><button type="button" class="btn" id="howtoClose">Close</button></div><div id="howtoBody" class="pbdoc"></div><div class="row"><button type="button" class="btn" id="howtoFull">Open the full phase in the playbook</button></div></div></div>
+<div id="lightbox" class="lightbox" hidden role="dialog" aria-label="Picture viewer"><img alt=""><div class="row"><button type="button" class="btn" id="lbPrev">Previous</button><span id="lbCap" class="soft small"></span><button type="button" class="btn" id="lbNext">Next</button><button type="button" class="btn" id="lbClose">Close</button></div></div>
 <noscript><p style="padding:24px">This app needs JavaScript. Open it in Microsoft Edge or Google Chrome.</p></noscript>
 <script src="lib.js"></script>
 <script src="app.js"></script>

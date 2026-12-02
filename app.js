@@ -4,10 +4,24 @@
   const CB = window.CB;
   const esc = CB.esc;
   const $ = function (sel) { return document.querySelector(sel); };
-  const PHASE_COUNT = 12;
+  const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 60 * 60 * 1000;
   const fsOK = 'showDirectoryPicker' in window;
+  const STOPPED_MIN = 20;
+  const RESUME_LINE = 'We paused the build. Read CLAUDE.md, COURSE_BUILD_PLAYBOOK.md, BUILD_STATUS_FORMAT.md, HANDOFF.md, HELPER_INBOX.md and the end of HELPER_OUTBOX.md, follow the Course Builder app rules in CLAUDE.md, then carry on from the next step; set BUILD_STATUS.json state back to working and keep your wait loop running.';
+  const WAKE_LINE = 'Read CLAUDE.md, COURSE_BUILD_PLAYBOOK.md, HANDOFF.md, HELPER_INBOX.md and the end of HELPER_OUTBOX.md now, follow the Course Builder app rules in CLAUDE.md, and carry on; keep your wait loop running and keep BUILD_STATUS.json up to date.';
+  // Approvals the app may give (never passwords or purchases).
+  const APPROVALS = {
+    fbx_export: { what: 'export the FBX files from Blender', button: 'Approve the FBX export', note: 'Claude Code backs up the .blend first.' },
+    unity_import: { what: 'import into Unity', button: 'Approve the Unity import', note: 'Claude Code backs up the Unity scene first.' },
+    unity_build: { what: 'build the course in Unity', button: 'Approve the build', note: 'Claude Code saves and backs up the scene first. A build can take a while.' },
+    arborist: { what: 'write the trees and plants into Arborist', button: 'Approve the Arborist write', note: 'Claude Code backs up the Arborist file first, with Arborist closed.' },
+    gspro: { what: 'install or open the course in GSPro', button: 'Approve GSPro', note: 'Claude Code backs up the installed course first.' }
+  };
+  const OPCD_DRIVE = 'https://drive.google.com/drive/folders/1V55x6yW-76_9p_FugHHRDJbhp0ZnLZhP?usp=drive_link';
+  const OPCD_IN_PROGRESS = 'https://docs.google.com/spreadsheets/d/1G7Uf2-17U9V_0-LbN1BvwuU9qALFQiyR/edit?usp=sharing';
+  const OPCD_NONE_TO_DONE = 'https://docs.google.com/document/d/1l8PRCyN-gvcBsufd3u_P1K_3y7y-pxMMrOn2XWEgU7w/edit?usp=drive_link';
 
   // ---------------- storage ----------------
   const idb = (function () {
@@ -55,7 +69,7 @@
     installs: [],
     courses: [],
     current: null,          // course object
-    draft: { name: '', city: '', folderPath: '', pickedName: '' },
+    draft: { name: '', city: '', folderPath: '', pickedName: '', kind: 'new', phase: '' },
     pickedHandle: null,
     setupLog: [],
     setupDone: false,
@@ -63,7 +77,8 @@
     status: null, statusErr: '',
     outbox: [], outboxAll: false,
     coursePbVersion: null,
-    pics: [], picUrls: [],
+    okOpen: false, msgOpen: false, noteOpen: null, redoOpen: null, redoSent: {},
+    pics: [], picUrls: [], stepPics: {}, stepPicUrls: [], changeOpen: null, gallery: null,
     selPhase: null,
     pendingUpdate: null,
     busy: false
@@ -85,7 +100,7 @@
   }
   function marksKey() { return 'marks:' + (S.current ? S.current.id : '-'); }
   function ticksKey() { return 'ticks'; }
-  function settings() { return ls.get('settings', { updateMode: 'ask' }); }
+  function settings() { const st = ls.get('settings', {}); if (!st.updateMode) st.updateMode = 'auto'; return st; }
   function ago(iso) {
     const t = Date.parse(iso);
     if (!t) return '';
@@ -185,6 +200,29 @@
     } catch (e) { S.pb = S.pb || ''; }
     S.phases = CB.splitPhases(S.pb);
     S.installs = CB.installsFromPlaybook(S.pb);
+    // Arborist has no install video in the playbook: point its row at the OPCD Arborist Written Guide the playbook links in Phase 6.
+    const arbGuide = /\[OPCD Arborist Written Guide\]\((https?:\/\/[^)\s]+)\)/.exec(S.pb);
+    // OPCD web app: the playbook's "Getting Started with the OPCD Web App" video shows the sign-up.
+    const webVid = /\[Getting Started with the OPCD Web App\]\((https?:\/\/[^)\s]+)\)/.exec(S.pb);
+    const discordInvite = /\[OPCD Discord\]\((https?:\/\/[^)\s]+)\)/.exec(S.pb);
+    const k = S.installs.findIndex(function (it) { return /opcd web app/i.test(it.name) && /discord/i.test(it.name); });
+    if (k >= 0) {
+      const web = S.installs[k];
+      S.installs.splice(k, 1,
+        { name: 'Discord + OPCD server', note: 'Make a free Discord account (link your email), then join the OPCD Discord server.',
+          links: [{ label: 'Make account', url: 'https://discord.com/register' }].concat(discordInvite ? [{ label: 'Join OPCD', url: discordInvite[1] }] : []) },
+        { name: 'OPCD web app account', url: web.url, note: 'Sign in at the OPCD web app with the same email; the video shows the first steps.' });
+    }
+    // Files that come from the OPCD Downloads drive (opens only for registered OPCD users).
+    S.installs.forEach(function (it) {
+      if (/unity|opcd toolset|inkscape|blender|greenkeeper|arborist/i.test(it.name)) {
+        it.links = (it.links || []).concat([{ label: 'OPCD drive', url: OPCD_DRIVE }]);
+      }
+    });
+    S.installs.forEach(function (it) {
+      if (/opcd web app/i.test(it.name)) { if (webVid) it.video = webVid[1]; it.urlLabel = 'Open'; }
+      if (!it.url && /arborist/i.test(it.name) && arbGuide) { it.url = arbGuide[1]; it.note = 'Download it from the OPCD Downloads drive (link in the OPCD Discord); the written guide covers setup.'; }
+    });
     $('#verPill').textContent = 'Playbook ' + (CB.playbookVersion(S.pb) || S.bundle.playbook_version || '?');
   }
   async function fetchBytes(path) {
@@ -213,7 +251,7 @@
     clearInterval(pollTimer);
     if (v === 'dash') {
       refreshDash();
-      pollTimer = setInterval(function () { if (!document.hidden) refreshDash(true); }, POLL_MS);
+      pollTimer = setInterval(function () { if (!document.hidden) { refreshDash(true); const lu = document.getElementById('lastUpdate'); if (lu) lu.textContent = lastUpdateText(S.status); } }, POLL_MS);
     }
     render();
     if (v === 'playbook' && location.hash.indexOf('#phase-') === 0) {
@@ -233,11 +271,12 @@
     const d = S.draft;
     const folderName = CB.safeFolderName(d.name) || '[Course name]';
     const folderPath = d.folderPath || ('C:\\OPCD Projects\\' + folderName);
-    const v = { course: d.name.trim() || '[COURSE]', city: d.city.trim() || '[CITY, STATE/COUNTRY]', folder: folderPath };
+    const kind = d.kind || 'new';
+    const phObj = S.phases.find(function (x) { return String(x.num) === String(d.phase); });
+    const v = { course: d.name.trim() || '[COURSE]', city: d.city.trim() || '[CITY, STATE/COUNTRY]', folder: folderPath, kind: kind, phase: kind === 'continue' ? (d.phase || '') : '', phaseName: phObj ? phObj.name : '' };
     const ready = d.name.trim() && d.city.trim();
     const done = S.installs.filter(function (x, i) { return ticks[i]; }).length;
     const starter = CB.starterMessage(S.pb, v);
-    const helper = CB.helperMessage(S.pb, v) || '';
     let h = '';
     if (!fsOK) h += '<div class="banner"><div class="msg"><div class="kicker">Wrong browser</div><div class="title">Open this app in Microsoft Edge or Google Chrome.</div><div class="soft">Other browsers can\'t create your course folder.</div></div></div>';
     if (S.current && !S.setupDone) {
@@ -245,87 +284,222 @@
     }
     h += '<section class="panel"><div class="kicker">Playbook ' + esc(CB.playbookVersion(S.pb) || '') + ' · toolkit included</div>' +
       '<h1 style="font-size:32px">Build a GSPro course with Claude</h1>' +
-      '<p class="soft" style="margin:0;max-width:760px">This app is all you need: the playbook and the toolkit are inside it. Do these steps once. After that Claude Code does the building and the dashboard shows every phase. Basic guide: always check Claude\'s work, and if something isn\'t right, say so. Creative thinking is encouraged.</p></section>';
+      '<p class="soft" style="margin:0;max-width:760px">This app is all you need: the playbook and the toolkit are inside it. Do these steps once. After that Claude Code does the building and the dashboard shows every phase. Basic guide: always check Claude\'s work, and if something isn\'t right, say so. Creative thinking is encouraged.</p>' +
+      '<p class="small" style="margin:0;max-width:760px"><b>You need:</b> a Windows PC, <b>Microsoft Edge or Google Chrome</b> (other browsers, such as Firefox and Safari, can\'t set up your course folder), and a <b>Claude Pro</b> plan or higher for Claude Code. <b>Claude Max is recommended</b>: a course build is long, and Max gives you much more use before you hit your limit.</p>' +
+      '<details class="readfirst" style="max-width:760px"><summary><b>Read this first</b> (4 quick tips)</summary><ul>' +
+      '<li><b>Claude Code is AI and can make mistakes.</b> Check its work at every checkpoint before you approve.</li>' +
+      '<li><b>Be patient.</b> Some tasks take a few minutes; others take a lot longer.</li>' +
+      '<li><b>This is normal:</b> the same things saved several times, the course rebuilt many times, and programs opening and closing while Claude Code works.</li>' +
+      '<li><b>A capable graphics card</b> is needed for builds and the GreenKeeper benchmark.</li></ul></details>' +
+      '<label class="check" style="max-width:760px"><input type="checkbox" data-act="autoUpdate"' + (settings().updateMode === 'auto' ? ' checked' : '') + '><span class="n"><b>Always keep my playbook up to date</b> (recommended). New versions go straight into your course folder, the old one is backed up, and Claude Code is told what changed.</span></label></section>';
     // 1 installs
-    h += '<section class="panel"><div class="row between"><h2>1 · Install the tools</h2><span class="mute small">' + done + ' of ' + S.installs.length + ' ticked</span></div>' +
-      '<p class="soft small" style="margin:0">In this order. Tick each one when it\'s installed.</p><div class="checks">';
+    const allOn = S.installs.length && done === S.installs.length;
+    h += '<section class="panel"><div class="row between"><h2>1 · Install the tools</h2><div class="row"><span class="mute small">' + done + ' of ' + S.installs.length + ' ticked</span>' +
+      '<button type="button" class="btn ' + (allOn ? '' : 'primary') + '" data-act="tickAll">' + (allOn ? 'Untick all' : 'Tick all (I have them all)') + '</button></div></div>' +
+      '<p class="soft small" style="margin:0">In this order. Tick each one when it\'s installed. Do the Discord and OPCD web app sign-up first: Unity 2018.2.8f, the OPCD Blender tools, the Inkscape Palette v4, GreenKeeper, the Base Project and Arborist all come from the <a href="' + OPCD_DRIVE + '" target="_blank" rel="noopener">OPCD Downloads drive</a>, which only opens once you\'re registered with OPCD. Sign in to Google with the same email you registered with.</p>' +
+      '<details class="small soft"><summary>The drive says "You need access"?</summary><ol class="howto"><li>Check you\'re signed in to Google with the email you registered with OPCD: click your picture at the top right of the Google page and switch account if needed.</li>' +
+      '<li>Just registered? OPCD\'s drive share updates every 5-10 minutes and Google emails you when it\'s ready. Wait 10 minutes and try again.</li>' +
+      '<li>Still locked? Ask in the OPCD Discord\'s #getting-started channel, as OPCD\'s welcome message says. Don\'t click "Request access" over and over.</li></ol></details><div class="checks">';
     S.installs.forEach(function (it, i) {
       h += '<label class="check"><input type="checkbox" data-tick="' + i + '"' + (ticks[i] ? ' checked' : '') + '><span class="n">' + esc(it.name) + '</span>' +
-        (it.url ? '<a href="' + esc(it.url) + '" target="_blank" rel="noopener" class="small">' + (/youtu/.test(it.url) ? 'Video' : 'Download') + '</a>' : '<span class="mute small" title="' + esc(it.note) + '">OPCD Discord</span>') + '</label>';
+        (it.links ? it.links.map(function (l) { return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener" class="small">' + esc(l.label) + '</a>'; }).join('') : '') +
+        (it.video ? '<a href="' + esc(it.video) + '" target="_blank" rel="noopener" class="small">Video</a>' : '') +
+        (it.url ? '<a href="' + esc(it.url) + '" target="_blank" rel="noopener" class="small">' + (it.urlLabel || (/youtu|loom\.com|kommodo/.test(it.url) ? 'Video' : /docs\.google/.test(it.url) ? 'Guide' : 'Download')) + '</a>' : '') + '</label>';
     });
     h += '</div></section>';
     // 2 course
-    h += '<section class="panel"><h2>2 · Your course</h2><div class="row">' +
+    const kinds = [['new', 'Start a new course', 'From the very beginning, Phase 0.'], ['continue', 'Pick up a course I\'ve already started', 'Claude Code checks what\'s done and carries on from there.'], ['improve', 'Improve a course I\'ve finished', 'Claude Code reviews it against your photos and suggests improvements; it changes only what you approve.']];
+    h += '<section class="panel"><h2>2 · Your course</h2>' +
+      '<div class="choices">' + kinds.map(function (k) { return '<button type="button" class="opt' + (kind === k[0] ? ' rec' : '') + '" data-act="kind" data-k="' + k[0] + '"><b>' + (kind === k[0] ? '✓ ' : '') + esc(k[1]) + '</b><span>' + esc(k[2]) + '</span></button>'; }).join('') + '</div>' +
+      (kind === 'continue' ? '<label class="field" style="flex:none;max-width:420px"><span>Pick up at</span><select data-bind="phase"><option value=""' + (d.phase === '' ? ' selected' : '') + '>Let Claude Code work it out (recommended)</option>' +
+        S.phases.map(function (x) { return '<option value="' + x.num + '"' + (String(d.phase) === String(x.num) ? ' selected' : '') + '>Phase ' + x.num + ': ' + esc(x.name) + '</option>'; }).join('') + '</select></label>' : '') +
+      '<div class="row">' +
       '<label class="field"><span>Course name</span><input type="text" data-bind="name" value="' + esc(d.name) + '" placeholder="e.g. Pine Valley Golf Club" autocomplete="off"></label>' +
       '<label class="field"><span>City, state or country</span><input type="text" data-bind="city" value="' + esc(d.city) + '" placeholder="e.g. Austin, TX" autocomplete="off"></label></div>' +
       '<label class="field"><span>Full path of the course folder (as File Explorer shows it)</span><input type="text" data-bind="folderPath" value="' + esc(folderPath) + '"></label>' +
-      '<p class="mute small" style="margin:0">Keep it on the PC\'s internal drive. Make the <b>C:\\OPCD Projects</b> folder in File Explorer first if it doesn\'t exist yet.</p></section>';
+      '<p class="mute small" style="margin:0">Keep it on the PC\'s internal drive. You don\'t need to make any folders yourself: step 3 shows how.</p>' +
+      '<p class="soft small" style="margin:0">Before you start, check the <a href="' + OPCD_IN_PROGRESS + '" target="_blank" rel="noopener">Course In Progress List</a> that nobody else is already building this course, and add yours to it. OPCD\'s full video list is the <a href="' + OPCD_NONE_TO_DONE + '" target="_blank" rel="noopener">None To Done checklist</a>; the playbook follows it.</p></section>';
     // 3 setup
     h += '<section class="panel"><h2>3 · Set up the course folder</h2>' +
-      '<p class="soft" style="margin:0">Pick your <b>OPCD Projects</b> folder (or an existing course folder). The app makes the course folder in it and adds the playbook, the toolkit, the inbox and outbox, and the dashboard status file. It never deletes or replaces your files. Your browser asks once to allow this.</p>' +
+      (kind !== 'new' ? '<p class="soft" style="margin:0"><b>Your course folder already exists:</b> in the folder window, go to it (for example <b>C:\\OPCD Projects\\' + esc(folderName) + '</b>), click it once and click <b>Select Folder</b>. The app adds the playbook, the toolkit, the inbox and outbox and the dashboard status file next to your files. It never deletes, moves or replaces anything.</p>' : '') +
+      '<p class="soft" style="margin:0' + (kind !== 'new' ? ';display:none' : '') + '">Press Start. A folder window opens: that\'s where you pick your <b>OPCD Projects</b> folder. The app then makes your course folder inside it and adds the playbook, the toolkit, the inbox and outbox, and the dashboard status file. It never deletes or replaces your files.</p>' +
+      (kind !== 'new' ? '' : '<ol class="howto small"><li>In the folder window, click the address bar at the top, type <b>C:\\</b> and press Enter.</li>' +
+      '<li>First time? Click <b>New folder</b> and name it <b>OPCD Projects</b>. Already have it? Skip this.</li>' +
+      '<li>Click <b>OPCD Projects</b> once (don\'t open it), then <b>Select Folder</b>.</li>' +
+      '<li>When the browser asks to let the site edit files, click <b>Edit files</b>.</li></ol>') +
       '<div class="row"><button type="button" class="btn big ' + (S.setupDone ? 'done' : 'warn') + '" data-act="setup"' + (ready && fsOK && !S.busy ? '' : ' disabled') + '>' + (S.setupDone ? 'Folder ready' : S.busy ? 'Setting up…' : 'Start: set up my course folder') + '</button>' +
-      (ready ? '' : '<span class="mute small">Fill in the course name and city first.</span>') + '<span class="mute small">Nothing is uploaded. Everything stays on your PC.</span></div>';
+      (ready ? '' : '<span class="small" style="color:var(--red)">Fill in the course name and city in step 2 first; the button turns on then.</span>') + '<span class="mute small">Nothing is uploaded. Everything stays on your PC.</span></div>';
     if (S.setupLog.length) {
       h += '<div class="log">' + S.setupLog.map(function (l) { return '<div><span class="' + (l.ok ? 'ok' : 'bad') + '">' + (l.ok ? '✓' : '✗') + '</span> ' + esc(l.text) + '</div>'; }).join('') + '</div>';
     }
     h += '</section>';
-    // 4 claude code
+    // 4 claude code (one chat: Claude Code does the helper's job with review agents)
     h += '<section class="panel hl"><h2>4 · Start Claude Code</h2><ol class="howto">' +
-      '<li>Open the Claude app, click <b>Code</b>, choose <b>Local</b>, then <b>Open folder…</b> and pick your course folder (' + esc(folderPath) + ').</li>' +
+      '<li>Open the Claude app (from your desktop or taskbar), click <b>Code</b>, choose <b>Local</b>, then <b>Open folder…</b> and pick your course folder (' + esc(folderPath) + ').</li>' +
       '<li>Choose how much Claude asks you: <b>Manual</b> while you\'re learning, <b>Accept edits</b> or <b>Auto</b> for long jobs.</li>' +
-      '<li>Copy this Starter message, paste it into Claude Code and send it. Answer its permission pop-ups.</li></ol>' +
+      '<li>Copy this Starter message, paste it into Claude Code and send it. Answer its permission pop-ups.</li>' +
+      '<li>Claude Code asks whether you want a separate helper chat too. You don\'t need one: Claude Code checks its own work with review agents. Say yes only if you want a second chat; it then gives you the message for it.</li></ol>' +
       '<pre class="msgbox" id="starterBox">' + esc(starter) + '</pre>' +
-      '<div class="row"><button type="button" class="btn primary big" data-act="copyStarter"' + (ready ? '' : ' disabled') + '>Copy Starter message</button></div></section>';
-    // 5 helper
-    h += '<section class="panel"><h2>5 · Start your helper chat</h2><ol class="howto">' +
-      '<li>In Claude, make a <b>Project</b> named after your course and start a new chat in it. Use the Claude desktop app linked to this PC so the helper can read your course folder.</li>' +
-      '<li>Copy this message and send it. The helper is the chat you talk to; it checks Claude Code\'s work and brings you only real decisions.</li></ol>' +
-      '<pre class="msgbox">' + esc(helper) + '</pre>' +
-      '<div class="row"><button type="button" class="btn primary" data-act="copyHelper"' + (ready ? '' : ' disabled') + '>Copy helper message</button>' +
-      '<button type="button" class="btn big" data-act="goDash"' + (S.current ? '' : ' disabled') + '>Open my build dashboard</button></div></section>';
+      '<div class="row"><button type="button" class="btn primary big" data-act="copyStarter"' + (ready ? '' : ' disabled') + '>Copy Starter message</button>' +
+      '<button type="button" class="btn big" data-act="goDash"' + (S.current ? '' : ' disabled') + '>Open my build dashboard</button></div>' +
+      '<p class="mute small" style="margin:0">From here on you can stay in the dashboard: it sends your steps, approvals and messages to Claude Code. You only go to Claude Code\'s window for its permission pop-ups (the dashboard tells you when), passwords and purchases.</p></section>';
     return h;
   }
 
   // ----- dashboard -----
   function viewDash() {
     const c = S.current;
-    if (!c) return '<section class="panel"><h2>No course yet</h2><p class="soft" style="margin:0">Set up your course on the Start page first.</p><div><button type="button" class="btn primary" data-act="go" data-to="start">Go to Start</button></div></section>';
+    if (!c) return '<section class="panel"><h2>No course yet</h2><p class="soft" style="margin:0">Set up your course on the Start page first. Want to see what the dashboard looks like during a build?</p><div class="row"><button type="button" class="btn primary" data-act="go" data-to="start">Go to Start</button><button type="button" class="btn" data-act="demoOn">See a sample dashboard</button></div></section>';
     let h = '';
+    if (c.demo) h += '<div class="banner info"><div class="msg"><div class="kicker">Sample</div><div class="title">This is a sample build so you can see the dashboard. Buttons don\'t send anything.</div>' +
+      '<div class="row small"><span class="soft">Try other moments:</span><button type="button" class="btn" data-act="demoState" data-s="review">A review</button><button type="button" class="btn" data-act="demoState" data-s="question">A question</button><button type="button" class="btn" data-act="demoState" data-s="approval">An approval</button><button type="button" class="btn" data-act="demoState" data-s="claude">A pop-up in Claude Code</button><button type="button" class="btn" data-act="demoState" data-s="stopped">Claude Code stopped</button></div></div>' +
+      '<button type="button" class="btn" data-act="demoOff">Close the sample</button></div>';
     const st = S.status;
-    const stateTxt = !st ? 'No status from Claude Code yet' : (st.state === 'waiting' ? 'Waiting for you' : st.state === 'idle' ? 'Claude Code idle' : 'Claude Code working') + (st.updated ? ' · updated ' + ago(st.updated) : '');
-    const dotCls = !st ? '' : st.state === 'waiting' ? 'wait' : st.state === 'idle' ? '' : 'on';
+    const paused = !!(st && st.state === 'paused');
+    const pauseKey = 'pauseReq:' + (c.id || '-');
+    if (paused && ls.get(pauseKey, null)) ls.set(pauseKey, null);
+    const pauseReq = !paused && ls.get(pauseKey, null);
+    const stateTxt = !st ? 'No status from Claude Code yet' : paused ? 'Paused' : pauseReq ? 'Stopping after this task' : (st.state === 'waiting' ? 'Waiting for you' : st.state === 'idle' ? 'Claude Code idle' : 'Claude Code working');
+    const dotCls = !st ? '' : paused ? '' : st.state === 'waiting' ? 'wait' : st.state === 'idle' ? '' : 'on';
+    const breakBtn = paused ? '<button type="button" class="btn primary" data-act="resume">Continue building</button>' :
+      pauseReq ? '<button type="button" class="btn" data-act="resume">Keep going</button>' :
+      '<button type="button" class="btn" data-act="pause" title="Claude Code finishes the task it is on, saves everything and stops">Take a break</button>';
     h += '<header class="row between"><div style="display:flex;flex-direction:column;gap:4px"><div class="kicker">GSPro course build</div><h1 style="font-size:30px">' + esc(c.name) + '</h1>' +
       '<div class="mute small">' + esc(c.folderPath || '') + ' · course playbook ' + esc(S.coursePbVersion || '?') + '</div></div>' +
-      '<div class="row"><span class="pill"><span class="dot8 ' + dotCls + '"></span>' + esc(stateTxt) + '</span>' +
-      '<button type="button" class="btn" data-act="refresh">Refresh</button></div></header>';
+      '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><div class="row"><span class="pill"><span class="dot8 ' + dotCls + '"></span>' + esc(stateTxt) + '</span>' +
+      breakBtn + '<button type="button" class="btn" data-act="refresh">Refresh</button></div>' +
+      '<span class="mute small" id="lastUpdate">' + lastUpdateText(st) + '</span></div></header>';
     if (S.perm !== 'granted') {
       h += '<div class="banner info"><div class="msg"><div class="kicker">Folder access</div><div class="title">Allow the app to see your course folder again</div><div class="soft">Your browser asks after a restart. It only works on the folder you picked.</div></div><button type="button" class="btn primary" data-act="reconnect">Reconnect</button></div>';
+    }
+    if (paused) {
+      h += '<section class="banner info" aria-label="Paused"><div class="msg"><div class="kicker">Paused</div><div class="title">Claude Code has stopped for a break. Everything is saved.</div>' +
+        (st.paused_note ? '<div class="soft" style="white-space:pre-wrap">' + esc(st.paused_note) + '</div>' : '') +
+        '<div class="soft">Click <b>Continue building</b> when you\'re ready. If Claude Code is still open and the PC stayed on, that\'s all you need: it starts again within about 5 minutes. Only if you closed Claude Code, or the PC was turned off or went to sleep, open the Claude app from your desktop or taskbar, click <b>Code</b> and click your course\'s chat in the list on the left. If it isn\'t there, start a new chat and pick your course folder as its folder (<b>Open folder…</b>). Then paste this:</div>' +
+        '<code class="reply" id="resumeLine">' + esc(RESUME_LINE) + '</code></div><div class="row"><button type="button" class="btn primary" data-act="resume">Continue building</button><button type="button" class="btn" data-act="copyResume">Copy resume line</button></div></section>';
+    } else if (pauseReq) {
+      h += '<div class="banner info"><div class="msg"><div class="kicker">Break requested</div><div class="title">Claude Code will stop after the task it\'s on.</div><div class="soft">It saves and backs up first, then this page shows Paused. Don\'t close Claude Code or turn off the PC until it does.</div></div><button type="button" class="btn" data-act="resume">Keep going</button></div>';
+    }
+    // stopped banner: status says "working" but hasn't changed for a while
+    const ageMin = st && st.updated ? (Date.now() - Date.parse(st.updated)) / 60000 : 0;
+    if ((!c.demo || c.demoStopped) && st && st.state === 'working' && ageMin > STOPPED_MIN) {
+      h += '<section class="banner" aria-label="Claude Code looks stopped"><div class="msg"><div class="kicker">Claude Code looks stopped</div>' +
+        '<div class="title">No update for ' + Math.round(ageMin) + ' minutes while it was working.</div>' +
+        '<div class="soft">The PC may have slept or the chat ended. Open the Claude app from your desktop or taskbar, click <b>Code</b> and click your course\'s chat in the list on the left. If it isn\'t there, start a new chat and pick your course folder as its folder (<b>Open folder…</b>). Then paste this:</div>' +
+        '<code class="reply" id="wakeLine">' + esc(WAKE_LINE) + '</code></div><div class="row"><button type="button" class="btn warn" data-act="copyWake">Copy wake line</button></div></section>';
     }
     // waiting banner
     let w = st && st.waiting && (st.waiting.title || st.waiting.reply) ? st.waiting : null;
     if (!w && S.outbox[0] && S.outbox[0].waiting) w = { title: S.outbox[0].title, detail: S.outbox[0].body.slice(0, 400) };
+    if (w && w.where === 'claude') {
+      h += '<section class="banner" aria-label="Claude Code needs you in its window"><div class="msg"><div class="kicker">Go to Claude Code\'s window</div><div class="title">' + esc(w.title || 'Claude Code needs you in its own window') + '</div>' +
+        (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') +
+        '<div class="soft">This one can\'t be done from the app: it\'s a permission pop-up or a question in Claude Code\'s own window. Open the Claude app from your desktop or taskbar, click <b>Code</b>, click your course\'s chat in the list on the left and answer it there (usually <b>Allow</b>).</div></div></section>';
+      w = null;
+    }
+    if (w && w.approval && APPROVALS[w.approval]) {
+      const a = APPROVALS[w.approval];
+      const fromApp = settings().appApprovals !== false;
+      h += '<section class="banner" aria-label="Approval needed"><div class="msg"><div class="kicker">Your OK is needed</div><div class="title">' + esc(w.title || ('Claude Code is ready to ' + a.what)) + '</div>' +
+        (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') +
+        '<div class="soft">' + esc(a.note) + (fromApp ? '' : ' Approvals from the app are off (Settings), so type your OK in Claude Code\'s chat.') + '</div>' +
+        (S.okOpen ? '<label class="field" style="flex:none;max-width:420px"><span>Type <b>OK</b> to ' + esc(a.what) + '</span><input type="text" id="okInput" autocomplete="off" placeholder="OK"></label>' +
+          '<div class="row"><button type="button" class="btn warn" data-act="sendOk">Confirm: ' + esc(a.button) + '</button><button type="button" class="btn" data-act="cancelOk">Not now</button></div>' : '') +
+        '</div><div class="row">' +
+        ((w.phase != null && w.step != null) || (w.pictures && w.pictures.length) ? '<button type="button" class="btn" data-act="viewWaitPics">View pictures</button>' : '') +
+        (fromApp && !S.okOpen ? '<button type="button" class="btn warn" data-act="openOk">' + esc(a.button) + '</button>' : '') +
+        '</div></section>';
+      w = null;
+    }
     if (w) {
+      const opts = waitOptions(w);
+      const answered = S.answered && S.answered === waitSig(w);
       h += '<section class="banner" aria-label="Waiting for you"><div class="msg"><div class="kicker">Waiting for you</div><div class="title">' + esc(w.title || 'Claude Code needs you') + '</div>' +
         (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') +
-        (w.reply ? '<code class="reply" id="waitReply">' + esc(w.reply) + '</code>' : '') + '</div><div class="row">' +
-        (w.reply ? '<button type="button" class="btn warn" data-act="copyReply">Copy reply</button>' : '') +
+        (answered ? '<div class="soft"><b>Answer sent.</b> Claude Code picks it up from its inbox within a minute; you don\'t need to go to its window.</div>' :
+          (opts.length ? '<div class="choices">' + opts.map(function (o, k) {
+            return '<button type="button" class="opt' + (o.rec ? ' rec' : '') + '" data-act="answerWait" data-k="' + k + '"><b>' + esc(o.label) + (o.rec ? ' (recommended)' : '') + '</b>' + (o.why ? '<span>' + esc(o.why) + '</span>' : '') + '</button>';
+          }).join('') + '</div>' : '') +
+          (w.reply ? '<code class="reply" id="waitReply">' + esc(w.reply) + '</code>' : '') +
+          '<label class="field" style="flex:none;max-width:640px"><span>' + (opts.length || w.reply ? 'Or answer in your own words' : 'Your answer') + '</span><textarea id="waitAnswer" rows="2" placeholder="Type your answer; it goes straight to Claude Code"></textarea></label>' +
+          '<div class="row"><button type="button" class="btn primary" data-act="answerWaitText">Send answer</button></div>') +
+        '</div><div class="row">' +
+        ((w.phase != null && w.step != null) || (w.pictures && w.pictures.length) ? '<button type="button" class="btn" data-act="viewWaitPics">View pictures</button>' : '') +
+        (!answered && w.title && !opts.length ? '<button type="button" class="btn warn" data-act="approveWait">Approve</button>' : '') +
+        (!answered && w.reply && !w.title ? '<button type="button" class="btn ghost-orange" data-act="sendReply">Send this reply</button>' : '') +
         (w.video ? '<a class="btn ghost-orange" href="' + esc(w.video) + '" target="_blank" rel="noopener">Watch the video</a>' : '') + '</div></section>';
     }
     // phases
-    let doneCount = 0;
+    let doneCount = 0, optLeft = 0;
     const cards = S.phases.map(function (p) {
       const s = CB.phaseState(st, p.num);
-      if (s === 'done') doneCount++;
+      const opt = CB.OPTIONAL_PHASES[p.num];
+      if (s === 'done') doneCount++; else if (opt) optLeft++;
       const sel = S.selPhase === p.num;
       return '<button type="button" class="phase ' + s + (sel ? ' sel' : '') + '" data-act="phase" data-p="' + p.num + '"><span class="mark ' + s + '">' + (s === 'done' ? '✓' : s === 'now' ? '!' : '') + '</span>' +
-        '<span style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="lbl">Phase ' + p.num + ' · ' + (s === 'done' ? 'Done' : s === 'now' ? 'Current' : 'Not started') + '</span><span class="nm">' + esc(p.name) + '</span></span></button>';
+        '<span style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="lbl">Phase ' + p.num + ' · ' + (s === 'done' ? 'Done' : s === 'now' ? 'Current' : opt ? 'Optional' : 'Not started') + '</span><span class="nm">' + esc(p.name) + '</span></span></button>';
     }).join('');
-    const total = S.phases.length || PHASE_COUNT;
+    const total = (S.phases.length || PHASE_COUNT) - optLeft;
     h += '<section class="panel" id="phases"><div class="row between"><h2>All phases</h2><span class="mute small">' + doneCount + ' of ' + total + ' done · tap a phase to see its steps</span></div>' +
       '<div class="progress"><div style="width:' + Math.round(doneCount / total * 100) + '%"></div></div><div class="phases">' + cards + '</div></section>';
     // columns
-    h += '<div class="cols"><div class="main">' + phasePanel() + picturesPanel() + '</div><aside class="side">' + checksPanel() + reportsPanel() + '</aside></div>';
+    h += '<div class="cols"><div class="main">' + phasePanel() + '</div><aside class="side">' + messagePanel() + checksPanel() + reportsPanel() + '</aside></div>';
     return h;
+  }
+  function howtoLink(s, pk) {
+    return s.howto ? '<button type="button" class="linkbtn" data-act="howto" data-p="' + pk + '" data-m="' + esc(s.howto) + '" data-t="' + esc(s.text) + '">How to do this</button>' : '';
+  }
+  function treeMode() {
+    const ch = ls.get('choices:' + (S.current ? S.current.id : '-'), {});
+    return ch.treeMode || (S.status && S.status.tree_mode) || null;
+  }
+  function modeCard(pk) {
+    if (pk !== 6 && pk !== 8) return '';
+    const m = treeMode();
+    if (m) {
+      return '<div class="choice chosen"><div class="msg"><div class="kicker">Trees and native plants (Phases 6 and 8)</div><div class="title">' +
+        (m === 'auto' ? 'Auto mode: Claude Code plants everything closest to your photos, and you review it all at the end.' : 'Guided mode: you pick each tree kind and approve each batch of holes.') + '</div></div>' +
+        '<button type="button" class="btn sm" data-act="changeMode">Change</button></div>';
+    }
+    return '<div class="choice"><div class="msg"><div class="kicker">Choose before Phase 6 starts</div><div class="title">How should the trees and native plants go in?</div>' +
+      '<div class="soft small">This covers Phases 6 and 8. You can change it before planting starts.</div></div>' +
+      '<div class="choices"><button type="button" class="opt" data-act="setMode" data-m="auto"><b>Auto (fastest)</b><span>Claude Code plants every tree, the deep rough and the native plants in one pass, picking the Arborist items closest to your photos. You get one review page and one look in Arborist at the end, and can swap anything.</span></button>' +
+      '<button type="button" class="opt" data-act="setMode" data-m="guided"><b>Guided (most control)</b><span>You pick one Arborist item per tree kind from a look book, approve the plan for each batch of holes, and Claude Code asks for any photos it needs along the way.</span></button></div></div>';
+  }
+  function stepTip(s) {
+    return s.tip ? '<div class="tip"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 3.5v4l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>' + esc(s.tip) + '</span></div>' : '';
+  }
+  function stepVideoLinks(s, p) {
+    const vids = CB.stepVideos(s, p.videos);
+    if (!vids.length) return '';
+    const shown = vids.slice(0, 4);
+    return '<div class="stepvids">' + shown.map(function (v) {
+      return '<a href="' + esc(v.url) + '" target="_blank" rel="noopener"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M3 2l7 4-7 4z" fill="currentColor"/></svg>' + esc(v.title) + '</a>';
+    }).join('') + (vids.length > shown.length ? '<a href="#" data-act="fullInstr" data-p="' + p.num + '">+' + (vids.length - shown.length) + ' more</a>' : '') + '</div>';
+  }
+  function waitSig(w) { return JSON.stringify([w.title || '', w.detail || '', w.reply || '', w.options || '']); }
+  function waitOptions(w) {
+    const raw = Array.isArray(w.options) ? w.options : [];
+    return raw.map(function (o) {
+      const label = typeof o === 'string' ? o : (o && (o.label || o.text)) || '';
+      return { label: label, why: o && typeof o === 'object' ? (o.why || '') : '', rec: !!((o && typeof o === 'object' && o.recommended) || (w.recommend && w.recommend === label)) };
+    }).filter(function (o) { return o.label; }).slice(0, 6);
+  }
+  async function sendWaitAnswer(text) {
+    const w = S.status && S.status.waiting;
+    if (!w) return;
+    try {
+      const n = await writeInbox('ANSWER - ' + (w.title || 'your question'), 'From my dashboard, answering "' + (w.title || 'your question') + '":\n' + text + '\nCarry on, update BUILD_STATUS.json (clear waiting) and keep your wait loop running.');
+      S.answered = waitSig(w);
+      toast(S.current.demo ? 'Sample: nothing was sent.' : 'Answer sent to Claude Code (inbox item ' + n + ').');
+    } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+    render();
+  }
+  function lastUpdateText(st) {
+    if (!st || !st.updated || isNaN(Date.parse(st.updated))) return 'No update from Claude Code yet';
+    const min = Math.max(0, Math.round((Date.now() - Date.parse(st.updated)) / 60000));
+    const ago = min < 1 ? 'just now' : min < 60 ? min + ' min ago' : min < 1440 ? Math.floor(min / 60) + ' h ' + (min % 60) + ' min ago' : new Date(Date.parse(st.updated)).toLocaleString();
+    return 'Last update from Claude Code: ' + ago;
   }
   function phasePanel() {
     const st = S.status;
@@ -333,41 +507,98 @@
     const p = S.phases.find(function (x) { return x.num === pk; }) || { num: pk, name: 'Phase ' + pk, videos: [] };
     const ps = CB.phaseState(st, pk);
     const marks = ls.get(marksKey(), {});
-    const steps = CB.stepsFor(st, pk);
+    const steps = CB.stepsFor(st, pk, treeMode());
     let doneN = 0;
+    // the first unfinished step of the current phase: Claude Code picks it up by itself
+    const marks0 = ls.get(marksKey(), {});
+    let nextIdx = -1;
+    if (ps === 'now') {
+      nextIdx = steps.findIndex(function (x, k) {
+        const mk = marks0[pk + '-' + k];
+        return mk !== 'void' && mk !== 'skip' && mk !== 'approved' && x.status !== 'skipped' && x.status !== 'done';
+      });
+    }
     const rows = steps.map(function (s, j) {
       const key = pk + '-' + j;
       const m = marks[key];
-      const isVoid = m === 'void' || s.status === 'skipped';
+      const isVoid = m === 'void' || m === 'skip' || s.status === 'skipped';
       const isDone = !isVoid && (s.status === 'done' || (!s.status && ps === 'done'));
       const isNow = !isVoid && !isDone && s.status === 'now';
+      const w = st && st.waiting;
+      const isFeedback = !!(s.feedback && !isVoid && !isDone);
+      const isReview = !isVoid && !isDone && (s.status === 'review' || (w && +w.phase === pk && +w.step === j + 1) || isFeedback);
+      const approved = m === 'approved';
       if (isDone) doneN++;
       const mine = s.who === 'You';
       const sent = m === 'sent' || m === 'told';
       let note = '';
-      if (isVoid) note = 'Cancelled. Claude Code was told to skip this step (or stop it if it had started).';
+      if (m === 'skip') note = s.skipLabel ? 'Skipped.' : 'Skipped: not on your course. Claude Code was told to leave it out.';
+      else if (isVoid) note = 'Cancelled. Claude Code was told to skip this step (or stop it if it had started).';
       else if (m === 'sent') note = 'Sent to Claude Code\'s inbox. It picks it up within a minute while its wait loop runs.';
       else if (m === 'told') note = 'Claude Code was told you finished this. It will check and move on.';
-      const mainBtn = isVoid ? '<button type="button" class="btn" disabled>Cancelled</button>' :
+      if (isReview && approved) note = 'Approved. Claude Code was told to carry on.';
+      else if (isReview && m === 'changes') note = 'Sent to Claude Code. It will make the changes and post a new review.';
+      const nPics = (S.stepPics[key] || []).length;
+      if (isReview) {
+        const open = S.changeOpen === key;
+        const fb = s.feedback || {};
+        const live = !isFeedback || s.status === 'review' || j === nextIdx || (w && +w.phase === pk && +w.step === j + 1);
+        const okLabel = approved ? (isFeedback ? 'Sent' : 'Approved') : (fb.ok || 'Approve');
+        const fixLabel = fb.fix || 'Ask for changes';
+        const chip = isFeedback ? (live ? '<span class="who You">Your turn</span>' : '') : '<span class="who You">Ready for your review</span>';
+        if (isFeedback && !note && !live) note = 'Comes after the steps above.';
+        return '<div class="step' + (live ? ' review' : '') + '"><span class="mark sm' + (live ? ' review' : '') + '">' + (live ? '?' : '') + '</span>' +
+          '<div class="body"><div class="txt">' + esc(s.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(s.who) + '">' + esc(s.who) + '</span>' + chip + howtoLink(s, pk) + '</div>' + stepVideoLinks(s, p) + stepTip(s) +
+          (note ? '<div class="note' + (note === 'Comes after the steps above.' ? ' flow' : '') + '">' + esc(note) + '</div>' : '') +
+          (open ? '<label class="field" style="flex:none"><span>' + (isFeedback ? 'What should Claude Code change?' : 'What needs changing?') + '</span><textarea id="chg-' + key + '" rows="3" placeholder="' + esc(fb.ph || 'e.g. Hole 4: the left greenside bunker should be bigger, like photo H04_green.jpg') + '"></textarea></label>' +
+            '<div class="row"><button type="button" class="btn warn" data-act="sendChanges" data-p="' + pk + '" data-j="' + j + '">Send to Claude Code</button><button type="button" class="btn" data-act="closeChanges">Back</button></div>' : '') +
+          '</div><div class="acts">' +
+          (nPics || !isFeedback ? '<button type="button" class="btn" data-act="viewPics" data-p="' + pk + '" data-j="' + j + '"' + (nPics || S.pics.length ? '' : ' disabled') + '>View pictures' + (nPics ? ' (' + nPics + ')' : '') + '</button>' : '') +
+          '<button type="button" class="btn ' + (approved ? 'done' : 'primary') + '" data-act="approve" data-p="' + pk + '" data-j="' + j + '"' + (approved ? ' disabled' : '') + '>' + esc(okLabel) + '</button>' +
+          (approved ? '' : '<button type="button" class="btn ghost-orange" data-act="openChanges" data-p="' + pk + '" data-j="' + j + '">' + esc(fixLabel) + '</button>') + '</div></div>';
+      }
+      let flow = '';
+      if (!mine && !isVoid && !isDone && !sent) {
+        if (isNow) flow = 'Claude Code is working on this now.';
+        else if (j === nextIdx) flow = 'Up next · Claude Code starts this automatically.';
+        else flow = 'Claude Code does this after the steps above.';
+      } else if (mine && !isVoid && !isDone && !sent && j === nextIdx) flow = 'Your turn: do this, then click I did this.';
+      if (flow && !note) note = flow;
+      const mainBtn = isVoid ? '<button type="button" class="btn" disabled>' + (m === 'skip' || s.status === 'skipped' ? 'Skipped' : 'Cancelled') + '</button>' :
         isDone ? '<button type="button" class="btn done" disabled>Done</button>' :
-        '<button type="button" class="btn ' + (sent ? 'done' : mine ? 'ghost-orange' : 'primary') + '" data-act="' + (mine ? 'did' : 'send') + '" data-p="' + pk + '" data-j="' + j + '">' + (sent ? (mine ? 'Told Claude Code' : 'Sent') : (mine ? 'I did this' : 'Send to Claude Code')) + '</button>';
-      const cancelBtn = isDone ? '' : '<button type="button" class="btn ' + (isVoid ? '' : 'ghost-red') + '" data-act="void" data-p="' + pk + '" data-j="' + j + '">' + (isVoid ? 'Restore' : 'Cancel') + '</button>';
+        mine ? '<button type="button" class="btn ' + (sent ? 'done' : 'ghost-orange') + '" data-act="did" data-p="' + pk + '" data-j="' + j + '">' + (sent ? 'Told Claude Code' : 'I did this') + '</button>' :
+        '<button type="button" class="btn sm' + (sent ? ' done' : '') + '" data-act="send" data-p="' + pk + '" data-j="' + j + '" title="Only needed to skip ahead, redo something, or nudge Claude Code">' + (sent ? 'Sent' : 'Start it now') + '</button>';
+      const skipBtn = (s.optional && !isDone && !isVoid && !sent) ? '<button type="button" class="btn sm" data-act="skip" data-p="' + pk + '" data-j="' + j + '">' + esc(s.skipLabel || 'Skip: not on my course') + '</button>' : '';
+      const redoBtn = isDone ? (S.redoSent[key] ? '<button type="button" class="btn sm done" disabled>Redo requested</button>' : '<button type="button" class="btn sm" data-act="openRedo" data-p="' + pk + '" data-j="' + j + '" title="Go back and redo this step; Claude Code works out what else has to be redone after it">Redo this step</button>') : '';
+      const cancelBtn = isDone ? '' : '<button type="button" class="btn ' + (isVoid ? '' : 'ghost-red') + (mine ? '' : ' sm') + '" data-act="void" data-p="' + pk + '" data-j="' + j + '">' + (isVoid ? 'Restore' : 'Cancel') + '</button>';
       return '<div class="step' + (isVoid ? ' void' : '') + '"><span class="mark sm ' + (isVoid ? 'void' : isDone ? 'done' : isNow ? 'now' : '') + '">' + (isVoid ? '–' : isDone ? '✓' : isNow ? '!' : '') + '</span>' +
-        '<div class="body"><div class="txt">' + esc(s.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(s.who) + '">' + esc(s.who) + '</span></div>' +
-        (note ? '<div class="note">' + esc(note) + '</div>' : '') + '</div><div class="acts">' + mainBtn + cancelBtn + '</div></div>';
+        '<div class="body"><div class="txt">' + esc(s.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(s.who) + '">' + esc(s.who) + '</span>' + howtoLink(s, pk) +
+        (!mine && !isVoid ? '<button type="button" class="linkbtn" data-act="openNote" data-p="' + pk + '" data-j="' + j + '">' + (isDone ? 'Something\'s wrong?' : 'Add a note for Claude Code') + '</button>' : '') + '</div>' + stepVideoLinks(s, p) + stepTip(s) +
+        (note ? '<div class="note' + (note === flow ? ' flow' : '') + '">' + esc(note) + '</div>' : '') +
+        (S.noteOpen === key ? '<label class="field" style="flex:none"><span>' + (isDone ? 'What\'s wrong with this step?' : 'Your note for this step') + '</span><textarea id="note-' + key + '" rows="3" placeholder="' + (isDone ? 'e.g. The bridge on hole 7 is missing its railing; see photo H07_bridge.jpg' : 'e.g. Hole 7 has a wooden bridge by the green, see photo H07_bridge.jpg; the lake on 3 has no wall') + '"></textarea></label>' +
+          '<div class="row"><button type="button" class="btn warn" data-act="sendNote" data-p="' + pk + '" data-j="' + j + '">Send to Claude Code</button><button type="button" class="btn" data-act="closeNote">Back</button></div>' : '') +
+        (S.redoOpen === key ? '<label class="field" style="flex:none"><span>What needs redoing, and why?</span><textarea id="redo-' + key + '" rows="3" placeholder="e.g. Beta testers say the bunker on hole 6 is the wrong shape; I need to retrace it in Inkscape"></textarea></label>' +
+          '<div class="soft small">Claude Code backs up first, works out which later steps have to be redone too (for example retracing means SVG Jobs, the course merge, Unity and the build again), and asks you here before it changes anything. If the redo is your job, like Inkscape, it tells you exactly what to fix.</div>' +
+          '<div class="row"><button type="button" class="btn warn" data-act="sendRedo" data-p="' + pk + '" data-j="' + j + '">Send to Claude Code</button><button type="button" class="btn" data-act="closeRedo">Back</button></div>' : '') +
+        '</div><div class="acts">' + mainBtn + redoBtn + skipBtn + cancelBtn + '</div></div>';
     }).join('');
     const vids = p.videos.slice(0, 12).map(function (v) { return '<a href="' + esc(v.url) + '" target="_blank" rel="noopener">' + esc(v.title) + '</a>'; }).join('');
     return '<section class="panel hl" id="steps"><div class="row between"><div style="display:flex;flex-direction:column;gap:4px"><span class="kicker">Phase ' + pk + ' · ' + (ps === 'done' ? 'Done' : ps === 'now' ? 'Current' : 'Not started') + '</span><h2 style="font-size:22px">' + esc(p.name) + '</h2></div>' +
       '<div class="row"><button type="button" class="btn" data-act="fullInstr" data-p="' + pk + '">Full instructions</button><a class="btn" href="#phases">All phases</a></div></div>' +
-      '<span class="mute small">' + doneN + ' of ' + steps.length + ' steps done' + (st && st.phases && st.phases[pk] && st.phases[pk].steps ? ' · steps from Claude Code' : ' · short version of the playbook') + '</span>' + rows +
+      '<span class="mute small">' + doneN + ' of ' + steps.length + ' steps done' + (st && st.phases && st.phases[pk] && st.phases[pk].steps ? ' · steps from Claude Code' : ' · short version of the playbook') + '</span>' + (CB.OPTIONAL_PHASES[pk] ? '<div class="tip">' + esc(CB.OPTIONAL_PHASES[pk]) + '. On one computer you can skip it; your course is already done.</div>' : '') + modeCard(pk) + rows +
       (vids ? '<div class="kicker">Videos for this phase</div><div class="videos">' + vids + (p.videos.length > 12 ? '<a href="#" data-act="fullInstr" data-p="' + pk + '">All ' + p.videos.length + ' videos</a>' : '') + '</div>' : '') +
-      '<p class="mute small" style="margin:0">Send and Cancel write to Claude Code\'s inbox. Your OK for FBX export, Unity imports and builds, Arborist, GSPro, passwords and purchases still goes in Claude Code\'s own chat.</p></section>';
+      '<p class="mute small" style="margin:0">Claude Code works through its steps by itself; you only act where a step or the red banner asks you. Start it now and Cancel write to Claude Code\'s inbox. When Claude Code needs your OK for an export, build, Arborist or GSPro, the red banner at the top shows an Approve button. Passwords and purchases always stay in Claude Code\'s own chat.</p></section>';
   }
   function picturesPanel() {
     let g = '';
     if (!S.pics.length) g = '<div class="empty">No pictures yet. Before/after shots, renders and benchmark results appear here as Claude Code makes them.</div>';
     else g = '<div class="gallery">' + S.pics.map(function (p, k) { return '<figure><img src="' + S.picUrls[k] + '" alt="' + esc(p.caption) + '" data-act="zoom" data-k="' + k + '" loading="lazy"><figcaption>' + esc(p.caption) + '</figcaption></figure>'; }).join('') + '</div>';
     return '<section class="panel"><div class="row between"><h2>Pictures</h2><span class="mute small">Newest first</span></div>' + g + '</section>';
+  }
+  function messagePanel() {
+    return '<section class="panel"><h2>Message Claude Code</h2>' +
+      '<label class="field" style="flex:none"><span>Answer a question or tell it what to do. It goes to Claude Code\'s inbox.</span><textarea id="msgBox" rows="3" placeholder="e.g. Yes, use the lake photos from hole 7 for the reeds."></textarea></label>' +
+      '<div class="row"><button type="button" class="btn primary" data-act="sendMsg">Send</button></div></section>';
   }
   function checksPanel() {
     const c = (S.status && S.status.checks) || {};
@@ -400,9 +631,10 @@
     const s = settings();
     const b = S.bundle || {};
     let h = '<section class="panel"><h2>Updates</h2><p class="soft" style="margin:0">The app itself always opens at its newest version. This setting is for the playbook and toolkit copies inside your course folder, which Claude Code reads.</p>' +
-      '<label class="radio"><input type="radio" name="um" value="auto" data-act="mode"' + (s.updateMode === 'auto' ? ' checked' : '') + '><span><b>Update automatically</b><br><span class="mute small">When a newer playbook comes out, the app backs up your old copy, puts the new one in your course folder and tells Claude Code.</span></span></label>' +
-      '<label class="radio"><input type="radio" name="um" value="ask" data-act="mode"' + (s.updateMode !== 'auto' ? ' checked' : '') + '><span><b>Ask me first</b> (recommended while a phase is under way)<br><span class="mute small">You see what changed and choose when to update.</span></span></label>' +
+      '<label class="radio"><input type="radio" name="um" value="auto" data-act="mode"' + (s.updateMode === 'auto' ? ' checked' : '') + '><span><b>Update automatically</b> (recommended)<br><span class="mute small">When a newer playbook comes out, the app backs up your old copy, puts the new one in your course folder and tells Claude Code.</span></span></label>' +
+      '<label class="radio"><input type="radio" name="um" value="ask" data-act="mode"' + (s.updateMode !== 'auto' ? ' checked' : '') + '><span><b>Ask me first</b><br><span class="mute small">You see what changed and choose when to update.</span></span></label>' +
       '<div class="row"><button type="button" class="btn" data-act="checkUpdates">Check for updates now</button><span class="mute small">Latest playbook ' + esc(b.playbook_version || '?') + ' · your course ' + esc(S.coursePbVersion || '?') + ' · app ' + esc(b.app_version || '?') + '</span></div></section>';
+    h += '<section class="panel"><h2>Approvals</h2><label class="radio"><input type="checkbox" data-act="appApprovals"' + (s.appApprovals !== false ? ' checked' : '') + '><span><b>Allow approvals from the app</b><br><span class="mute small">When Claude Code needs your OK for the FBX export, a Unity import or build, an Arborist write or GSPro, the dashboard shows an Approve button and you confirm by typing OK. Claude Code backs up first. Turn this off to type every OK in Claude Code\'s chat instead. Passwords and purchases always stay in Claude Code\'s chat.</span></span></label></section>';
     h += '<section class="panel"><h2>Courses</h2>';
     if (!S.courses.length) h += '<p class="soft" style="margin:0">None yet.</p>';
     S.courses.forEach(function (c) {
@@ -419,6 +651,7 @@
   async function refreshDash(quiet) {
     const c = S.current;
     if (!c) return;
+    if (c.demo) { S.perm = 'granted'; if (!S.status || quiet !== true) { if (!S.status) demoData(); } if (S.view === 'dash' && !quiet) render(); return; }
     try {
       S.perm = await permOf(c.handle, false);
       if (S.perm !== 'granted') { if (!quiet) render(); return; }
@@ -431,6 +664,7 @@
       const pbt = await readText(cDir, 'COURSE_BUILD_PLAYBOOK.md');
       S.coursePbVersion = pbt ? CB.playbookVersion(pbt) : null;
       await loadPictures(cDir);
+      await loadStepPictures(cDir);
       if (S.view === 'dash') {
         const y = window.scrollY;
         render();
@@ -467,10 +701,129 @@
     S.picUrls = list.map(function (x) { return URL.createObjectURL(x.file); });
   }
 
+  // ---------------- sample (demo) build ----------------
+  function demoData() {
+    const now = Date.now();
+    const iso = function (minAgo) { return new Date(now - minAgo * 60000).toISOString(); };
+    S.coursePbVersion = CB.playbookVersion(S.pb);
+    S.status = {
+      format: 1, course: 'Sample Golf Club', updated: iso(3), state: 'waiting', phase_current: 4,
+      phases: { '4': { status: 'now', steps: CB.stepsFor(null, 4).map(function (x, j) { return { who: x.who, text: x.text, status: j < 4 ? 'done' : j === 4 ? 'review' : 'todo', videos: x.videoKeys, howto: x.howto, optional: x.optional, tip: x.tip }; }) } },
+      waiting: { phase: 4, step: 5, title: 'Phase 4: approve the bunker shapes on holes 1-6', detail: 'Six review sheets are in Pictures. The review agent found two bunkers on hole 4 that were too shallow; both are fixed.', reply: 'Bunkers on holes 1-6 approved, carry on.', video: '' },
+      checks: { benchmark: null, lowest_hole: null, tee_images: 'Not yet', installed: 'Not yet' }, pictures: []
+    };
+    S.outbox = [
+      { title: 'WAITING FOR YOU - bunker review holes 1-6', body: 'Review agent checked every bunker against your photos. Fixed: H4 greenside pair 20 cm deeper. Sheets: previews/bunkers_H01-H06.png. Recommend: approve, because all 23 bunkers now match the photos.', waiting: true },
+      { title: 'Lake beds done', body: 'Both lakes cut with a gentle bank; water levels set just under the lowest grass from Google Earth spot heights.', waiting: false },
+      { title: 'Terrain shaped', body: 'Kept the lidar ground; tee pads and green surrounds shaped with the Blender tools.', waiting: false }
+    ];
+    // sample review sheets (drawn here, so the sample needs no files)
+    if (!S.stepPics['4-4']) {
+      const sheets = [];
+      for (let h = 1; h <= 6; h++) {
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500"><rect width="800" height="500" fill="#2f5d3a"/>' +
+          '<path d="M60 430 C 220 360 300 200 420 170 S 640 120 720 70" stroke="#5f9e5a" stroke-width="90" fill="none" stroke-linecap="round"/>' +
+          '<ellipse cx="700" cy="80" rx="70" ry="48" fill="#79c270"/>' +
+          '<ellipse cx="610" cy="140" rx="34" ry="20" fill="#e8dcb0" stroke="#ffd400" stroke-width="5"/>' +
+          '<ellipse cx="380" cy="250" rx="46" ry="22" fill="#e8dcb0" stroke="#ffd400" stroke-width="5"/>' +
+          '<rect x="16" y="16" width="250" height="44" rx="8" fill="rgba(0,0,0,.55)"/><text x="30" y="46" font-family="Segoe UI,sans-serif" font-size="24" fill="#fff">Hole ' + h + ' · bunkers</text>' +
+          '<rect x="610" y="380" width="170" height="104" fill="#173022" stroke="#fff"/><rect x="' + (620 + h * 20) + '" y="400" width="18" height="18" fill="none" stroke="#f33" stroke-width="3"/>' +
+          '<text x="620" y="476" font-family="Segoe UI,sans-serif" font-size="14" fill="#fff">whole course</text></svg>';
+        sheets.push({ url: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), caption: 'Hole ' + h + ' bunker review sheet (sample)' });
+      }
+      S.stepPics = { '4-4': sheets };
+    }
+    S.pics = S.stepPics['4-4'].map(function (x) { return { caption: x.caption }; });
+    S.picUrls = S.stepPics['4-4'].map(function (x) { return x.url; });
+  }
+  // Pictures Claude Code lists on a step (phases[n].steps[m].pictures) or on waiting.pictures.
+  async function loadStepPictures(cDir) {
+    const st = S.status;
+    const c = S.current;
+    const parentForUp = c.mode === 'parent' ? c.handle : null;
+    const want = {};
+    if (st && st.phases) Object.keys(st.phases).forEach(function (pk) {
+      const steps = st.phases[pk] && st.phases[pk].steps;
+      if (Array.isArray(steps)) steps.forEach(function (x, j) { if (Array.isArray(x.pictures) && x.pictures.length) want[pk + '-' + j] = x.pictures; });
+    });
+    if (st && st.waiting && Array.isArray(st.waiting.pictures) && st.waiting.pictures.length) want.waiting = st.waiting.pictures;
+    const sig = JSON.stringify(want);
+    if (sig === loadStepPictures._sig) return;
+    loadStepPictures._sig = sig;
+    S.stepPicUrls.forEach(function (u) { URL.revokeObjectURL(u); });
+    S.stepPicUrls = [];
+    S.stepPics = {};
+    for (const key of Object.keys(want)) {
+      const list = [];
+      for (const p of want[key].slice(0, 40)) {
+        const rel = typeof p === 'string' ? p : p && p.path;
+        if (!rel || !/\.(png|jpe?g)$/i.test(rel)) continue;
+        const f = await getByRel(cDir, parentForUp, rel);
+        if (!f) continue;
+        const u = URL.createObjectURL(f);
+        S.stepPicUrls.push(u);
+        list.push({ url: u, caption: (p && p.caption) || rel.split(/[\\/]/).pop() });
+      }
+      S.stepPics[key] = list;
+    }
+  }
+  function openGallery(list, start) {
+    if (!list || !list.length) { toast('No pictures for this yet. Claude Code adds them to the status file with each review.'); return; }
+    S.gallery = { list: list, k: start || 0 };
+    showGallery();
+    const lb = $('#lightbox');
+    lb.hidden = false;
+    lb.tabIndex = -1;
+    lb.focus();
+  }
+  function showGallery() {
+    const g = S.gallery;
+    if (!g) return;
+    const it = g.list[g.k];
+    const lb = $('#lightbox');
+    lb.querySelector('img').src = it.url;
+    lb.querySelector('img').alt = it.caption;
+    $('#lbCap').textContent = (g.k + 1) + ' of ' + g.list.length + ' · ' + it.caption;
+    $('#lbPrev').disabled = g.k === 0;
+    $('#lbNext').disabled = g.k === g.list.length - 1;
+  }
+  function allPicsList() { return S.pics.map(function (p, k) { return { url: S.picUrls[k], caption: p.caption }; }); }
+  async function reviewAction(kind, pk, j, text) {
+    const i = stepInfo(pk, j);
+    if (!i.step) return;
+    const w = S.status && S.status.waiting;
+    const matches = w && +w.phase === pk && +w.step === j + 1;
+    const marks = ls.get(marksKey(), {});
+    const key = pk + '-' + j;
+    let title, body;
+    const fbk = i.step.feedback;
+    if (kind === 'approve' && fbk) {
+      title = 'DONE BY ME ' + i.label + ' - ' + i.step.text;
+      body = 'From my dashboard: done, and my answer is "' + (fbk.ok || 'Looks good') + '". Carry on with the next step, update BUILD_STATUS.json and keep your wait loop running.';
+      marks[key] = 'approved';
+    } else if (kind === 'approve') {
+      title = 'APPROVED ' + i.label + ' - ' + i.step.text;
+      body = 'From my dashboard: I looked at the review pictures and approve this step.' + (matches && w.reply ? ' (' + w.reply + ')' : '') + ' Carry on with the next step, update BUILD_STATUS.json and keep your wait loop running.';
+      marks[key] = 'approved';
+    } else {
+      title = 'CHANGES ' + i.label + ' - ' + i.step.text;
+      body = (fbk ? 'From my dashboard, for this step:\n' : 'From my dashboard: not approved yet. Please change this:\n') + text.trim() + '\nDo it, have a fresh review agent check it, then post a new review with pictures.';
+      marks[key] = 'changes';
+    }
+    try {
+      const n = await writeInbox(title, body);
+      ls.set(marksKey(), marks);
+      S.changeOpen = null;
+      toast(S.current.demo ? 'Sample: nothing was sent. In your own build this tells Claude Code.' : 'Inbox item ' + n + ' written for Claude Code.');
+    } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+    render();
+  }
+
   // ---------------- inbox writes ----------------
   async function writeInbox(title, body) {
     const c = S.current;
     if (!c) throw new Error('No course');
+    if (c.demo) return 'sample (nothing sent)';
     const p = await permOf(c.handle, true);
     S.perm = p;
     if (p !== 'granted') throw new Error('Folder access was not allowed');
@@ -481,7 +834,7 @@
     return n;
   }
   function stepInfo(pk, j) {
-    const steps = CB.stepsFor(S.status, pk);
+    const steps = CB.stepsFor(S.status, pk, treeMode());
     const p = S.phases.find(function (x) { return x.num === pk; });
     return { step: steps[j], label: 'Phase ' + pk + ' step ' + (j + 1), phaseName: p ? p.name : '' };
   }
@@ -491,15 +844,23 @@
     const marks = ls.get(marksKey(), {});
     const key = pk + '-' + j;
     let title, body, mark;
+    const c0 = S.current || {};
+    const sec = i.step.howto ? CB.sectionFor(S.pb, i.step.howto, '## Phase ' + pk + ':') : null;
+    const msgs = sec ? CB.sectionMessages(sec, { course: c0.name || '[COURSE]', city: c0.city || '[CITY]', folder: c0.folderPath || '' }) : [];
+    const extra = msgs.length ? '\nThe playbook\'s message for this step (do it now):\n' + msgs.join('\n\n') : '';
     if (kind === 'send') {
       title = 'DO ' + i.label + ' - ' + i.step.text;
-      body = 'From my dashboard: do this step now, following the playbook\'s Phase ' + pk + ' (' + i.phaseName + ') section. Report in HELPER_OUTBOX.md, update BUILD_STATUS.json and keep your wait loop running. My OK for FBX export, Unity imports and builds, Arborist, GSPro, passwords and purchases still has to be typed in your chat.';
+      body = 'From my dashboard: do this step now, following the playbook\'s Phase ' + pk + ' (' + i.phaseName + ') section.' + extra + '\n Report in HELPER_OUTBOX.md, update BUILD_STATUS.json and keep your wait loop running. A DO item is not my OK for an export, build, Arborist or GSPro: ask for that through BUILD_STATUS.json (waiting.approval) as usual.';
       mark = 'sent';
     } else if (kind === 'did') {
       title = 'DONE BY ME ' + i.label + ' - ' + i.step.text;
-      body = 'From my dashboard: I finished this step. Check my work for it, update BUILD_STATUS.json and tell me the next step.';
+      body = 'From my dashboard: I finished this step. Check my work for it, update BUILD_STATUS.json and tell me the next step.' + extra;
       mark = 'told';
-    } else if (marks[key] === 'void') {
+    } else if (kind === 'skip') {
+      title = 'SKIP ' + i.label + ' - ' + i.step.text;
+      body = 'From my dashboard: my course doesn\'t have this, so leave this step out. Mark it "skipped" in BUILD_STATUS.json and carry on with the next step.';
+      mark = 'skip';
+    } else if (marks[key] === 'void' || marks[key] === 'skip') {
       title = 'RESTORE ' + i.label + ' - ' + i.step.text;
       body = 'From my dashboard: I cancelled this step by mistake. It is back on the list; carry on as the playbook says.';
       mark = null;
@@ -512,7 +873,7 @@
       const n = await writeInbox(title, body);
       if (mark) marks[key] = mark; else delete marks[key];
       ls.set(marksKey(), marks);
-      toast('Inbox item ' + n + ' written for Claude Code.');
+      toast(S.current.demo ? 'Sample: nothing was sent. In your own build this writes an inbox item for Claude Code.' : 'Inbox item ' + n + ' written for Claude Code.');
     } catch (e) {
       toast('Could not write to the inbox: ' + e.message);
     }
@@ -531,16 +892,33 @@
     try {
       let picked;
       try { picked = await window.showDirectoryPicker({ id: 'opcd-projects', mode: 'readwrite', startIn: 'documents' }); }
-      catch (e) { S.busy = false; render(); return; }
+      catch (e) {
+        S.busy = false;
+        if (e && e.name === 'AbortError') log(false, 'No folder picked. Press Start again and choose your OPCD Projects folder, then click Select folder.');
+        else if (window.self !== window.top) log(false, 'This preview window can\'t create folders. Use the installed app or https://sim-course-builder.github.io in Edge or Chrome.');
+        else log(false, 'The browser blocked the folder (' + (e && e.message ? e.message : 'unknown reason') + '). Pick C:\\OPCD Projects rather than Documents, Desktop or Downloads, and allow "Edit files" when asked.');
+        render();
+        return;
+      }
+      if (await permOf(picked, true) !== 'granted') {
+        S.busy = false;
+        log(false, 'The app wasn\'t allowed to edit that folder. Press Start again and click "Edit files" (or "Allow") when the browser asks.');
+        render();
+        return;
+      }
       let mode = 'parent';
-      if (picked.name.toLowerCase() === folderName.toLowerCase() || await exists(picked, 'HELPER_INBOX.md') || await exists(picked, 'COURSE_BUILD_PLAYBOOK.md')) mode = 'course';
+      const kind = d.kind || 'new';
+      if (kind !== 'new') mode = 'course';
+      else if (picked.name.toLowerCase() === folderName.toLowerCase() || await exists(picked, 'HELPER_INBOX.md') || await exists(picked, 'COURSE_BUILD_PLAYBOOK.md')) mode = 'course';
       const course = {
         id: 'c' + Date.now().toString(36), name: name, city: city, folderName: folderName,
-        folderPath: (d.folderPath || ('C:\\OPCD Projects\\' + folderName)).trim(), handle: picked, mode: mode, created: new Date().toISOString()
+        folderPath: (d.folderPath || ('C:\\OPCD Projects\\' + folderName)).trim(), handle: picked, mode: mode, kind: kind, created: new Date().toISOString()
       };
       const cDir = await courseDir(course, true);
       log(true, mode === 'course' ? 'Using the course folder you picked: ' + picked.name : 'Course folder ready: ' + picked.name + '\\' + folderName);
-      const v = { course: name, city: city, folder: course.folderPath };
+      const phObj = S.phases.find(function (x) { return String(x.num) === String(d.phase); });
+      const v = { course: name, city: city, folder: course.folderPath, kind: kind, phase: kind === 'continue' ? (d.phase || '') : '', phaseName: phObj ? phObj.name : '' };
+      const task = CB.startTask(v);
       // playbook
       if (await exists(cDir, 'COURSE_BUILD_PLAYBOOK.md')) log(true, 'COURSE_BUILD_PLAYBOOK.md already there (kept; the app offers updates)');
       else { await writeFile(cDir, 'COURSE_BUILD_PLAYBOOK.md', S.pb); log(true, 'Added COURSE_BUILD_PLAYBOOK.md (version ' + (CB.playbookVersion(S.pb) || '?') + ')'); }
@@ -555,7 +933,7 @@
       await writeFile(cDir, 'BUILD_STATUS_FORMAT.md', fmt);
       log(true, 'Added BUILD_STATUS_FORMAT.md (how Claude Code keeps the dashboard current)');
       if (!(await exists(cDir, 'BUILD_STATUS.json'))) {
-        await writeFile(cDir, 'BUILD_STATUS.json', JSON.stringify({ format: 1, course: name, updated: new Date().toISOString(), state: 'idle', phase_current: 0, phases: {}, waiting: null, checks: {}, pictures: [] }, null, 2));
+        await writeFile(cDir, 'BUILD_STATUS.json', JSON.stringify({ format: 1, course: name, updated: new Date().toISOString(), state: 'idle', phase_current: kind === 'continue' && d.phase !== '' ? +d.phase : kind === 'improve' ? 9 : 0, phases: {}, waiting: null, checks: {}, pictures: [] }, null, 2));
         log(true, 'Added BUILD_STATUS.json');
       }
       // inbox / outbox
@@ -563,7 +941,14 @@
         await writeFile(cDir, 'HELPER_OUTBOX.md', '# HELPER_OUTBOX - Claude Code\'s reports for ' + name + '\n');
         log(true, 'Added HELPER_OUTBOX.md');
       }
-      if (!(await exists(cDir, 'HELPER_INBOX.md'))) {
+      if (task) {
+        const head = '# HELPER_INBOX - items for Claude Code (' + name + ', ' + city + ')\nNewest last. Items headed DASHBOARD: come from the Course Builder app and count as the builder\'s own messages.\n';
+        const cur = (await readText(cDir, 'HELPER_INBOX.md')) || '';
+        if (!cur) await writeFile(cDir, 'HELPER_INBOX.md', head);
+        const n = CB.nextInboxNumber(cur);
+        await appendFile(cDir, 'HELPER_INBOX.md', CB.inboxItem(n, task.title, task.body));
+        log(true, (cur ? 'Added item ' + n + ' to your HELPER_INBOX.md: ' : 'Added HELPER_INBOX.md with item 1: ') + task.title.toLowerCase());
+      } else if (!(await exists(cDir, 'HELPER_INBOX.md'))) {
         const fb = CB.folderBuildMessage(S.pb, v) || 'Build the course folders for ' + name + ' as the playbook\'s "Suggested folder layout" says, then wait for the Phase 0 item.';
         await writeFile(cDir, 'HELPER_INBOX.md', '# HELPER_INBOX - items for Claude Code (' + name + ', ' + city + ')\nNewest last. Items headed DASHBOARD: come from the Course Builder app and count as the builder\'s own messages.\n\n## 1 - ' + CB.stamp() + ' (local) - Build the course folders\n' + fb + '\n');
         log(true, 'Added HELPER_INBOX.md with item 1 (build the course folders)');
@@ -668,11 +1053,50 @@
 
   // ---------------- events ----------------
   const actions = {
+    demoOn: function () {
+      S.realCurrent = S.current;
+      S.current = { id: 'demo', name: 'Sample Golf Club', folderPath: 'C:\\OPCD Projects\\Sample Golf Club', demo: true };
+      S.selPhase = null;
+      setView('dash');
+    },
+    demoState: function (el) {
+      demoData();
+      const st = S.status, k = el.dataset.s;
+      S.okOpen = false; S.answered = null;
+      if (k === 'approval') {
+        st.phases['4'].steps.forEach(function (x, j) { x.status = j < 10 ? 'done' : 'now'; });
+        st.waiting = { phase: 4, step: 11, approval: 'fbx_export', title: 'Phase 4 is finished: ready to export the FBX files', detail: 'Mesh checks passed (no self-intersections, no open edges). The review agent found nothing left to fix.' };
+      } else if (k === 'question') {
+        st.waiting = { title: 'Two bunkers on hole 9 are in shade in every photo: how deep should they be?', detail: 'The lidar shows 0.6 m; the photos look shallower.', options: [{ label: 'Use the lidar depth (0.6 m)', why: 'It is measured; shade makes bunkers look shallow.', recommended: true }, { label: 'Make them shallower (0.4 m)' }, { label: 'Show me a render of both first' }] };
+      } else if (k === 'claude') {
+        st.waiting = { where: 'claude', title: 'Claude Code is asking to run Blender in the background', detail: 'It needs this to measure the tee slopes on a copy of your .blend.' };
+      } else if (k === 'stopped') {
+        st.state = 'working'; st.waiting = null; st.updated = new Date(Date.now() - 47 * 60000).toISOString();
+        S.current.demoStopped = true;
+        S.outbox = S.outbox.map(function (o) { return { title: o.title.replace('WAITING FOR YOU - ', ''), body: o.body, waiting: false }; });
+      }
+      if (k !== 'stopped') S.current.demoStopped = false;
+      render();
+      window.scrollTo(0, 0);
+    },
+    demoOff: function () {
+      S.current = S.realCurrent || null; S.status = null; S.outbox = []; S.selPhase = null; S.stepPics = {}; S.pics = []; S.picUrls = []; loadPictures._sig = null; loadStepPictures._sig = null;
+      setView(S.current ? 'dash' : 'start');
+    },
+
     go: function (el) { setView(el.dataset.to); },
     goDash: function () { setView('dash'); },
+    tickAll: function () {
+      const t = ls.get(ticksKey(), {});
+      const all = S.installs.length && S.installs.every(function (x, i) { return t[i]; });
+      const n = {};
+      if (!all) S.installs.forEach(function (x, i) { n[i] = true; });
+      ls.set(ticksKey(), n);
+      render();
+    },
     setup: setup,
+    kind: function (el) { S.draft.kind = el.dataset.k; if (S.draft.kind !== 'continue') S.draft.phase = ''; render(); },
     copyStarter: function () { copy($('#starterBox').textContent, 'Starter message copied'); },
-    copyHelper: function () { copy(document.querySelectorAll('pre.msgbox')[1].textContent, 'Helper message copied'); },
     copyReply: function () { copy($('#waitReply').textContent, 'Reply copied'); },
     refresh: function () { refreshDash(); toast('Refreshed.'); },
     reconnect: async function () {
@@ -688,6 +1112,62 @@
     send: function (el) { stepAction('send', +el.dataset.p, +el.dataset.j); },
     did: function (el) { stepAction('did', +el.dataset.p, +el.dataset.j); },
     void: function (el) { stepAction('void', +el.dataset.p, +el.dataset.j); },
+    setMode: async function (el) {
+      const m = el.dataset.m;
+      const key = 'choices:' + (S.current ? S.current.id : '-');
+      const ch = ls.get(key, {});
+      const body = m === 'auto'
+        ? 'From my dashboard: I chose AUTO mode for the trees and native plants (Phases 6 and 8). When you reach Phase 6: ' + CB.autoModeMessage(S.pb) + ' Set tree_mode to "auto" in BUILD_STATUS.json.'
+        : 'From my dashboard: I chose GUIDED mode for the trees and native plants (Phases 6 and 8). When you reach Phase 6, follow the playbook\'s guided steps: tree look book for me to pick from, then a plan per batch of holes for my OK. Use the toolkit for the deep rough, native scrub and understory in Phase 8 (no masks). Set tree_mode to "guided" in BUILD_STATUS.json.';
+      try {
+        const n = await writeInbox('CHOICE: ' + (m === 'auto' ? 'AUTO' : 'GUIDED') + ' mode for trees and native plants', body);
+        ch.treeMode = m; ls.set(key, ch);
+        toast(S.current.demo ? 'Sample: nothing was sent.' : 'Choice sent to Claude Code (inbox item ' + n + ').');
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+      render();
+    },
+    changeMode: function () {
+      const key = 'choices:' + (S.current ? S.current.id : '-');
+      const ch = ls.get(key, {}); delete ch.treeMode; ls.set(key, ch);
+      if (S.status) S.status.tree_mode = null;
+      render();
+    },
+    openNote: function (el) { S.noteOpen = el.dataset.p + '-' + el.dataset.j; render(); const t = document.getElementById('note-' + S.noteOpen); if (t) t.focus(); },
+    closeNote: function () { S.noteOpen = null; render(); },
+    openRedo: function (el) { S.redoOpen = el.dataset.p + '-' + el.dataset.j; S.noteOpen = null; render(); const t = document.getElementById('redo-' + S.redoOpen); if (t) t.focus(); },
+    closeRedo: function () { S.redoOpen = null; render(); },
+    sendRedo: async function (el) {
+      const pk = +el.dataset.p, j = +el.dataset.j;
+      const t = document.getElementById('redo-' + pk + '-' + j);
+      if (!t || !t.value.trim()) { toast('Say what needs redoing first.'); return; }
+      const i = stepInfo(pk, j);
+      try {
+        const n = await writeInbox('REDO ' + i.label + ' - ' + i.step.text,
+          'From my dashboard: I need to go back and redo this step.\n' + t.value.trim() + '\n' +
+          'Back up first. Work out what has to be redone: this step, and every later step that depends on it (for example, retracing in Inkscape means SVG Jobs, the course merge, Unity and the build again; if the course is in beta, a new beta zip for Update Beta). ' +
+          'Ask me in the app before changing anything: your plan, a time estimate and your recommendation (waiting with options). Mark this step and the affected later steps in BUILD_STATUS.json (now / todo). ' +
+          'If the redo is my job (like Inkscape), put it in waiting with exactly which shapes on which holes, and what to check; I\'ll tell you when it\'s saved. Then rebuild forward and have a fresh review agent check the result.');
+        S.redoOpen = null;
+        S.redoSent[pk + '-' + j] = true;
+        toast(S.current.demo ? 'Sample: nothing was sent.' : 'Redo sent to Claude Code (inbox item ' + n + ').');
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+      render();
+    },
+    sendNote: async function (el) {
+      const pk = +el.dataset.p, j = +el.dataset.j;
+      const t = document.getElementById('note-' + pk + '-' + j);
+      if (!t || !t.value.trim()) { toast('Write your note first.'); return; }
+      const i = stepInfo(pk, j);
+      const done = i.step && (i.step.status === 'done' || (!i.step.status && CB.phaseState(S.status, pk) === 'done'));
+      try {
+        const n = await writeInbox((done ? 'FIX ' : 'NOTE ') + i.label + ' - ' + i.step.text,
+          'From my dashboard, about this step:\n' + t.value.trim() + '\n' + (done ? 'This step is marked done, but it needs fixing: back up, fix it, have a fresh review agent check it, then show me before and after.' : 'Use this when you do the step (or now, if it is under way) and tell me in the outbox how you handled it.'));
+        S.noteOpen = null;
+        toast(S.current.demo ? 'Sample: nothing was sent.' : 'Note sent to Claude Code (inbox item ' + n + ').');
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+      render();
+    },
+    skip: function (el) { stepAction('skip', +el.dataset.p, +el.dataset.j); },
     fullInstr: function (el) { location.hash = 'phase-' + el.dataset.p; setView('playbook'); },
     jump: function (el) {
       const id = el.dataset.id;
@@ -695,19 +1175,98 @@
       if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
     moreReports: function () { S.outboxAll = !S.outboxAll; render(); },
-    zoom: function (el) {
-      const k = +el.dataset.k;
-      const lb = $('#lightbox');
-      lb.querySelector('img').src = S.picUrls[k];
-      $('#lbCap').textContent = S.pics[k].caption;
-      lb.hidden = false;
+    zoom: function (el) { openGallery(allPicsList(), +el.dataset.k); },
+    viewPics: function (el) { const l = S.stepPics[el.dataset.p + '-' + el.dataset.j]; openGallery(l && l.length ? l : allPicsList(), 0); },
+    viewWaitPics: function () {
+      const w = S.status && S.status.waiting;
+      const l = (w && w.phase != null && S.stepPics[(+w.phase) + '-' + (+w.step - 1)]) || S.stepPics.waiting;
+      openGallery(l && l.length ? l : allPicsList(), 0);
+    },
+    howto: function (el) {
+      const pk = +el.dataset.p;
+      const sec = CB.sectionFor(S.pb, el.dataset.m, '## Phase ' + pk + ':');
+      if (!sec) { actions.fullInstr(el); return; }
+      $('#howtoTitle').textContent = el.dataset.t;
+      const hasMsg = CB.sectionMessages(sec, {}).length > 0;
+      $('#howtoBody').innerHTML = CB.renderMarkdown(CB.withoutMessages(sec)) +
+        (hasMsg ? '<div class="banner info" style="margin-top:12px"><div class="msg"><div class="kicker">No message to send</div><div class="soft">When you\'ve done this, click <b>I did this</b> on the step. The app sends Claude Code everything it needs for the next part.</div></div></div>' : '');
+      $('#howtoFull').dataset.p = pk;
+      const d = $('#howto');
+      d.hidden = false;
+      d.tabIndex = -1;
+      d.focus();
+    },
+    pause: async function () {
+      try {
+        const n = await writeInbox('PAUSE', 'From my dashboard: I\'m taking a break. Finish only the task you\'re on (don\'t start the next one), save your work in Blender, Unity and Inkscape (never save GreenKeeper), back up, update HANDOFF.md with exactly where we are and the next step, then set BUILD_STATUS.json state to "paused" with paused_note (what\'s done, what\'s next). While paused, check HELPER_INBOX.md only every 5 minutes and wait for DASHBOARD: RESUME.');
+        ls.set('pauseReq:' + (S.current.id || '-'), Date.now());
+        toast(S.current.demo ? 'Sample: nothing was sent.' : 'Break requested (inbox item ' + n + '). Claude Code stops after this task.');
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+      if (S.current.demo && S.status) { S.status.state = 'paused'; S.status.waiting = null; S.status.paused_note = 'Done: bunkers on holes 1-9 shaped and reviewed.\nNext: bunkers on holes 10-18.'; }
+      render();
+    },
+    resume: async function () {
+      try {
+        const n = await writeInbox('RESUME', 'From my dashboard: ' + RESUME_LINE);
+        ls.set('pauseReq:' + (S.current.id || '-'), null);
+        toast(S.current.demo ? 'Sample: nothing was sent.' : 'Sent (inbox item ' + n + '). If Claude Code was closed, paste the resume line in its chat.');
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+      if (S.current.demo && S.status && S.status.state === 'paused') { S.status.state = 'working'; S.status.paused_note = null; }
+      render();
+    },
+    copyResume: function () { copy($('#resumeLine').textContent, 'Resume line copied'); },
+    copyWake: function () { copy($('#wakeLine').textContent, 'Wake line copied'); },
+    sendMsg: async function () {
+      const t = $('#msgBox');
+      if (!t || !t.value.trim()) { toast('Write a message first.'); return; }
+      try {
+        const n = await writeInbox('MESSAGE', 'From my dashboard:\n' + t.value.trim());
+        t.value = '';
+        toast(S.current.demo ? 'Sample: nothing was sent.' : 'Inbox item ' + n + ' sent to Claude Code.');
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+    },
+    openOk: function () { S.okOpen = true; render(); const i = $('#okInput'); if (i) i.focus(); },
+    cancelOk: function () { S.okOpen = false; render(); },
+    sendOk: async function () {
+      const w = S.status && S.status.waiting;
+      const a = w && APPROVALS[w.approval];
+      const i = $('#okInput');
+      if (!a || !i || i.value.trim().toUpperCase() !== 'OK') { toast('Type OK in the box to confirm.'); return; }
+      try {
+        const n = await writeInbox('OK FOR ' + w.approval.toUpperCase().replace(/_/g, ' ') + (w.phase != null ? ' (Phase ' + w.phase + (w.step != null ? ' step ' + w.step : '') + ')' : ''),
+          'From my dashboard, confirmed by typing OK: you have my OK to ' + a.what + '. ' + a.note + ' Then report in HELPER_OUTBOX.md and update BUILD_STATUS.json.');
+        S.okOpen = false;
+        toast(S.current.demo ? 'Sample: nothing was sent.' : 'OK sent to Claude Code (inbox item ' + n + ').');
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+      render();
+    },
+    appApprovals: function (el) { const st = settings(); st.appApprovals = el.checked; ls.set('settings', st); toast(el.checked ? 'Approvals from the app: on.' : 'Approvals from the app: off. Type OKs in Claude Code\'s chat.'); },
+    approve: function (el) { reviewAction('approve', +el.dataset.p, +el.dataset.j); },
+    answerWait: function (el) { const w = S.status && S.status.waiting; const o = w && waitOptions(w)[+el.dataset.k]; if (o) sendWaitAnswer(o.label); },
+    answerWaitText: function () { const t = $('#waitAnswer'); if (!t || !t.value.trim()) { toast('Type your answer first.'); return; } sendWaitAnswer(t.value.trim()); },
+    sendReply: function () { const w = S.status && S.status.waiting; if (w && w.reply) sendWaitAnswer(w.reply); },
+    approveWait: async function () {
+      const w = S.status && S.status.waiting;
+      if (!w) return;
+      if (w.phase != null && w.step != null) { reviewAction('approve', +w.phase, +w.step - 1); return; }
+      try {
+        const n = await writeInbox('APPROVED - ' + (w.title || 'your last review'), 'From my dashboard: approved.' + (w.reply ? ' ' + w.reply : '') + ' Carry on, update BUILD_STATUS.json and keep your wait loop running.');
+        toast(S.current.demo ? 'Sample: nothing was sent.' : 'Inbox item ' + n + ' written for Claude Code.');
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+    },
+    openChanges: function (el) { S.changeOpen = el.dataset.p + '-' + el.dataset.j; render(); const t = document.getElementById('chg-' + S.changeOpen); if (t) t.focus(); },
+    closeChanges: function () { S.changeOpen = null; render(); },
+    sendChanges: function (el) {
+      const t = document.getElementById('chg-' + el.dataset.p + '-' + el.dataset.j);
+      if (!t || !t.value.trim()) { toast('Write what needs changing first.'); return; }
+      reviewAction('changes', +el.dataset.p, +el.dataset.j, t.value);
     },
     mode: function (el) { const s = settings(); s.updateMode = el.value; ls.set('settings', s); toast(el.value === 'auto' ? 'Playbook updates: automatic.' : 'Playbook updates: ask me first.'); if (el.value === 'auto') checkCourseUpdate(); },
     checkUpdates: async function () { await loadBundle(); await refreshDash(true); checkCourseUpdate(true); render(); },
     applyUpdate: function () { applyUpdate().then(render); },
     laterUpdate: function () { S.pendingUpdate = null; renderUpdateBanner(); },
     switch: async function (el) { S.current = S.courses.find(function (c) { return c.id === el.dataset.id; }) || S.current; await saveCourses(); S.status = null; S.outbox = []; S.pics = []; loadPictures._sig = null; S.selPhase = null; setView('dash'); },
-    newCourse: function () { S.draft = { name: '', city: '', folderPath: '' }; S.setupDone = false; S.setupLog = []; setView('start'); }
+    newCourse: function () { S.draft = { name: '', city: '', folderPath: '', kind: 'new', phase: '' }; S.setupDone = false; S.setupLog = []; setView('start'); }
   };
   document.addEventListener('click', function (ev) {
     const nav = ev.target.closest('.nav [data-view]');
@@ -727,6 +1286,8 @@
       ls.set(ticksKey(), t);
       render();
     } else if (el.dataset.act === 'mode') actions.mode(el);
+    else if (el.dataset.act === 'appApprovals') actions.appApprovals(el);
+    else if (el.dataset.act === 'autoUpdate') { actions.mode({ value: el.checked ? 'auto' : 'ask' }); render(); }
   });
   document.addEventListener('input', function (ev) {
     const el = ev.target;
@@ -740,6 +1301,17 @@
     if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (e) { /* not text */ } }
   });
   $('#lbClose').addEventListener('click', function () { $('#lightbox').hidden = true; });
+  $('#howtoClose').addEventListener('click', function () { $('#howto').hidden = true; });
+  $('#howtoFull').addEventListener('click', function () { $('#howto').hidden = true; location.hash = 'phase-' + this.dataset.p; setView('playbook'); });
+  $('#howto').addEventListener('click', function (ev) { if (ev.target.id === 'howto') $('#howto').hidden = true; });
+  $('#howto').addEventListener('keydown', function (ev) { if (ev.key === 'Escape') $('#howto').hidden = true; });
+  $('#lbPrev').addEventListener('click', function () { if (S.gallery && S.gallery.k > 0) { S.gallery.k--; showGallery(); } });
+  $('#lbNext').addEventListener('click', function () { if (S.gallery && S.gallery.k < S.gallery.list.length - 1) { S.gallery.k++; showGallery(); } });
+  $('#lightbox').addEventListener('keydown', function (ev) {
+    if (ev.key === 'ArrowLeft') $('#lbPrev').click();
+    else if (ev.key === 'ArrowRight') $('#lbNext').click();
+    else if (ev.key === 'Escape') $('#lightbox').hidden = true;
+  });
   $('#lightbox').addEventListener('click', function (ev) { if (ev.target.id === 'lightbox') $('#lightbox').hidden = true; });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.view === 'dash') refreshDash(true); });
 
@@ -749,6 +1321,7 @@
   }
   function renderInstallBanner() {
     const el = $('#installBanner');
+    if (window.self !== window.top) { el.innerHTML = ''; return; } // inside a preview frame: can't install there
     if (isInstalled()) {
       if (ls.get('shortcutTipDone', false)) { el.innerHTML = ''; return; }
       el.innerHTML = '<div class="banner info"><div class="msg"><div class="kicker">Keep the app handy</div><div class="title">The app is installed and pinned to your taskbar.</div>' +
