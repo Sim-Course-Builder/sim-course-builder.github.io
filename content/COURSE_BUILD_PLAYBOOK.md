@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-02g** · Dec 2, 2026
+**Version 2026-12-02h** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -867,6 +867,18 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
 
 **Key rule:** keep the OPCD surface keyword in every mesh name, so Set Mesh Materials finds it.
 
+**Optional community tools for greens and water (Blender 4.3 or newer).** Two free add-ons by jannesep, shared with the OPCD community (GPL). Download them from the developer's own release (ask on the OPCD Discord if you can't find it), so you always get the newest version. Install in Blender: Edit > Preferences > Get Extensions > Install from Disk. Both have their own Restore button, but Claude still backs up the .blend first.
+- **Green Studio** (View3D sidebar > Green Studio). Checks a green for full pin areas at the stimp you pick (GreenKeeper's slope limits: 2.8 % at 8 up to 1.7 % at 13), colours the slopes, and can gently reshape spots that are too steep. **Preview Changes** first, then **Apply Changes**; **Restore Original Meshes** undoes it. Its strength setting at 0 % only checks; higher lets it adjust more, and it can also touch the collar, fairway and rough around the green if you allow it.
+- **Shoreline Studio** (View3D sidebar > Shoreline Studio). Shapes lake and creek banks without seams: pick **Lake / Pond** (broad shelf down to a level bed) or **Creek / Ditch** (shallow channel that keeps its fall), then **Analyze**, **Preview**, **Validate**, **Apply**. **Restore Selected** undoes it. It follows the tips above: keep the original lidar ground and a gentle grass bank, no beach.
+
+```
+Optional: use Green Studio and Shoreline Studio (installed in Blender). Back up the .blend first.
+1. Green Studio on every green at stimp [STIMP]: run it as a check only first (strength 0 %) and give me a table per green: % of tested pin spots that pass the full pin area check, and the steepest spots. Show me the slope previews.
+2. For greens below [TARGET %], preview a gentle reshape on the green only (not the surrounds unless I say so), show before/after slope previews and height changes, and apply only after my OK.
+3. Shoreline Studio on [LAKES/CREEKS]: Lake / Pond for lakes, Creek / Ditch for creeks. Analyze, preview and validate, keep the original lidar ground above the waterline, show me before/after renders, apply after my OK.
+4. Re-run the facing check and export only the changed meshes ("Select Changed Meshes for Export" in Green Studio).
+```
+
 ## Phase 5: Unity import and setup
 
 **What you'll do:** bring the course into Unity, set materials and build it.
@@ -1554,6 +1566,12 @@ Photoreal hero object: [OBJECT, e.g. the clubhouse] on hole [N]. My photos are i
 7. Have a fresh review agent check the install (MD5s, scene diff, collider, before/after renders from the same cameras), then tell me it's ready for a rebuild and a GreenKeeper benchmark with it in.
 ```
 
+**Optional community tool: Tree Ground Painter (Unity 2018.2.8f1).** A free Unity editor tool by jannesep (OPCD community) that paints dirt, needle or grass patches on the ground under your Arborist trees, so trees don't look stuck onto mown grass. Download the .unitypackage from the developer's own release. Back up the project, then Assets > Import Package > Custom Package; open it from Tools > jannesep > Arborist - Tree Ground Painter. It reads the tree positions from the built course's arboristspawnpositions.json, needs Utf8Json and Vertex Painter in the project (OPCD projects have them), and only paints meshes that already have vertex colours. **Never use "Apply + Bake Selected" without backing up those FBX files first:** it overwrites them and Unity Undo can't bring them back. Plain painting is enough for most courses.
+
+```
+Optional: Tree Ground Painter. Back up the Unity project first (and the FBX files of any mesh you'd bake). Load the tree positions from the built course folder, pick the paint channel that shows [DIRT/PINESTRAW] on these meshes, apply a species preset for [TREE KINDS], and turn on Show In Scene. Show me before/after renders from the tees and fairways next to my photos. Paint only after my OK; no Apply + Bake unless I ask. Then rebuild and benchmark (Phase 10).
+```
+
 ## Phase 10: GSPro test and GreenKeeper
 
 **OPCD videos**
@@ -1704,6 +1722,7 @@ Phase 10. Wait for compiling, make sure the lidar images are compressed, back up
 
 - **Submission** (You)
   - [Beta Submission Assistant](https://kommodo.ai/recordings/CavCdBXo9pjEaeF43qOD?onlyRecording=1) (optional)
+  - **Beta Submission Assistant (You, optional).** A free Windows program by jannesep that scans a built course before beta: run it after the GreenKeeper checks. Get the launcher from the developer's own release, extract the whole zip, run the launcher, pick your built GSPro course folder and your GreenKeeper folder, then **Run scan**. The "Ground mesh gaps" check is experimental, slow and memory-hungry: look at what it finds in GreenKeeper; a clean result doesn't prove there are no gaps. Windows may warn that it isn't signed yet (More info > Run anyway): that's your call. It downloads its own updates. Paste its results to Claude Code to sort into fixes. It doesn't replace beta testing.
   - [Preparing and Submitting for Beta Testing](https://kommodo.ai/recordings/s3etVmXDRjao2XJq2un5?onlyRecording=1)
   - [Submitting Your Course to SGT](https://youtu.be/roHgqdtMVqM)
 - **GreenKeeper Pre-Beta Checks** (Both) ([playlist](https://www.youtube.com/playlist?list=PLOHx7fwaLyc-1LFaPjoznYr-eW_vw-c3X))
@@ -1886,9 +1905,14 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - OPCD None to Done (V4 Toolset) and the [Between Two Biomes YouTube channel](https://www.youtube.com/channel/UCLAZ7Zd578DuEITdwazE6pw): the official course these phases follow.
 - [OPCD web app](https://app.opcdgolf.com/) and [OPCD Discord](https://discord.gg/HrmpTbqavq) for questions.
 - Arborist guides by the OPCD team, Cooke23 and 1970KAustin (linked in Phase 6).
+- Green Studio, Shoreline Studio, Tree Ground Painter and the Beta Submission Assistant by jannesep (OPCD community; optional, Phases 4, 9 and 11).
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-02h**
+
+- Optional community tools by jannesep: Green Studio (pin area checks and gentle green reshaping) and Shoreline Studio (seam-safe lake and creek banks) in Phase 4, Tree Ground Painter (ground patches under trees) in Phase 9, and the Beta Submission Assistant (pre-beta scan) in Phase 11.
 
 **2026-12-02g**
 
