@@ -9,8 +9,8 @@
   const UPDATE_CHECK_MS = 60 * 60 * 1000;
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 20;
-  const RESUME_LINE = 'We paused the build. Read CLAUDE.md, COURSE_BUILD_PLAYBOOK.md, BUILD_STATUS_FORMAT.md, HANDOFF.md, HELPER_INBOX.md and the end of HELPER_OUTBOX.md, follow the Course Builder app rules in CLAUDE.md, then carry on from the next step; set BUILD_STATUS.json state back to working and keep your wait loop running.';
-  const WAKE_LINE = 'Read CLAUDE.md, COURSE_BUILD_PLAYBOOK.md, HANDOFF.md, HELPER_INBOX.md and the end of HELPER_OUTBOX.md now, follow the Course Builder app rules in CLAUDE.md, and carry on; keep your wait loop running and keep BUILD_STATUS.json up to date.';
+  const RESUME_LINE = 'We paused the build. Read only what you need: CLAUDE.md, the playbook\'s Version line, golden rules and the section for the phase we\'re on (open other sections only when a step points there), the Current state summary and last entries of HANDOFF.md, HELPER_INBOX.md and the end of HELPER_OUTBOX.md, follow the Course Builder app rules in CLAUDE.md, then carry on from the next step; set BUILD_STATUS.json state back to working and keep your wait loop running.';
+  const WAKE_LINE = 'Read only what you need: CLAUDE.md, the playbook\'s Version line, golden rules and the section for the phase we\'re on (open other sections only when a step points there), the Current state summary and last entries of HANDOFF.md, HELPER_INBOX.md and the end of HELPER_OUTBOX.md now, follow the Course Builder app rules in CLAUDE.md, and carry on; keep your wait loop running and keep BUILD_STATUS.json up to date.';
   // Approvals the app may give (never passwords or purchases).
   const APPROVALS = {
     fbx_export: { what: 'export the FBX files from Blender', button: 'Approve the FBX export', note: 'Claude Code backs up the .blend first.' },
@@ -623,13 +623,20 @@
   function helperPanel() {
     const st = S.status || {};
     const ans = Array.isArray(st.helper_answers) ? st.helper_answers.slice(0, 4) : [];
+    const sug = Array.isArray(st.helper_suggestions) ? st.helper_suggestions.slice(0, S.sugAll ? 4 : 1) : [];
+    const sugMore = Array.isArray(st.helper_suggestions) && st.helper_suggestions.length > 1;
+    const sugHtml = sug.length ? '<h3 class="small" style="margin:10px 0 4px">Helper suggestion</h3><div class="helper-answers">' + sug.map(function (g, i) {
+      const stt = g.status || 'new';
+      const isNew = stt === 'new' && !(S.dismissed && S.dismissed[String(g.id != null ? g.id : g.text)]);
+      return '<div class="helper' + (g.warn ? ' warn' : '') + '"><div class="small mute">' + esc(g.round || '') + (g.warn ? ' · <b>Going in circles?</b>' : '') + ' · ' + esc(isNew ? 'new' : (stt === 'new' ? 'dismiss sent' : stt)) + '</div><div style="white-space:pre-wrap">' + esc(g.text || '') + '</div>' + (g.result ? '<div class="small mute">Result: ' + esc(g.result) + '</div>' : '') + (isNew ? '<div class="row"><button type="button" class="btn" data-act="dismissSug" data-i="' + i + '">Dismiss</button></div>' : '') + '</div>';
+    }).join('') + '</div>' + (sugMore ? '<button type="button" class="btn sm" data-act="moreSug">' + (S.sugAll ? 'Show fewer' : 'Show earlier') + '</button>' : '') : '';
     return '<section class="panel"><h2>Ask the helper</h2>' +
       '<p class="mute small" style="margin:0">Not sure about a step or what Claude Code means? A helper agent answers here in plain words, without stopping Claude Code\'s work.</p>' +
       '<label class="field" style="flex:none"><textarea id="askBox" rows="2" placeholder="e.g. Which computer do I run the benchmark on? Is 72 a good score?"></textarea></label>' +
       '<div class="row"><button type="button" class="btn primary" data-act="askHelper">Ask</button></div>' +
       (ans.length ? '<div class="helper-answers">' + ans.map(function (a) {
         return '<div class="helper"><div class="small mute">' + esc(a.q || (a.check ? 'Check: ' + a.check : '')) + '</div><div style="white-space:pre-wrap">' + esc(a.a || '') + '</div></div>';
-      }).join('') + '</div>' : '') + '</section>';
+      }).join('') + '</div>' : '') + sugHtml + '</section>';
   }
   function messagePanel() {
     return '<section class="panel"><h2>Message Claude Code</h2>' +
@@ -747,6 +754,7 @@
       phases: { '4': { status: 'now', steps: CB.stepsFor(null, 4).map(function (x, j) { return { who: x.who, text: x.text, status: j < 4 ? 'done' : j === 4 ? 'review' : 'todo', videos: x.videoKeys, howto: x.howto, optional: x.optional, tip: x.tip }; }) } },
       waiting: { helper: { means: 'The bunkers on holes 1-6 are built. Claude Code wants you to check them against your photos before it does the rest.', steps: ['Click View pictures and compare each sheet with your photo.', 'Click Approve if they match, or Ask for changes and say which hole and bunker.'], watch_out: ['Judge the shape and depth, not the colour: colours come later in Unity.'], recommend: 'Approve if the shapes match; the review agent already fixed the two shallow ones on hole 4.' }, phase: 4, step: 5, title: 'Phase 4: approve the bunker shapes on holes 1-6', detail: 'Six review sheets are in Pictures. The review agent found two bunkers on hole 4 that were too shallow; both are fixed.', reply: 'Bunkers on holes 1-6 approved, carry on.', video: '' },
       checks: { benchmark: null, lowest_hole: null, tee_images: 'Not yet', installed: 'Not yet' }, pictures: [],
+      helper_suggestions: [{ id: 2, round: 'Batch 2 of 6 (holes 4-6)', text: 'Hole 5 has two bunkers the aerial shows but the trace missed: build them in this batch instead of a separate pass later.', status: 'new' }, { id: 1, round: 'Batch 1 of 6 (holes 1-3)', text: 'The review agent found the same lip gap on every bunker: fix the lip width once in the settings rather than bunker by bunker.', status: 'used', result: 'Fixed in settings; batch 2 has no lip gaps.' }],
       helper_answers: [{ q: 'Do I need to keep Blender open while Claude Code builds the bunkers?', a: 'No. Claude Code builds them in a background copy of Blender. Keep your Blender window open only if you want to look; save nothing until it asks you to check.' }]
     };
     S.outbox = [
@@ -1280,6 +1288,17 @@
     appApprovals: function (el) { const st = settings(); st.appApprovals = el.checked; ls.set('settings', st); toast(el.checked ? 'Approvals from the app: on.' : 'Approvals from the app: off. Type OKs in Claude Code\'s chat.'); },
     approve: function (el) { reviewAction('approve', +el.dataset.p, +el.dataset.j); },
     about: function (el) { S.aboutOpen = S.aboutOpen || {}; S.aboutOpen[el.dataset.k] = !S.aboutOpen[el.dataset.k]; render(); },
+    moreSug: function () { S.sugAll = !S.sugAll; render(); },
+    dismissSug: async function (el) {
+      const st = S.status || {};
+      const g = (st.helper_suggestions || [])[Number(el.dataset.i)];
+      if (!g) return;
+      const key = String(g.id != null ? g.id : g.text);
+      try {
+        await writeInbox('DISMISS ' + (g.id != null ? g.id : '') + ' - ' + String(g.text || '').slice(0, 60), 'From my dashboard: don\'t follow this helper suggestion: "' + (g.text || '') + '". Set its status to dismissed in helper_suggestions.');
+        S.dismissed = S.dismissed || {}; S.dismissed[key] = true; render();
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+    },
     askHelper: async function () {
       const t = $('#askBox');
       if (!t || !t.value.trim()) { toast('Type your question first.'); return; }
