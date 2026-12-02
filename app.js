@@ -416,6 +416,7 @@
       const answered = S.answered && S.answered === waitSig(w);
       h += '<section class="banner" aria-label="Waiting for you"><div class="msg"><div class="kicker">Waiting for you</div><div class="title">' + esc(w.title || 'Claude Code needs you') + '</div>' +
         (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') +
+        helperCard(w.helper) +
         (answered ? '<div class="soft"><b>Answer sent.</b> Claude Code picks it up from its inbox within a minute; you don\'t need to go to its window.</div>' :
           (opts.length ? '<div class="choices">' + opts.map(function (o, k) {
             return '<button type="button" class="opt' + (o.rec ? ' rec' : '') + '" data-act="answerWait" data-k="' + k + '"><b>' + esc(o.label) + (o.rec ? ' (recommended)' : '') + '</b>' + (o.why ? '<span>' + esc(o.why) + '</span>' : '') + '</button>';
@@ -443,7 +444,7 @@
     h += '<section class="panel" id="phases"><div class="row between"><h2>All phases</h2><span class="mute small">' + doneCount + ' of ' + total + ' done · tap a phase to see its steps</span></div>' +
       '<div class="progress"><div style="width:' + Math.round(doneCount / total * 100) + '%"></div></div><div class="phases">' + cards + '</div></section>';
     // columns
-    h += '<div class="cols"><div class="main">' + phasePanel() + '</div><aside class="side">' + messagePanel() + checksPanel() + reportsPanel() + '</aside></div>';
+    h += '<div class="cols"><div class="main">' + phasePanel() + '</div><aside class="side">' + helperPanel() + messagePanel() + checksPanel() + reportsPanel() + '</aside></div>';
     return h;
   }
   function howtoLink(s, pk) {
@@ -476,6 +477,13 @@
     return '<div class="stepvids">' + shown.map(function (v) {
       return '<a href="' + esc(v.url) + '" target="_blank" rel="noopener"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M3 2l7 4-7 4z" fill="currentColor"/></svg>' + esc(v.title) + '</a>';
     }).join('') + (vids.length > shown.length ? '<a href="#" data-act="fullInstr" data-p="' + p.num + '">+' + (vids.length - shown.length) + ' more</a>' : '') + '</div>';
+  }
+  function nextPhaseBtns(pk, j, n) {
+    if (pk !== 10 || j !== n - 1) return '';
+    const sent = S.phaseChoice && S.current && S.phaseChoice[S.current.id || '-'];
+    if (sent) return '<button type="button" class="btn done" disabled>' + (sent === 'beta' ? 'Phase 11 requested' : 'Keeping it for myself') + '</button>';
+    return '<button type="button" class="btn primary" data-act="toBeta">Continue to Phase 11 (beta)</button>' +
+      '<button type="button" class="btn sm" data-act="keepPrivate">I\'m keeping it for myself</button>';
   }
   function waitSig(w) { return JSON.stringify([w.title || '', w.detail || '', w.reply || '', w.options || '']); }
   function waitOptions(w) {
@@ -548,14 +556,14 @@
         const chip = isFeedback ? (live ? '<span class="who You">Your turn</span>' : '') : '<span class="who You">Ready for your review</span>';
         if (isFeedback && !note && !live) note = 'Comes after the steps above.';
         return '<div class="step' + (live ? ' review' : '') + '"><span class="mark sm' + (live ? ' review' : '') + '">' + (live ? '?' : '') + '</span>' +
-          '<div class="body"><div class="txt">' + esc(s.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(s.who) + '">' + esc(s.who) + '</span>' + chip + howtoLink(s, pk) + '</div>' + stepVideoLinks(s, p) + stepTip(s) +
+          '<div class="body"><div class="txt">' + esc(s.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(s.who) + '">' + esc(s.who) + '</span>' + chip + howtoLink(s, pk) + aboutLink(s, key) + '</div>' + aboutBox(s, key) + stepVideoLinks(s, p) + stepTip(s) +
           (note ? '<div class="note' + (note === 'Comes after the steps above.' ? ' flow' : '') + '">' + esc(note) + '</div>' : '') +
           (open ? '<label class="field" style="flex:none"><span>' + (isFeedback ? 'What should Claude Code change?' : 'What needs changing?') + '</span><textarea id="chg-' + key + '" rows="3" placeholder="' + esc(fb.ph || 'e.g. Hole 4: the left greenside bunker should be bigger, like photo H04_green.jpg') + '"></textarea></label>' +
             '<div class="row"><button type="button" class="btn warn" data-act="sendChanges" data-p="' + pk + '" data-j="' + j + '">Send to Claude Code</button><button type="button" class="btn" data-act="closeChanges">Back</button></div>' : '') +
           '</div><div class="acts">' +
           (nPics || !isFeedback ? '<button type="button" class="btn" data-act="viewPics" data-p="' + pk + '" data-j="' + j + '"' + (nPics || S.pics.length ? '' : ' disabled') + '>View pictures' + (nPics ? ' (' + nPics + ')' : '') + '</button>' : '') +
           '<button type="button" class="btn ' + (approved ? 'done' : 'primary') + '" data-act="approve" data-p="' + pk + '" data-j="' + j + '"' + (approved ? ' disabled' : '') + '>' + esc(okLabel) + '</button>' +
-          (approved ? '' : '<button type="button" class="btn ghost-orange" data-act="openChanges" data-p="' + pk + '" data-j="' + j + '">' + esc(fixLabel) + '</button>') + '</div></div>';
+          (approved ? '' : '<button type="button" class="btn ghost-orange" data-act="openChanges" data-p="' + pk + '" data-j="' + j + '">' + esc(fixLabel) + '</button>') + nextPhaseBtns(pk, j, steps.length) + '</div></div>';
       }
       let flow = '';
       if (!mine && !isVoid && !isDone && !sent) {
@@ -572,8 +580,8 @@
       const redoBtn = isDone ? (S.redoSent[key] ? '<button type="button" class="btn sm done" disabled>Redo requested</button>' : '<button type="button" class="btn sm" data-act="openRedo" data-p="' + pk + '" data-j="' + j + '" title="Go back and redo this step; Claude Code works out what else has to be redone after it">Redo this step</button>') : '';
       const cancelBtn = isDone ? '' : '<button type="button" class="btn ' + (isVoid ? '' : 'ghost-red') + (mine ? '' : ' sm') + '" data-act="void" data-p="' + pk + '" data-j="' + j + '">' + (isVoid ? 'Restore' : 'Cancel') + '</button>';
       return '<div class="step' + (isVoid ? ' void' : '') + '"><span class="mark sm ' + (isVoid ? 'void' : isDone ? 'done' : isNow ? 'now' : '') + '">' + (isVoid ? '–' : isDone ? '✓' : isNow ? '!' : '') + '</span>' +
-        '<div class="body"><div class="txt">' + esc(s.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(s.who) + '">' + esc(s.who) + '</span>' + howtoLink(s, pk) +
-        (!mine && !isVoid ? '<button type="button" class="linkbtn" data-act="openNote" data-p="' + pk + '" data-j="' + j + '">' + (isDone ? 'Something\'s wrong?' : 'Add a note for Claude Code') + '</button>' : '') + '</div>' + stepVideoLinks(s, p) + stepTip(s) +
+        '<div class="body"><div class="txt">' + esc(s.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(s.who) + '">' + esc(s.who) + '</span>' + howtoLink(s, pk) + aboutLink(s, key) +
+        (!mine && !isVoid ? '<button type="button" class="linkbtn" data-act="openNote" data-p="' + pk + '" data-j="' + j + '">' + (isDone ? 'Something\'s wrong?' : 'Add a note for Claude Code') + '</button>' : '') + '</div>' + aboutBox(s, key) + stepVideoLinks(s, p) + stepTip(s) +
         (note ? '<div class="note' + (note === flow ? ' flow' : '') + '">' + esc(note) + '</div>' : '') +
         (S.noteOpen === key ? '<label class="field" style="flex:none"><span>' + (isDone ? 'What\'s wrong with this step?' : 'Your note for this step') + '</span><textarea id="note-' + key + '" rows="3" placeholder="' + (isDone ? 'e.g. The bridge on hole 7 is missing its railing; see photo H07_bridge.jpg' : 'e.g. Hole 7 has a wooden bridge by the green, see photo H07_bridge.jpg; the lake on 3 has no wall') + '"></textarea></label>' +
           '<div class="row"><button type="button" class="btn warn" data-act="sendNote" data-p="' + pk + '" data-j="' + j + '">Send to Claude Code</button><button type="button" class="btn" data-act="closeNote">Back</button></div>' : '') +
@@ -585,7 +593,7 @@
     const vids = p.videos.slice(0, 12).map(function (v) { return '<a href="' + esc(v.url) + '" target="_blank" rel="noopener">' + esc(v.title) + '</a>'; }).join('');
     return '<section class="panel hl" id="steps"><div class="row between"><div style="display:flex;flex-direction:column;gap:4px"><span class="kicker">Phase ' + pk + ' · ' + (ps === 'done' ? 'Done' : ps === 'now' ? 'Current' : 'Not started') + '</span><h2 style="font-size:22px">' + esc(p.name) + '</h2></div>' +
       '<div class="row"><button type="button" class="btn" data-act="fullInstr" data-p="' + pk + '">Full instructions</button><a class="btn" href="#phases">All phases</a></div></div>' +
-      '<span class="mute small">' + doneN + ' of ' + steps.length + ' steps done' + (st && st.phases && st.phases[pk] && st.phases[pk].steps ? ' · steps from Claude Code' : ' · short version of the playbook') + '</span>' + (CB.OPTIONAL_PHASES[pk] ? '<div class="tip">' + esc(CB.OPTIONAL_PHASES[pk]) + '. On one computer you can skip it; your course is already done.</div>' : '') + modeCard(pk) + rows +
+      '<span class="mute small">' + doneN + ' of ' + steps.length + ' steps done' + (st && st.phases && st.phases[pk] && st.phases[pk].steps ? ' · steps from Claude Code' : ' · short version of the playbook') + '</span>' + (CB.PHASE_NOTES[pk] ? '<div class="tip">' + esc(CB.PHASE_NOTES[pk]) + '</div>' : '') + (CB.OPTIONAL_PHASES[pk] ? '<div class="tip">' + esc(CB.OPTIONAL_PHASES[pk]) + '. On one computer you can skip it; your course is already done.</div>' : '') + modeCard(pk) + rows +
       (vids ? '<div class="kicker">Videos for this phase</div><div class="videos">' + vids + (p.videos.length > 12 ? '<a href="#" data-act="fullInstr" data-p="' + pk + '">All ' + p.videos.length + ' videos</a>' : '') + '</div>' : '') +
       '<p class="mute small" style="margin:0">Claude Code works through its steps by itself; you only act where a step or the red banner asks you. Start it now and Cancel write to Claude Code\'s inbox. When Claude Code needs your OK for an export, build, Arborist or GSPro, the red banner at the top shows an Approve button. Passwords and purchases always stay in Claude Code\'s own chat.</p></section>';
   }
@@ -594,6 +602,34 @@
     if (!S.pics.length) g = '<div class="empty">No pictures yet. Before/after shots, renders and benchmark results appear here as Claude Code makes them.</div>';
     else g = '<div class="gallery">' + S.pics.map(function (p, k) { return '<figure><img src="' + S.picUrls[k] + '" alt="' + esc(p.caption) + '" data-act="zoom" data-k="' + k + '" loading="lazy"><figcaption>' + esc(p.caption) + '</figcaption></figure>'; }).join('') + '</div>';
     return '<section class="panel"><div class="row between"><h2>Pictures</h2><span class="mute small">Newest first</span></div>' + g + '</section>';
+  }
+  function aboutLink(s, key) {
+    if (!s.about && !s.doing) return '';
+    return '<button type="button" class="linkbtn" data-act="about" data-k="' + key + '">' + (S.aboutOpen && S.aboutOpen[key] ? 'Hide' : 'What\'s this?') + '</button>';
+  }
+  function aboutBox(s, key) {
+    if (!(S.aboutOpen && S.aboutOpen[key])) return '';
+    return '<div class="about">' + (s.about ? esc(s.about) : '') + (s.doing ? '<div><b>Right now:</b> ' + esc(s.doing) + '</div>' : '') + '</div>';
+  }
+  function helperCard(hp) {
+    if (!hp || typeof hp !== 'object') return '';
+    const list = function (a, tag) { return Array.isArray(a) && a.length ? '<' + tag + ' class="howto small">' + a.map(function (x) { return '<li>' + esc(String(x)) + '</li>'; }).join('') + '</' + tag + '>' : ''; };
+    return '<div class="helper"><div class="kicker">Helper</div>' +
+      (hp.means ? '<div><b>What this means:</b> ' + esc(hp.means) + '</div>' : '') +
+      (hp.steps && hp.steps.length ? '<div><b>What to do:</b></div>' + list(hp.steps, 'ol') : '') +
+      (hp.watch_out && hp.watch_out.length ? '<div><b>Watch out for:</b></div>' + list(hp.watch_out, 'ul') : '') +
+      (hp.recommend ? '<div><b>Recommended:</b> ' + esc(hp.recommend) + '</div>' : '') + '</div>';
+  }
+  function helperPanel() {
+    const st = S.status || {};
+    const ans = Array.isArray(st.helper_answers) ? st.helper_answers.slice(0, 4) : [];
+    return '<section class="panel"><h2>Ask the helper</h2>' +
+      '<p class="mute small" style="margin:0">Not sure about a step or what Claude Code means? A helper agent answers here in plain words, without stopping Claude Code\'s work.</p>' +
+      '<label class="field" style="flex:none"><textarea id="askBox" rows="2" placeholder="e.g. Which computer do I run the benchmark on? Is 72 a good score?"></textarea></label>' +
+      '<div class="row"><button type="button" class="btn primary" data-act="askHelper">Ask</button></div>' +
+      (ans.length ? '<div class="helper-answers">' + ans.map(function (a) {
+        return '<div class="helper"><div class="small mute">' + esc(a.q || (a.check ? 'Check: ' + a.check : '')) + '</div><div style="white-space:pre-wrap">' + esc(a.a || '') + '</div></div>';
+      }).join('') + '</div>' : '') + '</section>';
   }
   function messagePanel() {
     return '<section class="panel"><h2>Message Claude Code</h2>' +
@@ -709,8 +745,9 @@
     S.status = {
       format: 1, course: 'Sample Golf Club', updated: iso(3), state: 'waiting', phase_current: 4,
       phases: { '4': { status: 'now', steps: CB.stepsFor(null, 4).map(function (x, j) { return { who: x.who, text: x.text, status: j < 4 ? 'done' : j === 4 ? 'review' : 'todo', videos: x.videoKeys, howto: x.howto, optional: x.optional, tip: x.tip }; }) } },
-      waiting: { phase: 4, step: 5, title: 'Phase 4: approve the bunker shapes on holes 1-6', detail: 'Six review sheets are in Pictures. The review agent found two bunkers on hole 4 that were too shallow; both are fixed.', reply: 'Bunkers on holes 1-6 approved, carry on.', video: '' },
-      checks: { benchmark: null, lowest_hole: null, tee_images: 'Not yet', installed: 'Not yet' }, pictures: []
+      waiting: { helper: { means: 'The bunkers on holes 1-6 are built. Claude Code wants you to check them against your photos before it does the rest.', steps: ['Click View pictures and compare each sheet with your photo.', 'Click Approve if they match, or Ask for changes and say which hole and bunker.'], watch_out: ['Judge the shape and depth, not the colour: colours come later in Unity.'], recommend: 'Approve if the shapes match; the review agent already fixed the two shallow ones on hole 4.' }, phase: 4, step: 5, title: 'Phase 4: approve the bunker shapes on holes 1-6', detail: 'Six review sheets are in Pictures. The review agent found two bunkers on hole 4 that were too shallow; both are fixed.', reply: 'Bunkers on holes 1-6 approved, carry on.', video: '' },
+      checks: { benchmark: null, lowest_hole: null, tee_images: 'Not yet', installed: 'Not yet' }, pictures: [],
+      helper_answers: [{ q: 'Do I need to keep Blender open while Claude Code builds the bunkers?', a: 'No. Claude Code builds them in a background copy of Blender. Keep your Blender window open only if you want to look; save nothing until it asks you to check.' }]
     };
     S.outbox = [
       { title: 'WAITING FOR YOU - bunker review holes 1-6', body: 'Review agent checked every bunker against your photos. Fixed: H4 greenside pair 20 cm deeper. Sheets: previews/bunkers_H01-H06.png. Recommend: approve, because all 23 bunkers now match the photos.', waiting: true },
@@ -1067,7 +1104,7 @@
         st.phases['4'].steps.forEach(function (x, j) { x.status = j < 10 ? 'done' : 'now'; });
         st.waiting = { phase: 4, step: 11, approval: 'fbx_export', title: 'Phase 4 is finished: ready to export the FBX files', detail: 'Mesh checks passed (no self-intersections, no open edges). The review agent found nothing left to fix.' };
       } else if (k === 'question') {
-        st.waiting = { title: 'Two bunkers on hole 9 are in shade in every photo: how deep should they be?', detail: 'The lidar shows 0.6 m; the photos look shallower.', options: [{ label: 'Use the lidar depth (0.6 m)', why: 'It is measured; shade makes bunkers look shallow.', recommended: true }, { label: 'Make them shallower (0.4 m)' }, { label: 'Show me a render of both first' }] };
+        st.waiting = { title: 'Two bunkers on hole 9 are in shade in every photo: how deep should they be?', detail: 'The lidar shows 0.6 m; the photos look shallower.', helper: { means: 'Claude Code measured the bunkers deeper than they look in your photos, and wants you to pick which to trust.', steps: ['Look at the two bunkers on hole 9 in your photos.', 'Pick an answer below, or ask for a render of both first.'], watch_out: ['Shade makes bunkers look shallower than they are.'], recommend: 'Use the lidar depth: it is measured, and it matches the other bunkers.' }, options: [{ label: 'Use the lidar depth (0.6 m)', why: 'It is measured; shade makes bunkers look shallow.', recommended: true }, { label: 'Make them shallower (0.4 m)' }, { label: 'Show me a render of both first' }] };
       } else if (k === 'claude') {
         st.waiting = { where: 'claude', title: 'Claude Code is asking to run Blender in the background', detail: 'It needs this to measure the tee slopes on a copy of your .blend.' };
       } else if (k === 'stopped') {
@@ -1242,6 +1279,32 @@
     },
     appApprovals: function (el) { const st = settings(); st.appApprovals = el.checked; ls.set('settings', st); toast(el.checked ? 'Approvals from the app: on.' : 'Approvals from the app: off. Type OKs in Claude Code\'s chat.'); },
     approve: function (el) { reviewAction('approve', +el.dataset.p, +el.dataset.j); },
+    about: function (el) { S.aboutOpen = S.aboutOpen || {}; S.aboutOpen[el.dataset.k] = !S.aboutOpen[el.dataset.k]; render(); },
+    askHelper: async function () {
+      const t = $('#askBox');
+      if (!t || !t.value.trim()) { toast('Type your question first.'); return; }
+      try {
+        const n = await writeInbox('ASK - ' + t.value.trim().slice(0, 60), 'From my dashboard, a question for the helper: ' + t.value.trim() + '\nHave a helper agent answer it in plain words (which computer, which window, exact steps, your recommendation) and add it to helper_answers in BUILD_STATUS.json. Don\'t stop the main work for it.');
+        t.value = '';
+        toast(S.current.demo ? 'Sample: nothing was sent.' : 'Asked (inbox item ' + n + '). The answer shows here in a minute or two.');
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+    },
+    toBeta: async function () {
+      try {
+        const n = await writeInbox('ANSWER - Continue to Phase 11', 'From my dashboard: I want to send the course to beta. Start Phase 11 (Beta release) now, beginning with the GreenKeeper pre-beta checks, and keep me posted in the app.');
+        S.phaseChoice = S.phaseChoice || {}; S.phaseChoice[S.current.id || '-'] = 'beta';
+        toast(S.current.demo ? 'Sample: nothing was sent.' : 'Sent (inbox item ' + n + '). Claude Code starts Phase 11.');
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+      render();
+    },
+    keepPrivate: async function () {
+      try {
+        const n = await writeInbox('ANSWER - Keeping the course for myself', 'From my dashboard: I\'m keeping the course just for myself on this PC. Don\'t start Phase 11: mark Phases 11 and 12 skipped in BUILD_STATUS.json, note it in HANDOFF.md, and finish with a short summary of the build. If I change my mind later, I\'ll ask for Phase 11.');
+        S.phaseChoice = S.phaseChoice || {}; S.phaseChoice[S.current.id || '-'] = 'private';
+        toast(S.current.demo ? 'Sample: nothing was sent.' : 'Sent (inbox item ' + n + '). Enjoy your course!');
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+      render();
+    },
     answerWait: function (el) { const w = S.status && S.status.waiting; const o = w && waitOptions(w)[+el.dataset.k]; if (o) sendWaitAnswer(o.label); },
     answerWaitText: function () { const t = $('#waitAnswer'); if (!t || !t.value.trim()) { toast('Type your answer first.'); return; } sendWaitAnswer(t.value.trim()); },
     sendReply: function () { const w = S.status && S.status.waiting; if (w && w.reply) sendWaitAnswer(w.reply); },

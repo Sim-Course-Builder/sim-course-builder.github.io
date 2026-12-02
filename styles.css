@@ -140,3 +140,7 @@ ol.howto{margin:0;padding-left:20px;color:var(--soft);line-height:1.7}
 .readfirst{border:1px solid var(--line2);border-radius:10px;padding:10px 14px;background:var(--card)}
 .readfirst summary{cursor:pointer}
 .readfirst ul{margin:10px 0 2px;padding-left:20px;display:flex;flex-direction:column;gap:6px;color:var(--soft)}
+.helper{border:1px solid var(--line2);border-left:3px solid var(--green);border-radius:10px;padding:10px 12px;background:var(--card);display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.helper .kicker{color:var(--green)}
+.helper-answers{display:flex;flex-direction:column;gap:4px}
+.about{font-size:14px;color:var(--soft);background:var(--card);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}
