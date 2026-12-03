@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.66'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.67'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -821,7 +821,18 @@
     effSt.forEach(function (x, j) { if (firstOpen < 0 && x !== 'done' && x !== 'skipped') firstOpen = j; });
     const mainRows = [], foldRows = [];
     rowsArr.forEach(function (h, j) { if (firstOpen >= 0 && j > firstOpen && effSt[j] === 'done') foldRows.push(h); else mainRows.push(h); });
-    const rows = mainRows.join('') + (foldRows.length ? '<details class="small" id="doneEarlier' + pk + '" style="margin-top:6px"><summary class="mute">Finished earlier (' + foldRows.length + ')</summary>' + foldRows.join('') + '</details>' : '');
+    // 1.1.67: Claude Code listed only part of the current phase: show the rest from the playbook as "Still to come"
+    let comingRows = '';
+    if (st && st.phases && st.phases[pk] && Array.isArray(st.phases[pk].steps) && st.phases[pk].steps.length && ps !== 'done') {
+      const defs = CB.stepsFor(null, pk, treeMode());
+      const words = function (t) { return String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(function (w) { return w.length > 4; }); };
+      const have = steps.map(function (x) { return words(x.text); });
+      const missing = defs.filter(function (d) { const dw = words(d.text); return !have.some(function (hw) { return dw.filter(function (w) { return hw.indexOf(w) >= 0; }).length >= 2; }); });
+      if (missing.length) comingRows = '<div class="small mute" style="margin:10px 0 4px">Still to come in this phase (' + missing.length + ', from the playbook):</div>' + missing.map(function (d) {
+        return '<div class="step" style="opacity:.7"><span class="mark sm"></span><div class="body"><div class="txt">' + esc(d.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(d.who) + '">' + esc(d.who) + '</span></div></div><div class="acts"></div></div>';
+      }).join('');
+    }
+    const rows = mainRows.join('') + (foldRows.length ? '<details class="small" id="doneEarlier' + pk + '" style="margin-top:6px"><summary class="mute">Finished earlier (' + foldRows.length + ')</summary>' + foldRows.join('') + '</details>' : '') + comingRows;
     const vids = p.videos.slice(0, 12).map(function (v) { return '<a href="' + esc(v.url) + '" target="_blank" rel="noopener">' + esc(v.title) + '</a>'; }).join('');
     return '<section class="panel hl" id="steps"><div class="row between"><div style="display:flex;flex-direction:column;gap:4px"><span class="kicker">Phase ' + pk + ' · ' + (ps === 'done' ? 'Done' : ps === 'now' ? 'Current' : 'Not started') + '</span><h2 style="font-size:22px">' + esc(p.name) + '</h2></div>' +
       '<div class="row">' + (+pk === 3 ? '<button type="button" class="btn" data-act="viewSvg">View the tracing file</button>' : '') + '<button type="button" class="btn" data-act="fullInstr" data-p="' + pk + '">Full instructions</button><a class="btn" href="#phases">All phases</a></div></div>' +
