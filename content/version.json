@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.59",
+  "app_version": "1.1.60",
   "playbook_version": "2026-12-03zw",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
   "playbook_md5": "c776efc22288fa79222ec03321dd8f9c",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.1.60: after you report an SVG Jobs error, the submission step shows 'Claude Code is fixing it' with what it's doing and how long, instead of Done, until the fix is ready for you.",
     "App 1.1.59 / playbook zw: the 'get Phase 4 ready while SVG Jobs runs' step is switched off for now.",
     "Playbook zv: a proper narrow-neck check before every SVG Jobs upload (every shape, generated rough and paths too, proven on test shapes), shapes built by script never get necks under 0.3 m, and every rejection is saved so the same error can't get through twice.",
     "App 1.1.57: one click on 'SVG Jobs showed an error' (or It found an error) and Claude Code takes the report from your Downloads folder and fixes the SVG by script, no extra questions.",

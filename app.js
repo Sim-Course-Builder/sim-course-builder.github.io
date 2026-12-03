@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.59'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.60'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -662,6 +662,7 @@
         : await writeInbox('ANSWER - ' + (w.title || 'your question'), 'From my dashboard, answering "' + (w.title || 'your question') + '":\n' + text + '\nCarry on, update BUILD_STATUS.json (clear waiting) and keep your wait loop running.');
       setAnswered(w, text);
       markAnsweredStep(w);
+      if (isRej) markFixing(null);
       toast(S.current.demo ? 'Sample: nothing was sent.' : 'Answer sent to Claude Code (inbox item ' + n + ').');
     } catch (e) { toast('Could not write to the inbox: ' + e.message); }
     render();
@@ -765,6 +766,15 @@
           (nPics || !isFeedback ? '<button type="button" class="btn" data-act="viewPics" data-p="' + pk + '" data-j="' + j + '"' + (nPics || S.pics.length ? '' : ' disabled') + '>View pictures' + (nPics ? ' (' + nPics + ')' : '') + '</button>' : '') +
           '<button type="button" class="btn ' + (approved ? 'done' : 'primary') + '" data-act="approve" data-p="' + pk + '" data-j="' + j + '"' + (approved ? ' disabled' : '') + '>' + esc(okLabel) + '</button>' +
           (approved ? '' : '<button type="button" class="btn ghost-orange" data-act="openChanges" data-p="' + pk + '" data-j="' + j + '">' + esc(fixLabel) + '</button>') + nextPhaseBtns(pk, j, steps.length) + '</div></div>';
+      }
+      const fx = fixingNow();
+      if (fx && fx.key === key) {
+        const mins = Math.max(0, Math.round((Date.now() - fx.t) / 60000));
+        let doingTxt = '';
+        if (st && st.phases) Object.keys(st.phases).forEach(function (k2) { const s2 = st.phases[k2] && st.phases[k2].steps; if (Array.isArray(s2)) s2.forEach(function (x) { if (x && x.status === 'now' && x.who !== 'You' && x.doing && !doingTxt) doingTxt = x.doing; }); });
+        return '<div class="step active" id="current-step"><span class="mark sm now"></span><div class="body"><div class="txt">' + esc(s.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(s.who) + '">' + esc(s.who) + '</span></div>' +
+          '<div class="note flow">🔧 It found an error. Claude Code is fixing it by script' + (doingTxt ? ': ' + esc(doingTxt) : '') + ' · ' + mins + ' min so far. This step opens again with the new file to upload when it\'s done.</div></div>' +
+          '<div class="acts"><button type="button" class="btn sm working" disabled><span class="pulse"></span>Fixing…</button></div></div>';
       }
       let flow = '';
       const working = !mine && !isVoid && !isDone && isNow && !(st && st.state === 'paused');
@@ -983,6 +993,29 @@
       (editing ? '<div class="bgwarn">✏️ <b>You\'re editing the file.</b> Open it in Inkscape (steps under "Look at it yourself in Inkscape"), make your changes, press <b>Ctrl+S</b>, <b>close Inkscape</b>, then click: <button type="button" class="btn small" data-act="inkFixed">I fixed issues and saved it</button></div>' : '');
   }
   // 1.1.25: look at the file yourself in Inkscape, and tell Claude Code if you changed it
+  // 1.1.60: after an SVG Jobs / Lidar rejection, show that Claude Code is fixing it until it posts What I fixed or reopens the step
+  function fixKey() { return 'svgFix_' + ((S.current && S.current.id) || '-'); }
+  function markFixing(key) {
+    if (!key) {
+      const st = S.status || {}; const pk = +st.phase_current;
+      const ss = st.phases && st.phases[pk] && st.phases[pk].steps;
+      const j = Array.isArray(ss) ? ss.findIndex(function (x) { return x && x.who === 'You' && /svg\s*jobs|lidar tool/i.test(x.text || ''); }) : -1;
+      if (j >= 0) key = pk + '-' + j;
+    }
+    ls.set(fixKey(), { t: Date.now(), key: key || '' });
+    if (key) { const mk = ls.get(marksKey(), {}); delete mk[key]; delete mk[key + '#sig']; ls.set(marksKey(), mk); }
+  }
+  function fixingNow() {
+    const f = ls.get(fixKey(), null); if (!f || !f.t) return null;
+    const st = S.status || {}; const upd = Date.parse(st.updated || '') || 0;
+    if (Date.now() - f.t > 3 * 3600000) return null;
+    if (upd > f.t && st.waiting && /^what i fixed/i.test(st.waiting.title || '')) { ls.set(fixKey(), null); return null; }
+    if (f.key && upd > f.t + 60000) {
+      const p = f.key.split('-'); const ss = st.phases && st.phases[p[0]] && st.phases[p[0]].steps; const s = ss && ss[+p[1]];
+      if (s && s.status === 'now' && s.round) { ls.set(fixKey(), null); return null; }
+    }
+    return f;
+  }
   function rejectBody(svc, stepText, t) {
     const s = { text: stepText };
     return 'From my dashboard: ' + svc + ' sent back an error for step "' + (s.text || '') + '".' + (t ? '\nTheir message:\n' + t : '') + '\nI downloaded the report into my Downloads folder (%USERPROFILE%\\Downloads). Do this by script (golden rules 47 and 48): 1) find the newest report there from the last few hours (.txt, .csv, .json or .zip, e.g. narrow_neck_shapes.txt), copy it into the course folder under svgjobs_reports\\ with the date in the name, and read it; if there is none, tell me in the app. 2) Back up, then fix exactly the shapes it lists without moving traced edges anywhere else (playbook F, resubmission). 3) Find out why your own check missed it, fix the check, prove it now flags every shape in the report, and save it in scripts\\proven. 4) Remake the _nosat upload copy, re-check, and show me What I fixed with before/after close-ups and the new file path for my resubmission. Then set this step back to now for me.';
@@ -1923,7 +1956,7 @@
       const t = ($('#rejText') && $('#rejText').value || '').trim();
       try {
         await writeInbox(svc === 'SVG Jobs' ? 'SVG JOBS REJECTED' : 'LIDAR TOOL ERROR', rejectBody(svc, s.text || '', t));
-        S.rejectOpen = null; toast('Sent: Claude Code will take the report from your Downloads folder and fix it.');
+        markFixing(pk + '-' + j); S.rejectOpen = null; toast('Sent: Claude Code will take the report from your Downloads folder and fix it.');
       } catch (e) { toast('Could not write to the inbox: ' + e.message); }
       render();
     },
