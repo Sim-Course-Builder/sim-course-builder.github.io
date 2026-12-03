@@ -594,7 +594,7 @@
         if (isNow) flow = 'Claude Code is working on this now.';
         else if (j === nextIdx) flow = 'Up next · Claude Code starts this automatically.';
         else flow = 'Claude Code does this after the steps above.';
-      } else if (mine && !isVoid && !isDone && !sent && j === nextIdx) flow = 'Your turn: do this, then click I did this.';
+      } else if (mine && !isVoid && !isDone && !sent && (j === nextIdx || isNow)) flow = 'Your turn: Claude Code is waiting for you. Do this, then click I did this.';
       if (flow && !note) note = flow;
       const mainBtn = isVoid ? '<button type="button" class="btn" disabled>' + (m === 'skip' || s.status === 'skipped' ? 'Skipped' : 'Cancelled') + '</button>' :
         isDone ? '<button type="button" class="btn done" disabled>Done</button>' :
@@ -605,7 +605,8 @@
       const redoBtn = isDone ? (S.redoSent[key] ? '<button type="button" class="btn sm done" disabled>Redo requested</button>' : '<button type="button" class="btn sm" data-act="openRedo" data-p="' + pk + '" data-j="' + j + '" title="Go back and redo this step; Claude Code works out what else has to be redone after it">Redo this step</button>') : '';
       const cancelBtn = (isDone || (mine && sent)) ? '' : '<button type="button" class="btn ' + (isVoid ? '' : 'ghost-red') + (mine ? '' : ' sm') + '" data-act="void" data-p="' + pk + '" data-j="' + j + '">' + (isVoid ? 'Restore' : 'Cancel') + '</button>';
       const doneLook = isDone || (mine && sent);
-      return '<div class="step' + (isVoid ? ' void' : '') + '"><span class="mark sm ' + (isVoid ? 'void' : doneLook ? 'done' : isNow ? 'now' : '') + '">' + (isVoid ? '–' : doneLook ? '✓' : isNow ? '!' : '') + '</span>' +
+      const yourTurn = mine && !isVoid && !isDone && !sent && (j === nextIdx || isNow);
+      return '<div class="step' + (isVoid ? ' void' : '') + (working ? ' active' : '') + (yourTurn ? ' yourturn' : '') + '"' + (working || yourTurn ? ' id="current-step"' : '') + '><span class="mark sm ' + (isVoid ? 'void' : doneLook ? 'done' : isNow ? 'now' : '') + '">' + (isVoid ? '–' : doneLook ? '✓' : isNow ? '!' : '') + '</span>' +
         '<div class="body"><div class="txt">' + esc(s.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(s.who) + '">' + esc(s.who) + '</span>' + howtoLink(s, pk) + aboutLink(s, key) +
         (!mine && !isVoid ? '<button type="button" class="linkbtn" data-act="openNote" data-p="' + pk + '" data-j="' + j + '">' + (isDone ? 'Something\'s wrong?' : 'Add a note for Claude Code') + '</button>' : '') + '</div>' + aboutBox(s, key) + stepVideoLinks(s, p) + stepTip(s) +
         (note ? '<div class="note' + (note === flow ? ' flow' : '') + '">' + esc(note) + '</div>' : '') +
