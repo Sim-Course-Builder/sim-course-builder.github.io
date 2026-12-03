@@ -618,7 +618,7 @@
       nextIdx = steps.findIndex(function (x, k) {
         let mk = marks0[pk + '-' + k];
         if ((mk === 'approved' || mk === 'answered') && marks0[pk + '-' + k + '#sig'] != null && marks0[pk + '-' + k + '#sig'] !== stepSig(x)) mk = undefined;
-        return mk !== 'void' && mk !== 'skip' && mk !== 'approved' && mk !== 'answered' && x.status !== 'skipped' && x.status !== 'done';
+        return mk !== 'void' && mk !== 'skip' && x.status !== 'skipped' && x.status !== 'done';
       });
     }
     const rows = steps.map(function (s, j) {
@@ -641,8 +641,8 @@
       else if (isVoid) note = 'Cancelled. Claude Code was told to skip this step (or stop it if it had started).';
       else if (m === 'sent') note = 'Sent to Claude Code\'s inbox. It picks it up within a minute while its wait loop runs.';
       else if (m === 'told') note = 'Done. Claude Code was told and checks it before moving on.';
-      if (isReview && m === 'answered') note = 'Answered in the question box. Claude Code carries on from your answer.';
-      else if (isReview && approved) note = 'Approved. Claude Code was told to carry on.';
+      if (isReview && m === 'answered') note = 'Answered in the question box. Claude Code is working on your answer; the next step opens when it marks this one done.';
+      else if (isReview && approved) note = 'Approved. Claude Code was told to carry on; the next step opens when it marks this one done.';
       else if (isReview && m === 'changes') note = 'Sent to Claude Code. It will make the changes and post a new review.';
       const nPics = (S.stepPics[key] || []).length;
       if (isReview) {

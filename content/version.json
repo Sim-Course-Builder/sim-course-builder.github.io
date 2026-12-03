@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.9",
-  "playbook_version": "2026-12-02o",
+  "app_version": "1.1.10",
+  "playbook_version": "2026-12-02p",
   "toolkit_version": "2026-12-02c",
   "released": "2026-12-02",
-  "playbook_md5": "e9b391fc73b14b7bc430f0089a64d034",
+  "playbook_md5": "9aafbc390c61cd64fcf605072e293ddf",
   "toolkit_md5": "dc36b110d049adfdbff151a9a3133b41",
   "changes": [
+    "App 1.1.10: only Claude Code marking a step done moves the build on; your answers and approvals show at once but don't open the next step early. Playbook p: the map draft includes cart paths and roads (widened to real width), rough and the boundary; trees and pins are kept for later.",
     "App 1.1.9: under Send you see 'Sent… waiting for Claude Code', then '✓ Claude Code got it' once it picks up your message (a warning if it hasn't after 3 minutes). The app also opens the phase you're at, and background jobs from earlier phases show as one line.",
     "Phase 3: Claude Code uses the SVG you made in Phase 2 step 1, and the existing map check now says exactly where to look (FairwayMapper entry, its OpenStreetMap ID, live data, feature count check).",
     "Start page: start a new course, pick up a course you started, or improve a finished one; plan and browser requirements; Read this first tips.",

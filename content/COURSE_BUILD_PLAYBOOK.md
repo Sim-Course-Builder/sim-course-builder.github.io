@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-02o** · Dec 2, 2026
+**Version 2026-12-02p** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -531,7 +531,7 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
       3. **Accurate edges:** greens, tees and bunkers within about 0.5 m of the aerial edge, fairways within about 1 m (map fairways are often too short and narrow: the widening rule below fixes that), no zig-zags, overlaps or gaps between shapes.
       4. **Current:** the layout matches today's aerial (no renovated holes, moved tees or new bunkers since it was mapped).
       5. **Worth it:** about 80% or more of the hole's shapes can be kept or need only small fixes. Below that, tracing from scratch is quicker than fixing.
-      Claude writes OSM_DRAFT_CHECK.md (per hole: pass/fail for each test, the measured offset, shapes to keep / fix / redraw, and a recommendation) with one overlay picture per hole (the map shapes in yellow over the aerial). After your OK it converts only the passing holes into new layers in a **copy** of your SVG, shifted into line, and you trace the rest. Every converted shape is still yours to check against the aerial before SVG Jobs, and the SVG Jobs pre-upload checks still apply. Credit "© OpenStreetMap contributors" in the course credits. Never upload changes back to OpenStreetMap from the build.
+      Claude writes OSM_DRAFT_CHECK.md (per hole: pass/fail for each test, the measured offset, shapes to keep / fix / redraw, and a recommendation) with one overlay picture per hole (the map shapes in yellow over the aerial). After your OK it converts only the passing holes into new layers in a **copy** of your SVG, shifted into line, and you trace the rest. Convert everything the map has, not only the golf shapes: cart paths and roads are LINES in OpenStreetMap, so turn each into a filled shape at its real width measured on the aerial (concrete cart paths usually 2.5-3 m, more at junctions and parking pads) on the Cart Paths layer; rough areas onto the rough layers; the course boundary as a locked guide layer. Save the single trees, tree rows and pins (with positions) in a file for later (trees in Phase 6, pins in GreenKeeper) instead of dropping them. Every converted shape is still yours to check against the aerial before SVG Jobs, and the SVG Jobs pre-upload checks still apply. Credit "© OpenStreetMap contributors" in the course credits. Never upload changes back to OpenStreetMap from the build.
       **Choosing a course to build?** Claude can run the same check on 2-3 candidate courses and rank them by how much of each is usable, so a first build can start on a well-mapped course.
 
       ```
@@ -1963,6 +1963,10 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-02p**
+
+- Phase 3 existing map check: the draft includes cart paths and roads (lines widened into filled shapes at their real width), rough areas and the course boundary; trees and pins are saved for later.
 
 **2026-12-02o**
 
