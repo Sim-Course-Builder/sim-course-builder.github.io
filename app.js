@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.35'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.36'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -129,6 +129,7 @@
     return course.handle.getDirectoryHandle(course.folderName, { create: !!create });
   }
   async function notesDir(course) {
+    if (course && course.notesHandle) return S.notesPerm === 'granted' ? course.notesHandle : null;
     if (!course || course.mode === 'course') return null;
     try { return await course.handle.getDirectoryHandle(course.folderName + '_ClaudeOutput'); } catch (e) { return null; }
   }
@@ -199,7 +200,11 @@
     const r = CB.resolveRel(rel);
     if (!r || !r.segs.length) return null;
     let d = cDir;
-    if (r.up === 1) { if (!nDirParent) return null; d = nDirParent; }
+    if (r.up === 1) {
+      if (nDirParent) d = nDirParent;
+      else if (S.current && S.current.notesHandle && S.notesPerm === 'granted' && /_ClaudeOutput$/i.test(r.segs[0] || '')) { d = S.current.notesHandle; r.segs.shift(); }
+      else { S.needNotesFolder = /_ClaudeOutput$/i.test(r.segs[0] || '') ? r.segs[0] : S.needNotesFolder; return null; }
+    }
     try {
       for (let k = 0; k < r.segs.length - 1; k++) d = await d.getDirectoryHandle(r.segs[k]);
       return await (await d.getFileHandle(r.segs[r.segs.length - 1])).getFile();
@@ -516,7 +521,7 @@
         h += '<section class="banner sent slim" aria-label="Sent"><div class="msg"><div class="soft"><b>✓ Sent' + (S.answeredText ? ': "' + esc(String(S.answeredText).slice(0, 120)) + '"' : '') + '.</b> Claude Code is on it; nothing else to do here.</div></div></section>';
       } else
       h += '<section class="banner' + (answered ? ' sent' : '') + '" aria-label="Waiting for you"><div class="msg"><div class="kicker">' + (answered ? '✓ Sent' : 'Waiting for you') + '</div><div class="title">' + esc(w.title || 'Claude Code needs you') + '</div>' +
-        (answered ? '' : (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') + stalePicsNote(w) + helperCard(w.helper) + (/^what i fixed/i.test(w.title || '') || w.file || /inkscape|\.svg/i.test((w.title || '') + ' ' + (w.detail || '')) ? inkscapeCheck(w) : '') + (/^what i fixed/i.test(w.title || '') ? '<div class="bgwarn">Check every fix in the pictures. If they\'re all right, click <b>Looks right</b>. If anything else needs changing, put <b>all</b> of it in one answer below (attach marked-up pictures), so Claude Code fixes everything in one go and leaves the fixes you\'ve approved alone.</div>' : '')) +
+        (answered ? '' : (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') + stalePicsNote(w) + notesFolderNote() + helperCard(w.helper) + (/^what i fixed/i.test(w.title || '') || w.file || /inkscape|\.svg/i.test((w.title || '') + ' ' + (w.detail || '')) ? inkscapeCheck(w) : '') + (/^what i fixed/i.test(w.title || '') ? '<div class="bgwarn">Check every fix in the pictures. If they\'re all right, click <b>Looks right</b>. If anything else needs changing, put <b>all</b> of it in one answer below (attach marked-up pictures), so Claude Code fixes everything in one go and leaves the fixes you\'ve approved alone.</div>' : '')) +
         (answered ? '<div class="soft"><b>Sent' + (S.answeredText ? ': "' + esc(String(S.answeredText).slice(0, 120)) + '"' : '') + '.</b> Claude Code picks it up from its inbox within a minute; nothing else to do here.</div>' :
           (opts.length ? '<div class="choices">' + opts.map(function (o, k) {
             return '<button type="button" class="opt' + (o.rec ? ' rec' : '') + '" data-act="answerWait" data-k="' + k + '"><b>' + esc(o.label) + (o.rec ? ' (recommended)' : '') + '</b>' + (o.why ? '<span>' + esc(o.why) + '</span>' : '') + '</button>';
@@ -829,6 +834,12 @@
     if (!w) return [];
     return (w.phase != null && w.step != null && S.stepPics[(+w.phase) + '-' + (+w.step - 1)]) || S.stepPics.waiting || [];
   }
+  function confirmName(n) { toast('That folder is "' + n + '", not "' + S.needNotesFolder + '". Pick the folder named ' + S.needNotesFolder + '.'); return false; }
+  function notesFolderNote() {
+    if (S.current && S.current.notesHandle && S.notesPerm !== 'granted') return '<div class="bgwarn">📁 The app needs your OK again to show Claude Code\'s pictures. <button type="button" class="btn small" data-act="pickNotes">Allow</button></div>';
+    if (!S.needNotesFolder || !S.current || S.current.notesHandle) return '';
+    return '<div class="bgwarn">📁 <b>Claude Code keeps its pictures in the folder "' + esc(S.needNotesFolder) + '"</b>, next to your course folder, and the app isn\'t allowed to look there yet. <button type="button" class="btn small" data-act="pickNotes">Show the app that folder</button> (pick <b>' + esc(S.needNotesFolder) + '</b> in the window that opens, then click Select folder and Allow). You only do this once.</div>';
+  }
   function stalePicsNote(w) {
     const src = S.newestSource;
     const pics = picsFor(w).filter(function (x) { return x.mtime; });
@@ -1000,6 +1011,7 @@
       S.perm = await permOf(c.handle, false);
       if (S.perm !== 'granted') { if (!quiet) render(); return; }
       const cDir = await courseDir(c, false);
+      if (c.notesHandle) { try { S.notesPerm = await c.notesHandle.queryPermission({ mode: 'read' }); } catch (e) { S.notesPerm = 'denied'; } }
       const txt = await readText(cDir, 'BUILD_STATUS.json');
       S.status = txt == null ? null : CB.parseStatus(txt);
       S.statusErr = txt != null && !S.status ? 'BUILD_STATUS.json could not be read' : '';
@@ -1140,6 +1152,7 @@
   function openGallery(list, start) {
     if (!list || !list.length) {
       const m = S.picMissing || [];
+      if (S.needNotesFolder && S.current && !S.current.notesHandle) { toast('The pictures are in "' + S.needNotesFolder + '", which the app can\'t see yet. Click "Show the app that folder" in the red box (once).'); render(); return; }
       toast(m.length ? 'Claude Code listed pictures the app can\'t find (' + m.length + ', e.g. ' + m[0] + '). Tell Claude Code: "The app can\'t open your pictures. Put them inside the course folder and list them in BUILD_STATUS.json with paths relative to the course folder."' : 'No pictures for this yet. Tell Claude Code: "List the review pictures in BUILD_STATUS.json waiting.pictures."');
       return;
     }
@@ -1648,6 +1661,24 @@
       render();
     },
     viewSvg: function () { viewTracingFile(); },
+    pickNotes: async function () {
+      const c = S.current;
+      if (c.notesHandle) {
+        try { S.notesPerm = await c.notesHandle.requestPermission({ mode: 'read' }); } catch (e) { S.notesPerm = 'denied'; }
+        loadStepPictures._sig = null; refreshDash(); return;
+      }
+      try {
+        const h = await window.showDirectoryPicker({ id: 'notes', mode: 'read', startIn: c.handle });
+        if (S.needNotesFolder && h.name.toLowerCase() !== S.needNotesFolder.toLowerCase() && !confirmName(h.name)) return;
+        c.notesHandle = h;
+        S.notesPerm = 'granted';
+        await saveCourses();
+        S.needNotesFolder = null;
+        loadStepPictures._sig = null;
+        toast('Thanks: the app can now show Claude Code\'s pictures.');
+        refreshDash();
+      } catch (e) { if (e && e.name !== 'AbortError') toast('Could not use that folder: ' + e.message); }
+    },
     askFreshPics: async function () {
       const src = S.newestSource;
       try {
