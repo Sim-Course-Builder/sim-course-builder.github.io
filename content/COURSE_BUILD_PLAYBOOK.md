@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-03zn** · Dec 2, 2026
+**Version 2026-12-03zo** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -539,6 +539,7 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
       2. **Touch 1 (builder): one question screen.** Put every decision in one `waiting`, each with its own options so they can be answered together: use the draft or hand trace; for each surveyed item "Claude adds it" / "I'll trace it" / "leave it" (map shapes that look slightly off are just more survey items, and only when they're clearly wrong: no separate CHECK layer or CHECK list); keep the visible roads; add a driving range. Recommend an answer for each.
       3. **Claude: one pass, no stops.** Do everything they gave you in one go: the surveyed items you were asked to add (careful method in golden rule 46), rough, deep rough and gap fill, roads, pads, paving and joined paths, by script only (never by clicking in Inkscape). Then your own checks (including the layer-order check in golden rule 46 and the path connection check) and a fresh review agent (holes in parallel), and ONE set of pictures rendered after the last change (skip holes that didn't change).
       4. **Touch 2 (builder): one review.** A "What I fixed" listing every item with before/after close-ups, plus "View the tracing file". The builder tweaks small things themselves in Inkscape (approve + I'll edit it myself) or sends all remaining changes at once, then clicks "Looks right: finish this step and move on".
+      5. **Tracing PNG into Unity (alignment check)** (Both, after the review is approved and before the SVG check; never skip it, on every path, hand traced or not). Claude exports the finished tracing as a PNG with the Satellite Imagery layer **on** (Inkscape command line, the export area = the SVG page/terrain frame, the size the "Exporting to PNG and Importing Into Unity" video uses) to the Unity project's `Assets\Terrain Backup\[COURSE].png` (backing up any older one), and tells the builder its path. The builder follows the video to put it on the terrain in Unity, then looks round the course: the traced greens, bunkers, water and paths must sit on the matching bumps, hollows and banks of the terrain. Claude then checks the builder's screenshots (or its own Unity capture) for any offset; a consistent shift is fixed by moving the whole drawing in the SVG before the SVG check, never later. Then the builder clicks Looks right and Claude moves on to the SVG check and the `_nosat` upload copy.
       Aim: about an hour of Claude's time and two short visits from the builder. Don't break the pass into separate rounds per topic, and don't ask questions one at a time that could have gone on the first screen.
 
       **The FairwayMapper flow (in this order; ask each question through the app, one at a time):**
