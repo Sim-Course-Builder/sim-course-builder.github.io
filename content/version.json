@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.27",
+  "app_version": "1.1.28",
   "playbook_version": "2026-12-03zc",
   "toolkit_version": "2026-12-03d",
   "released": "2026-12-02",
   "playbook_md5": "c061717c9939c07d5d0c55408973c4b9",
   "toolkit_md5": "9d46caf7f94db4ef0bf7acbe1fbebc8b",
   "changes": [
+    "App 1.1.28: Claude Code re-checks each step's yellow tip whenever it updates the step and removes tips that are out of date.",
     "App 1.1.27: the app always fetches the newest files instead of a copy your browser kept for up to 10 minutes, so updates show straight away.",
     "App 1.1.26: Claude Code's review pictures must be rendered from the saved file after its last change, with new file names, so they always match what you see in Inkscape.",
     "App 1.1.25: reviews of the tracing file show how to open it in Inkscape yourself, and an 'I fixed issues and saved it' button that tells Claude Code to re-read the file and keep your changes.",
