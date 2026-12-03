@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.71",
-  "playbook_version": "2026-12-03zzb",
+  "app_version": "1.1.72",
+  "playbook_version": "2026-12-03zzc",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "2f3a35253f46d16f2e4653c7187071fd",
+  "playbook_md5": "159f97b299a008871228721274982abc",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook zzc: a background helper agent does the admin (README, HANDOFF, saving scripts, notes sync) while Claude Code keeps building; each owns different files so they never clash.",
     "Playbook zzb: bookkeeping (README, HANDOFF, notes sync, saving scripts) never holds up the next step or a review; it's done in quick edits afterwards.",
     "App 1.1.70: later Claude Code steps say 'Skip ahead to this' instead of 'Start it now', so it's clear they start by themselves when their turn comes.",
     "App 1.1.69: the greyed-out playbook steps under a phase no longer repeat steps Claude Code already listed (like Flatten Tees), and say why they're grey.",
