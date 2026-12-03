@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.72",
-  "playbook_version": "2026-12-03zzc",
+  "app_version": "1.1.73",
+  "playbook_version": "2026-12-03zzd",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "159f97b299a008871228721274982abc",
+  "playbook_md5": "f93a8be624cff8a15c0c4c9ee9c0522a",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook zzd: background helpers plan the next step and render pictures/run checks while Claude Code builds, and from Phase 4 three helpers plan holes 1-6, 7-12 and 13-18 at once (plans only; Claude Code alone edits the build files).",
     "Playbook zzc: a background helper agent does the admin (README, HANDOFF, saving scripts, notes sync) while Claude Code keeps building; each owns different files so they never clash.",
     "Playbook zzb: bookkeeping (README, HANDOFF, notes sync, saving scripts) never holds up the next step or a review; it's done in quick edits afterwards.",
     "App 1.1.70: later Claude Code steps say 'Skip ahead to this' instead of 'Start it now', so it's clear they start by themselves when their turn comes.",
