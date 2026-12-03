@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.62",
+  "app_version": "1.1.63",
   "playbook_version": "2026-12-03zx",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
   "playbook_md5": "abce9751ea006488ab208fbd6d9373d1",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.1.63: Claude Code finds the SVG Jobs report with one quick look at the top of your Downloads folder (no long searches) and runs slow checks in the background.",
     "Playbook zx: every SVG Jobs rejection teaches the check (compare, find the missed rule, re-check the whole file and fix every shape like it), and shapes are built and checked to a 0.35 m safety margin; the check is also tested on an SVG SVG Jobs accepted on an earlier course, so it doesn't raise false alarms.",
     "App 1.1.62: while Claude Code fixes what SVG Jobs found, your submission step says 'Waiting for the fix' (no Your turn, no buttons) until the new file is ready.",
     "App 1.1.61: when SVG Jobs finds an error, the 'Fix what SVG Jobs found' step shows above your submission, and your submission is reopened (not Done) until the new file is ready.",

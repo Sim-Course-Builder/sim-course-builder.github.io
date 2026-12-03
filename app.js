@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.62'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.63'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -1027,7 +1027,7 @@
   }
   function rejectBody(svc, stepText, t) {
     const s = { text: stepText };
-    return 'From my dashboard: ' + svc + ' sent back an error for step "' + (s.text || '') + '".' + (t ? '\nTheir message:\n' + t : '') + '\nI downloaded the report into my Downloads folder (%USERPROFILE%\\Downloads). Do this by script (golden rules 47 and 48): 1) find the newest report there from the last few hours (.txt, .csv, .json or .zip, e.g. narrow_neck_shapes.txt), copy it into the course folder under svgjobs_reports\\ with the date in the name, and read it; if there is none, tell me in the app. 2) Back up, then fix exactly the shapes it lists without moving traced edges anywhere else (playbook F, resubmission). 3) Find out why your own check missed it, fix the check, prove it now flags every shape in the report, and save it in scripts\\proven. 4) Remake the _nosat upload copy, re-check, and show me What I fixed with before/after close-ups and the new file path for my resubmission. Then set this step back to now for me.';
+    return 'From my dashboard: ' + svc + ' sent back an error for step "' + (s.text || '') + '".' + (t ? '\nTheir message:\n' + t : '') + '\nI downloaded the report into my Downloads folder (%USERPROFILE%\\Downloads). Do this by script (golden rules 47 and 48): 1) find the newest report there from the last few hours with ONE quick listing of the top level of Downloads only, newest first (no subfolders, no searching other folders, done in seconds) (.txt, .csv, .json or .zip, e.g. narrow_neck_shapes.txt), copy it into the course folder under svgjobs_reports\\ with the date in the name, and read it; if there is none, tell me in the app. 2) Back up, then fix exactly the shapes it lists without moving traced edges anywhere else (playbook F, resubmission). 3) Find out why your own check missed it, fix the check, prove it now flags every shape in the report, and save it in scripts\\proven. 4) Remake the _nosat upload copy, re-check, and show me What I fixed with before/after close-ups and the new file path for my resubmission. Then set this step back to now for me.';
   }
   // 1.1.56: SVG Jobs / Lidar Tool sent back an error: Claude Code takes the report from Downloads and fixes it by script
   function rejectForm(s, pk, j) {
