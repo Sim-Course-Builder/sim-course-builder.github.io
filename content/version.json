@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.56",
+  "app_version": "1.1.57",
   "playbook_version": "2026-12-03zu",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
   "playbook_md5": "19362ceb0faae27b1014624d3928cc1c",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.1.57: one click on 'SVG Jobs showed an error' (or It found an error) and Claude Code takes the report from your Downloads folder and fixes the SVG by script, no extra questions.",
     "App 1.1.56: an 'It found an error' button on your SVG Jobs (and Lidar Tool) step: paste the message, and Claude Code takes the report from your Downloads folder, fixes the file by script, fixes its own check and gives you a new upload copy.",
     "App 1.1.55 / playbook zu: while SVG Jobs runs, Claude gets Phase 4 ready in the background (Unity terrain export, a plan for every bunker, lake and object from photos and lidar, Blender scripts tested), so Blender starts the moment the file comes back.",
     "App 1.1.54: a review's 'look at it yourself' help names the right program (Unity for a Unity check), instead of Inkscape whenever an .svg is mentioned.",
