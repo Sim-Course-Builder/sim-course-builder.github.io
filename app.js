@@ -460,7 +460,15 @@
     let w = st && st.waiting && (st.waiting.title || st.waiting.reply || st.waiting.question || st.waiting.text || (Array.isArray(st.waiting.options) && st.waiting.options.length)) ? st.waiting : null;
     if (w && !w.title) w = Object.assign({}, w, { title: w.question || w.text || 'Claude Code has a question' });
     // fallback: Claude Code only wrote a report saying it waits; show it whole, with View pictures when it mentions pictures
-    if (!w && S.outbox[0] && S.outbox[0].waiting) w = { title: S.outbox[0].title, detail: S.outbox[0].body.slice(0, 3000), fromOutbox: true, picsHint: /picture|ROUGH_|View pictures/i.test(S.outbox[0].body) };
+    // 1.1.19: only when Claude Code is really waiting, and only its latest entry (not the whole running log)
+    if (!w && st && st.state === 'waiting' && S.outbox[0] && S.outbox[0].waiting) {
+      const body = S.outbox[0].body || '';
+      const lines = body.split('\n');
+      let k = -1;
+      lines.forEach(function (ln, i) { if (/^\s*-\s*\d{1,2}\s+[A-Z][a-z]{2}\s+\d{1,2}:\d{2}/.test(ln)) k = i; });
+      const latest = (k >= 0 ? lines.slice(k).join('\n').replace(/^\s*-\s*/, '') : body).slice(0, 1200);
+      w = { title: 'Claude Code needs you', detail: latest, fromOutbox: true, picsHint: /picture|View pictures/i.test(latest) };
+    }
     S.shownWait = w;
     if (w && w.where === 'claude') {
       h += '<section class="banner" aria-label="Claude Code needs you in its window"><div class="msg"><div class="kicker">Go to Claude Code\'s window</div><div class="title">' + esc(w.title || 'Claude Code needs you in its own window') + '</div>' +

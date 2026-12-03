@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.18",
+  "app_version": "1.1.19",
   "playbook_version": "2026-12-03u",
   "toolkit_version": "2026-12-02c",
   "released": "2026-12-02",
   "playbook_md5": "247e9b4517e53edcd5f0416e25e5a596",
   "toolkit_md5": "dc36b110d049adfdbff151a9a3133b41",
   "changes": [
+    "App 1.1.19: the red 'Waiting for you' box only shows when Claude Code really needs you, with just its latest message instead of a long log.",
     "App 1.1.18: Claude Code now answers your fix requests with a 'What I fixed' list and before/after close-ups of only the fixed spots, and starts a fresh report for each new event.",
     "App 1.1.17: a message sent while Claude Code is working says it will be read when Claude Code finishes what it's doing.",
     "Playbook u: every road you can see from the course is drawn in the Concrete colour.",
