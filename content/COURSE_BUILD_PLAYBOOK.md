@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-02l** · Dec 2, 2026
+**Version 2026-12-02m** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -474,7 +474,7 @@ When the terrain is imported and lined up, tell Claude Code in the app ("terrain
 **Message to Claude Code**
 
 ```
-Phase 2. I've imported the OPCD web app's terrain and imagery Unity package and lined up the imagery layers with the hillshade in the OPCD Image Aligner. Don't re-calibrate the terrain, but check the imagery: measure the offset between the imagery and the hillshade at 8-10 features spread across the course (bunker hollows, raised greens and tees, cart path cuts, lake edges). If any spot is more than about 0.5 m off, stop and tell me which way and how far so I can fix it in the Image Aligner before tracing.
+Phase 2. I've imported the OPCD web app's terrain and imagery Unity package and lined up the imagery layers with the hillshade in the OPCD Image Aligner. Don't re-calibrate the terrain, but check the imagery: measure the offset between the imagery and the hillshade at 8-10 features spread across the course (bunker hollows, raised greens and tees, cart path cuts, lake edges). If any spot is more than about 0.5 m off, fix it yourself without asking (golden rule 27; I already lined it up once in Phase 2 step 1, so don't hand it back to me or offer it as an option): back up, then shift the imagery with an editor script (Unity closed) or, if the Image Aligner's values can't be scripted, in the Image Aligner with screen control; never touch the terrain itself. Measure again and show me before/after at the same spots. Only if neither works, tell me which way and how far so I can do it.
 0. If Python or a tool you need isn't installed, ask me before installing it. If Windows security (e.g. Smart App Control) blocks a library, work around it; never change security settings.
 1. Check the imported terrain and imagery (size and position) and write into HANDOFF.md how a Google Earth latitude/longitude converts to a position on the course. Later phases need this for placing trees and objects.
 2. Sort any new photos I've added to reference_photos since Phase 0 and update the photo index. Drone frames are tilted: use them for looks only, never for positions.
@@ -1956,6 +1956,10 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-02m**
+
+- Phase 2: Claude Code fixes a small imagery offset itself (script or Image Aligner with screen control), measures again and shows you before/after; you only do it if that can't work.
 
 **2026-12-02l**
 
