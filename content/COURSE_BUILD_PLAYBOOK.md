@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-02p** · Dec 2, 2026
+**Version 2026-12-02q** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -495,7 +495,7 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
 
 **What you'll do:** trace the whole course and get a clean .blend back from SVG Jobs.
 
-**This phase is yours.** Trace by hand in Inkscape, as the OPCD videos show; it gives the accurate result. Claude waits while you trace, then checks your tracing and prepares the file for SVG Jobs when you tell it "tracing done" in the app (it follows the message below).
+**Who traces depends on the existing map check.** If the course has a good FairwayMapper / OpenStreetMap outline and you like the draft, that outline IS your tracing: Claude finishes the rest by script (see "The FairwayMapper flow") and you only review; no hand tracing, and no second confirmation once you've said so (your answer is the exception to any "tracing is the builder's job" rule in CLAUDE.md, so update that rule). Otherwise the phase is yours: trace by hand in Inkscape, as the OPCD videos show; it gives the accurate result. Claude waits while you trace, then checks your tracing and prepares the file for SVG Jobs when you tell it "tracing done" in the app (it follows the message below).
 
 **OPCD videos**
 
@@ -531,11 +531,21 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
       3. **Accurate edges:** greens, tees and bunkers within about 0.5 m of the aerial edge, fairways within about 1 m (map fairways are often too short and narrow: the widening rule below fixes that), no zig-zags, overlaps or gaps between shapes.
       4. **Current:** the layout matches today's aerial (no renovated holes, moved tees or new bunkers since it was mapped).
       5. **Worth it:** about 80% or more of the hole's shapes can be kept or need only small fixes. Below that, tracing from scratch is quicker than fixing.
-      Claude writes OSM_DRAFT_CHECK.md (per hole: pass/fail for each test, the measured offset, shapes to keep / fix / redraw, and a recommendation) with one overlay picture per hole (the map shapes in yellow over the aerial). After your OK it converts only the passing holes into new layers in a **copy** of your SVG, shifted into line, and you trace the rest. Convert everything the map has, not only the golf shapes: cart paths and roads are LINES in OpenStreetMap, so turn each into a filled shape at its real width measured on the aerial (concrete cart paths usually 2.5-3 m, more at junctions and parking pads) on the Cart Paths layer; rough areas onto the rough layers; the course boundary as a locked guide layer. Save the single trees, tree rows and pins (with positions) in a file for later (trees in Phase 6, pins in GreenKeeper) instead of dropping them. Every converted shape is still yours to check against the aerial before SVG Jobs, and the SVG Jobs pre-upload checks still apply. Credit "© OpenStreetMap contributors" in the course credits. Never upload changes back to OpenStreetMap from the build.
+      Claude writes OSM_DRAFT_CHECK.md (per hole: pass/fail for each test, the measured offset, shapes to keep / fix / redraw, and a recommendation) with one overlay picture per hole (the map shapes in yellow over the aerial). It then converts the passing holes into new layers in a **copy** of your SVG, shifted into line, and shows you the result (see "The FairwayMapper flow" below). Convert everything the map has, not only the golf shapes: cart paths and roads are LINES in OpenStreetMap, so turn each into a filled shape at its real width measured on the aerial (concrete cart paths usually 2.5-3 m, more at junctions and parking pads) on the Cart Paths layer; rough areas onto the rough layers; the course boundary as a locked guide layer. **Roads you can see from the course** (a road between holes, one a cart path crosses, one running alongside a hole) are kept on their own Road layer by default, never deleted: the builder wants them drawn as on earlier builds, and the OPCD palette having no asphalt colour doesn't matter, because the road gets an asphalt material in Unity later. Only roads hidden from play may be left out, and then ask first. Also add a Driving Range / Practice area layer when the course has one. Save the single trees, tree rows and pins (with positions) in a file for later (trees in Phase 6, pins in GreenKeeper) instead of dropping them. Every converted shape is still yours to check against the aerial before SVG Jobs, and the SVG Jobs pre-upload checks still apply. Credit "© OpenStreetMap contributors" in the course credits. Never upload changes back to OpenStreetMap from the build.
+      **The FairwayMapper flow (in this order; ask each question through the app, one at a time):**
+      1. **Claude drafts and shows.** Straight after the check, Claude converts every passing hole into a **copy** of your SVG (your own SVG stays unchanged), shifted into line, and shows you the pictures: one overview of the whole draft plus one close-up per hole, with the CHECK shapes circled. Tell the builder they can also open the draft file in Inkscape to look.
+      2. **Question 1: use the draft or hand trace?** Options: "Use the FairwayMapper draft (recommended when it looks right)" / "I'll hand trace". Ask it as early as possible, together with the pictures.
+      3. **If they use the draft: Question 2: does anything other than Rough and Deep Rough need adding?** (shapes the map missed: a bunker, a tee, a path, a plaza, a driving range). Options: "No: Claude adds the Rough and Deep Rough and finishes" / "Yes: I'll add the missing shapes myself".
+         - **No:** the draft is the tracing; no hand tracing. Claude fixes the CHECK shapes, adds Surrounding Rough, Deep Rough and Gap Fill to the whole course in one go (no single-hole trial first: a fresh review agent checks every hole against the aerial and lidar before you see it), runs the SVG Jobs pre-upload checks and shows before/after per hole.
+         - **Yes:** direct the builder to the tracing part below ("Tracing the course", with its videos) to add only the missing shapes in the draft file, then they click I did this. Claude then adds the Rough and Deep Rough (unless the builder traced those too) and finishes as above. Ask whether the satellite images are sharp enough before they start.
+      4. **If they hand trace:** direct them to the tracing part below ("Tracing the course") and the videos, with the sharpness question first. The draft stays as a reference copy only.
+      Using the draft is the builder's tracing: update any "tracing is the builder's job" rule in CLAUDE.md to match, and never ask them to confirm it twice.
+      **How Claude finds the rough:** **Surrounding Rough** is the mown grass round the playing shapes. Its outer edge is where mowing stops: in the lidar, vegetation under about 0.15 m and a smooth surface (low point-to-point roughness), checked against the aerial's even colour. **Deep Rough** is the unmown native grass and scrub from that edge out to the course boundary (lidar vegetation about 0.15-1 m, rough surface; tree crowns over 1 m stay trees, not rough). **Gap Fill** covers any slivers left between shapes. Draw each band UNDER the shapes on top, smooth the edges (no pixel stair-steps), and don't cross roads, paths or water.
+
       **Choosing a course to build?** Claude can run the same check on 2-3 candidate courses and rank them by how much of each is usable, so a first build can start on a well-mapped course.
 
       ```
-      Before I trace, run the existing map check on [COURSE] in [COURSE LOCATION] (playbook Phase 3, "Existing map check"): find it on fairwaymapper.com, note its OpenStreetMap ID, download everything inside the course boundary from the live OpenStreetMap API and check the feature count matches FairwayMapper ("Where to look, exactly"), then overlay its golf shapes on my aerial, measure the alignment, and test every hole for complete, lines up, accurate edges, current and worth it. Don't change my SVG. Write OSM_DRAFT_CHECK.md with one overlay picture per hole and your recommendation (which holes to convert as a draft, which to trace by hand), then wait for my OK. After my OK, convert only the passing holes into new layers in a copy of my SVG, shifted into line, and show me the result.
+      Before I trace, run the existing map check on [COURSE] in [COURSE LOCATION] (playbook Phase 3, "Existing map check"): find it on fairwaymapper.com, note its OpenStreetMap ID, download everything inside the course boundary from the live OpenStreetMap API and check the feature count matches FairwayMapper ("Where to look, exactly"), then overlay its golf shapes on my aerial, measure the alignment, and test every hole for complete, lines up, accurate edges, current and worth it. Don't change my SVG. Write OSM_DRAFT_CHECK.md with one overlay picture per hole and your recommendation, convert the passing holes into new layers in a copy of my SVG (shifted into line), show me the overview and per-hole pictures, then follow "The FairwayMapper flow" (ask whether I use the draft or hand trace).
       ```
     - **Tracing rules that save rework (from another full course build).**
       - The collar is a band of about 0.6 m round each green, and the fairway stops at the front of the collar.
@@ -1963,6 +1973,13 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-02q**
+
+- Phase 3 FairwayMapper flow: Claude drafts the course and shows you the pictures, then asks (1) use the draft or hand trace; if you use it, (2) does anything besides Rough and Deep Rough need adding: no = Claude finishes; yes = you add the missing shapes with the tracing videos, then Claude adds the rough. Hand trace = the usual tracing steps.
+- Phase 3: if you like the FairwayMapper outline, it is your tracing: no hand tracing, and Claude Code doesn't ask you to confirm twice.
+- Phase 3: after the map draft is in your SVG you review it first, then choose: Claude Code finishes the tracing (collars, semi-rough, rough, deep rough, gap fill, CHECK fixes) for you to review, you finish it yourself, or a mix. The sharpness question only comes if you trace.
+- Phase 3 existing map check: roads you can see from the course stay in the draft on their own Road layer (asphalt material in Unity later), and a Driving Range / Practice area layer is added when the course has one.
 
 **2026-12-02p**
 
