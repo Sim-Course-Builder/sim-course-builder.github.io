@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.41'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.42'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -310,9 +310,11 @@
       if (el.value) keep[el.id] = el.value;
     });
     const openD = Array.from(document.querySelectorAll('#view details[open][id]')).map(function (d) { return d.id; });
+    const radios = Array.from(document.querySelectorAll('#view input[type=radio]:checked')).map(function (r) { return [r.name, r.value]; });
     S._trayN = 0;
     $('#view').innerHTML = fn();
     openD.forEach(function (id) { const d = document.getElementById(id); if (d) d.open = true; });
+    radios.forEach(function (nv) { const r = document.querySelector('#view input[type=radio][name="' + nv[0] + '"][value="' + nv[1] + '"]'); if (r) r.checked = true; });
     Object.keys(keep).forEach(function (id) {
       const el = document.getElementById(id);
       if (el && !el.value) el.value = keep[id];
@@ -529,6 +531,7 @@
             const lab = fin !== null ? 'Looks right: finish this step and move on' : o.label;
             return '<button type="button" class="opt' + (o.rec ? ' rec' : '') + '" data-act="answerWait" data-k="' + k + '"><b>' + esc(lab) + (o.rec ? ' (recommended)' : '') + '</b>' + (fin !== null ? '<span>' + (fin ? 'Next: ' + esc(fin) : 'Claude Code goes on to the next step') + (o.why ? ' · ' + esc(o.why) : '') + '</span>' : (o.why ? '<span>' + esc(o.why) + '</span>' : '')) + '</button>';
           }).join('') + '</div>' : '') +
+          questionsForm(w) +
           (w.reply ? '<code class="reply" id="waitReply">' + esc(w.reply) + '</code>' : '') +
           '<label class="field" style="flex:none;max-width:640px"><span>' + (opts.length || w.reply ? 'Or answer in your own words' : 'Your answer') + '</span><textarea id="waitAnswer" rows="2" placeholder="Type your answer; it goes straight to Claude Code"></textarea></label>' + attachTray() +
           '<div class="row"><button type="button" class="btn primary" data-act="answerWaitText">Send answer</button></div>') +
@@ -914,6 +917,20 @@
       const when = new Date(t.file.lastModified).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
       openGallery([{ url: S.svgViewUrl, caption: t.rel + ' · saved ' + when + ' (the file itself, as it is right now)' }], 0);
     } catch (e) { toast('Could not open the tracing file: ' + e.message); }
+  }
+  // 1.1.42: several questions on one screen (waiting.questions), answered together
+  function questionsForm(w) {
+    const qs = Array.isArray(w.questions) ? w.questions.filter(function (q) { return q && (q.text || q.title) && Array.isArray(q.options) && q.options.length; }) : [];
+    if (!qs.length) return '';
+    S._qs = qs;
+    return '<div class="qform">' + qs.map(function (q, i) {
+      return '<fieldset class="q"><legend>' + (i + 1) + '. ' + esc(q.text || q.title) + '</legend>' + (q.picture ? '<span class="mute small">Picture: ' + esc(q.picture) + '</span>' : '') +
+        q.options.map(function (o, k) {
+          const lab = typeof o === 'string' ? o : (o.label || o.text || '');
+          const rec = typeof o === 'object' && o && o.recommended;
+          return '<label class="qopt"><input type="radio" name="q' + i + '" value="' + k + '"' + (rec ? ' checked' : '') + '> ' + esc(lab) + (rec ? ' <span class="mute small">(recommended)</span>' : '') + '</label>';
+        }).join('') + '</fieldset>';
+    }).join('') + '<div class="row"><button type="button" class="btn primary" data-act="sendQuestions">Send all answers</button><span class="mute small">Recommended answers are already ticked; change any you like. Add notes in the box below.</span></div></div>';
   }
   function nextStepName(w) {
     const st = S.status || {};
@@ -1676,6 +1693,19 @@
       render();
     },
     copyResume: function () { copy($('#resumeLine').textContent, 'Resume line copied'); },
+    sendQuestions: function () {
+      const qs = S._qs || [];
+      const lines = qs.map(function (q, i) {
+        const el = document.querySelector('input[name="q' + i + '"]:checked');
+        const o = el ? q.options[+el.value] : null;
+        const lab = o ? (typeof o === 'string' ? o : (o.label || o.text || '')) : '(no answer)';
+        return (i + 1) + '. ' + (q.id ? '[' + q.id + '] ' : '') + (q.text || q.title) + ' -> ' + lab;
+      });
+      const t = $('#waitAnswer');
+      const note = t && t.value.trim() ? '\nNotes: ' + t.value.trim() : '';
+      if (t) t.value = '';
+      sendWaitAnswer(lines.join('\n') + note);
+    },
     approveMore: async function () {
       const w = S.shownWait || (S.status && S.status.waiting) || {};
       const t = $('#waitAnswer');
