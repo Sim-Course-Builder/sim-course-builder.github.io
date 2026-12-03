@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-03zm** · Dec 2, 2026
+**Version 2026-12-03zn** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -626,7 +626,9 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
     - **Only what changed:** compare the shape ids with the last accepted upload and change only the shapes that must change. Never redraw a whole accepted blended shape to move one corner; the new curves pinch somewhere else.
     - **After the download:** every shape in the SVG exists in the .blend as a `Spline_<id>_` object, and every hole has a green.
 
-    **2. Final submission.** Get your SVG ready for SVG Jobs: turn back on any layers you hid while tracing, turn the satellite imagery layer **off**, save, then submit it in **OPCD App > Course Workflow > click on your course > SVG Jobs**:
+    **The upload copy: `[NAME]_nosat.svg`.** When Claude's check passes (this one, the Phase 3 fast-path "Check the SVG before the SVG Jobs upload" step, and every later resubmission), Claude makes the upload copy itself: it saves a copy of the working SVG next to it with the same name plus `_nosat` (for example `MyCourse.svg` → `MyCourse_nosat.svg`; if the name already ends in `_nosat`, keep it), with the Satellite Imagery layer turned **off** (hidden, `style="display:none"`, not deleted), every drawing layer **on**, and nothing else changed. It re-runs the check on that copy, then puts its full path in the builder's SVG Jobs step tip. The working SVG keeps its imagery on for further tracing. If the working SVG changes later, Claude makes the `_nosat` copy again (backing up the old one) before the next upload. The builder submits the `_nosat` file; Claude never submits it.
+
+    **2. Final submission.** Get your SVG ready for SVG Jobs (Claude normally does this for you as `[NAME]_nosat.svg`, see above): turn back on any layers you hid while tracing, turn the satellite imagery layer **off**, save, then submit it in **OPCD App > Course Workflow > click on your course > SVG Jobs**:
     - [Prepping and Exporting Inkscape](https://youtu.be/qx9QzWgwytQ) (You)
     - [Submitting Your SVG to SVG Jobs](https://youtu.be/fUfMWqviKW4) (You)
     - **When SVG Jobs finishes:** download its result file from the OPCD web app.
