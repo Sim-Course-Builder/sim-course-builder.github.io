@@ -461,6 +461,7 @@
     if (w && !w.title) w = Object.assign({}, w, { title: w.question || w.text || 'Claude Code has a question' });
     // fallback: Claude Code only wrote a report saying it waits; show it whole, with View pictures when it mentions pictures
     if (!w && S.outbox[0] && S.outbox[0].waiting) w = { title: S.outbox[0].title, detail: S.outbox[0].body.slice(0, 3000), fromOutbox: true, picsHint: /picture|ROUGH_|View pictures/i.test(S.outbox[0].body) };
+    S.shownWait = w;
     if (w && w.where === 'claude') {
       h += '<section class="banner" aria-label="Claude Code needs you in its window"><div class="msg"><div class="kicker">Go to Claude Code\'s window</div><div class="title">' + esc(w.title || 'Claude Code needs you in its own window') + '</div>' +
         (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') +
@@ -597,8 +598,9 @@
     return false;
   }
   async function sendWaitAnswer(text) {
-    const w = S.status && S.status.waiting;
-    if (!w) return;
+    // 1.1.16: answer whatever the red box shows (also a question Claude Code only put in a report)
+    const w = S.shownWait || (S.status && S.status.waiting);
+    if (!w) { toast('There is no open question; use the Message Claude Code box.'); return; }
     try {
       const n = await writeInbox('ANSWER - ' + (w.title || 'your question'), 'From my dashboard, answering "' + (w.title || 'your question') + '":\n' + text + '\nCarry on, update BUILD_STATUS.json (clear waiting) and keep your wait loop running.');
       setAnswered(w, text);
@@ -1582,11 +1584,11 @@
       } catch (e) { toast('Could not write to the inbox: ' + e.message); }
       render();
     },
-    answerWait: function (el) { const w = S.status && S.status.waiting; const o = w && waitOptions(w)[+el.dataset.k]; if (o) sendWaitAnswer(o.label); },
+    answerWait: function (el) { const w = S.shownWait || (S.status && S.status.waiting); const o = w && waitOptions(w)[+el.dataset.k]; if (o) sendWaitAnswer(o.label); },
     answerWaitText: function () { const t = $('#waitAnswer'); if (!t || !t.value.trim()) { toast('Type your answer first.'); return; } sendWaitAnswer(t.value.trim()); },
-    sendReply: function () { const w = S.status && S.status.waiting; if (w && w.reply) sendWaitAnswer(w.reply); },
+    sendReply: function () { const w = S.shownWait || (S.status && S.status.waiting); if (w && w.reply) sendWaitAnswer(w.reply); },
     approveWait: async function () {
-      const w = S.status && S.status.waiting;
+      const w = S.shownWait || (S.status && S.status.waiting);
       if (!w) return;
       if (w.phase != null && w.step != null) { reviewAction('approve', +w.phase, +w.step - 1); return; }
       try {
