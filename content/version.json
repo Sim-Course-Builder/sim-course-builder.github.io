@@ -1,5 +1,5 @@
 {
-  "app_version": "1.1.1",
+  "app_version": "1.1.2",
   "playbook_version": "2026-12-02j",
   "toolkit_version": "2026-12-02b",
   "released": "2026-12-02",
@@ -14,6 +14,7 @@
     "Playbook 2026-12-02h: optional community tools by jannesep: Green Studio and Shoreline Studio (Phase 4), Tree Ground Painter (Phase 9) and the Beta Submission Assistant (Phase 11).",
     "Playbook 2026-12-02i: performance first: giant-tree and per-hole tree budgets, billboard distance and brightness in Phase 6, runtime grass numbers, 85/90 minimums to continue, a fix-in-this-order list, a one-sitting benchmark plan (predict, test 2-3 versions together, decide once, 3-round limit), benchmarks planned for when you are at the computer; speed rules (commands before clicks, batched clicks, no screenshots during benchmarks); OpenStreetMap / FairwayMapper shapes as a starting draft for holes that pass the existing map check; Claude reads only what it needs (golden rules and the current phase, a short HANDOFF summary).",
     "App 1.1.1: the helper suggests the next move during long rounds (benchmarks, batches), one at a time with a Dismiss button.",
-    "Toolkit 2026-12-02b (public): without the Arborist file tools and the Google Earth capture scripts until OPCD and the Arborist developer OK them; plants are placed in Arborist's own window."
+    "Toolkit 2026-12-02b (public): without the Arborist file tools and the Google Earth capture scripts until OPCD and the Arborist developer OK them; plants are placed in Arborist's own window.",
+    "App 1.1.2: an \"Install the app on this PC\" button (or the steps) on the Start page, so the app opens from your desktop without the link."
   ]
 }
