@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.32'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.33'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -526,6 +526,7 @@
           '<div class="row"><button type="button" class="btn primary" data-act="answerWaitText">Send answer</button></div>') +
         '</div><div class="row">' +
         ((w.phase != null && w.step != null) || (w.pictures && w.pictures.length) || w.picsHint ? '<button type="button" class="btn" data-act="viewWaitPics">View pictures</button>' : '') +
+        (S.status && +S.status.phase_current === 3 ? '<button type="button" class="btn" data-act="viewSvg" title="Shows the saved tracing file itself">View the tracing file</button>' : '') +
         (!answered && w.title && !opts.length ? '<button type="button" class="btn warn" data-act="approveWait">Approve</button>' : '') +
         (!answered && w.reply && !w.title ? '<button type="button" class="btn ghost-orange" data-act="sendReply">Send this reply</button>' : '') +
         (w.video ? '<a class="btn ghost-orange" href="' + esc(w.video) + '" target="_blank" rel="noopener">Watch the video</a>' : '') + '</div></section>';
@@ -768,7 +769,7 @@
     }).join('');
     const vids = p.videos.slice(0, 12).map(function (v) { return '<a href="' + esc(v.url) + '" target="_blank" rel="noopener">' + esc(v.title) + '</a>'; }).join('');
     return '<section class="panel hl" id="steps"><div class="row between"><div style="display:flex;flex-direction:column;gap:4px"><span class="kicker">Phase ' + pk + ' · ' + (ps === 'done' ? 'Done' : ps === 'now' ? 'Current' : 'Not started') + '</span><h2 style="font-size:22px">' + esc(p.name) + '</h2></div>' +
-      '<div class="row"><button type="button" class="btn" data-act="fullInstr" data-p="' + pk + '">Full instructions</button><a class="btn" href="#phases">All phases</a></div></div>' +
+      '<div class="row">' + (+pk === 3 ? '<button type="button" class="btn" data-act="viewSvg">View the tracing file</button>' : '') + '<button type="button" class="btn" data-act="fullInstr" data-p="' + pk + '">Full instructions</button><a class="btn" href="#phases">All phases</a></div></div>' +
       '<span class="mute small">' + doneN + ' of ' + steps.length + ' steps done' + (st && st.phases && st.phases[pk] && st.phases[pk].steps ? ' · steps from Claude Code' : ' · short version of the playbook') + '</span>' + backgroundLine(st, pk) + (CB.PHASE_NOTES[pk] ? '<div class="tip">' + esc(CB.PHASE_NOTES[pk]) + '</div>' : '') + (CB.OPTIONAL_PHASES[pk] ? '<div class="tip">' + esc(CB.OPTIONAL_PHASES[pk]) + '. On one computer you can skip it; your course is already done.</div>' : '') + modeCard(pk) + rows +
       (vids ? '<div class="kicker">Videos for this phase</div><div class="videos">' + vids + (p.videos.length > 12 ? '<a href="#" data-act="fullInstr" data-p="' + pk + '">All ' + p.videos.length + ' videos</a>' : '') + '</div>' : '') +
       '<p class="mute small" style="margin:0">Claude Code works through its steps by itself; you only act where a step or the red banner asks you. Start it now and Cancel write to Claude Code\'s inbox. When Claude Code needs your OK for an export, build, Arborist or GSPro, the red banner at the top shows an Approve button. Passwords and purchases always stay in Claude Code\'s own chat.</p></section>';
@@ -822,6 +823,63 @@
     return '<section class="panel"><h2>Message Claude Code</h2>' +
       '<label class="field" style="flex:none"><span>Answer a question or tell it what to do. It goes to Claude Code\'s inbox.</span><textarea id="msgBox" rows="3" placeholder="e.g. Yes, use the lake photos from hole 7 for the reeds."></textarea></label>' +
       attachTray() + '<div class="row"><button type="button" class="btn primary" data-act="sendMsg">Send</button></div>' + receiptLine() + '</section>';
+  }
+  // 1.1.33: show the tracing SVG itself (exactly what's saved on disk), not Claude Code's renders
+  function joinRel(base, rel) {
+    const out = base ? base.split('/').filter(Boolean) : [];
+    String(rel).replace(/^file:\/\/\/?/i, '').split(/[\\/]+/).forEach(function (seg) {
+      if (!seg || seg === '.') return;
+      if (seg === '..') out.pop(); else out.push(seg);
+    });
+    return out.join('/');
+  }
+  async function findTracingSvg(cDir) {
+    const st = S.status || {};
+    const c = S.current || {};
+    if (st.svg_file) {
+      const rel = relFromAbs(cDir, null, st.svg_file).replace(/\\/g, '/');
+      const f = await getByRel0(cDir, null, rel);
+      if (f) return { file: f, rel: rel };
+    }
+    let best = null;
+    for (const dirName of ['Inkscape', 'inkscape', '']) {
+      let d = cDir;
+      try { if (dirName) d = await cDir.getDirectoryHandle(dirName); } catch (e) { continue; }
+      for await (const [name, h] of d.entries()) {
+        if (h.kind !== 'file' || !/\.svg$/i.test(name) || /backup|_bak|pause|template/i.test(name)) continue;
+        const f = await h.getFile();
+        if (!best || f.lastModified > best.file.lastModified) best = { file: f, rel: (dirName ? dirName + '/' : '') + name };
+      }
+      if (best) break;
+    }
+    return best;
+  }
+  function blobToDataUrl(b) { return new Promise(function (res, rej) { const r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = rej; r.readAsDataURL(b); }); }
+  async function viewTracingFile() {
+    const c = S.current;
+    if (!c || c.demo) { toast('Sample course: there is no tracing file.'); return; }
+    toast('Opening the tracing file…');
+    try {
+      const cDir = await courseDir(c, false);
+      const t = await findTracingSvg(cDir);
+      if (!t) { toast('No tracing SVG found in the course folder yet.'); return; }
+      const doc = new DOMParser().parseFromString(await t.file.text(), 'image/svg+xml');
+      const base = t.rel.split('/').slice(0, -1).join('/');
+      const imgs = Array.from(doc.getElementsByTagName('image'));
+      for (const im of imgs) {
+        const href = im.getAttribute('href') || im.getAttribute('xlink:href') || '';
+        if (!href || /^data:/i.test(href)) continue;
+        let rel = /^[A-Za-z]:[\\/]|^file:/i.test(href) ? relFromAbs(cDir, null, href.replace(/^file:\/\/\/?/i, '')) : joinRel(base, decodeURIComponent(href));
+        let f = await getByRel0(cDir, null, rel.replace(/\\/g, '/'));
+        if (!f) f = await findByName(cDir, null, String(href).split(/[\\/]/).pop());
+        if (f) { const du = await blobToDataUrl(f); im.setAttribute('href', du); im.removeAttribute('xlink:href'); }
+      }
+      const svgText = new XMLSerializer().serializeToString(doc);
+      if (S.svgViewUrl) URL.revokeObjectURL(S.svgViewUrl);
+      S.svgViewUrl = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml' }));
+      const when = new Date(t.file.lastModified).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      openGallery([{ url: S.svgViewUrl, caption: t.rel + ' · saved ' + when + ' (the file itself, as it is right now)' }], 0);
+    } catch (e) { toast('Could not open the tracing file: ' + e.message); }
   }
   // 1.1.25: look at the file yourself in Inkscape, and tell Claude Code if you changed it
   function inkscapeCheck(w) {
@@ -1561,6 +1619,7 @@
       } catch (e) { toast('Could not write to the inbox: ' + e.message); }
       render();
     },
+    viewSvg: function () { viewTracingFile(); },
     attachPick: function () { const f = $('#attachFile'); if (f) f.click(); },
     attachDel: function (el) { const a = S.attach || []; const x = a.splice(+el.dataset.k, 1)[0]; if (x) try { URL.revokeObjectURL(x.url); } catch (e) {} render(); },
     copyWakeNow: function () { copy($('#wakeNow').textContent, 'Copied: paste it in Claude Code'); },

@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.32",
+  "app_version": "1.1.33",
   "playbook_version": "2026-12-03zd",
   "toolkit_version": "2026-12-03d",
   "released": "2026-12-02",
   "playbook_md5": "ff8e14c0222b923270950c7f26f953f3",
   "toolkit_md5": "9d46caf7f94db4ef0bf7acbe1fbebc8b",
   "changes": [
+    "App 1.1.33: a 'View the tracing file' button shows the saved SVG itself, with its name and save time, so you always see exactly what's in the file.",
     "App 1.1.32: review pictures reload whenever Claude Code updates, so a picture it re-renders under the same name shows the new version.",
     "App 1.1.31: yellow tips disappear from steps you've answered or approved and from finished steps.",
     "App 1.1.30: fixed playbook versions with two letters (like 2026-12-03zd) being read as one letter, which stopped course folders getting the newest playbook.",
