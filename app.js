@@ -301,7 +301,10 @@
       if (el.type === 'checkbox' || el.type === 'radio' || el.type === 'file') return;
       if (el.value) keep[el.id] = el.value;
     });
+    const openD = Array.from(document.querySelectorAll('#view details[open][id]')).map(function (d) { return d.id; });
+    S._trayN = 0;
     $('#view').innerHTML = fn();
+    openD.forEach(function (id) { const d = document.getElementById(id); if (d) d.open = true; });
     Object.keys(keep).forEach(function (id) {
       const el = document.getElementById(id);
       if (el && !el.value) el.value = keep[id];
@@ -454,7 +457,8 @@
         '<code class="reply" id="wakeLine">' + esc(WAKE_LINE) + '</code></div><div class="row"><button type="button" class="btn warn" data-act="copyWake">Copy wake line</button></div></section>';
     }
     // waiting banner
-    let w = st && st.waiting && (st.waiting.title || st.waiting.reply) ? st.waiting : null;
+    let w = st && st.waiting && (st.waiting.title || st.waiting.reply || st.waiting.question || st.waiting.text || (Array.isArray(st.waiting.options) && st.waiting.options.length)) ? st.waiting : null;
+    if (w && !w.title) w = Object.assign({}, w, { title: w.question || w.text || 'Claude Code has a question' });
     // fallback: Claude Code only wrote a report saying it waits; show it whole, with View pictures when it mentions pictures
     if (!w && S.outbox[0] && S.outbox[0].waiting) w = { title: S.outbox[0].title, detail: S.outbox[0].body.slice(0, 3000), fromOutbox: true, picsHint: /picture|ROUGH_|View pictures/i.test(S.outbox[0].body) };
     if (w && w.where === 'claude') {
@@ -490,7 +494,7 @@
             return '<button type="button" class="opt' + (o.rec ? ' rec' : '') + '" data-act="answerWait" data-k="' + k + '"><b>' + esc(o.label) + (o.rec ? ' (recommended)' : '') + '</b>' + (o.why ? '<span>' + esc(o.why) + '</span>' : '') + '</button>';
           }).join('') + '</div>' : '') +
           (w.reply ? '<code class="reply" id="waitReply">' + esc(w.reply) + '</code>' : '') +
-          '<label class="field" style="flex:none;max-width:640px"><span>' + (opts.length || w.reply ? 'Or answer in your own words' : 'Your answer') + '</span><textarea id="waitAnswer" rows="2" placeholder="Type your answer; it goes straight to Claude Code"></textarea></label>' +
+          '<label class="field" style="flex:none;max-width:640px"><span>' + (opts.length || w.reply ? 'Or answer in your own words' : 'Your answer') + '</span><textarea id="waitAnswer" rows="2" placeholder="Type your answer; it goes straight to Claude Code"></textarea></label>' + attachTray() +
           '<div class="row"><button type="button" class="btn primary" data-act="answerWaitText">Send answer</button></div>') +
         '</div><div class="row">' +
         ((w.phase != null && w.step != null) || (w.pictures && w.pictures.length) || w.picsHint ? '<button type="button" class="btn" data-act="viewWaitPics">View pictures</button>' : '') +
@@ -788,7 +792,21 @@
   function messagePanel() {
     return '<section class="panel"><h2>Message Claude Code</h2>' +
       '<label class="field" style="flex:none"><span>Answer a question or tell it what to do. It goes to Claude Code\'s inbox.</span><textarea id="msgBox" rows="3" placeholder="e.g. Yes, use the lake photos from hole 7 for the reeds."></textarea></label>' +
-      '<div class="row"><button type="button" class="btn primary" data-act="sendMsg">Send</button></div>' + receiptLine() + '</section>';
+      attachTray() + '<div class="row"><button type="button" class="btn primary" data-act="sendMsg">Send</button></div>' + receiptLine() + '</section>';
+  }
+  // 1.1.15: attach or paste pictures to send with the next message or answer
+  function attachTray() {
+    const a = S.attach || [];
+    return '<div class="attach">' +
+      (a.length ? '<div class="thumbs">' + a.map(function (x, k) { return '<span class="thumb"><img src="' + x.url + '" alt="Picture ' + (k + 1) + '"><button type="button" class="x" data-act="attachDel" data-k="' + k + '" aria-label="Remove picture">×</button></span>'; }).join('') + '</div><div class="mute small">' + a.length + ' picture' + (a.length > 1 ? 's' : '') + ' will go with what you send next.</div>' : '') +
+      '<div class="row" style="gap:8px;align-items:center"><button type="button" class="btn small" data-act="attachPick">📎 Attach picture</button><span class="mute small">or click in the box and paste (Ctrl+V)</span></div>' +
+      '<input type="file" id="attachFile" accept="image/*" multiple hidden>' +
+      '<details class="small" id="howFix' + (S._trayN = (S._trayN || 0) + 1) + '"><summary>How to show Claude Code what to fix</summary><ol class="howto small" style="margin:6px 0 0">' +
+      '<li>Press <b>Windows+Shift+S</b> and drag a box round the area (a picture in the app, Inkscape, Unity, GSPro…).</li>' +
+      '<li>Open <b>Paint</b> and press <b>Ctrl+V</b>.</li>' +
+      '<li>Pick the <b>pencil or brush</b> and a bright colour, and draw on what needs fixing: circle it, draw the right edge, add an arrow or a word.</li>' +
+      '<li>Press <b>Ctrl+A</b> then <b>Ctrl+C</b> to copy the marked-up picture.</li>' +
+      '<li>Click in the message or answer box here, press <b>Ctrl+V</b>, write a line about it and send.</li></ol></details></div>';
   }
   // 1.1.9: shows whether Claude Code has picked up the last thing you sent (from anywhere in the app)
   function inboxSeen(n) {
@@ -1049,6 +1067,20 @@
     const cDir = await courseDir(c, false);
     const cur = (await readText(cDir, 'HELPER_INBOX.md')) || '';
     const n = CB.nextInboxNumber(cur);
+    // 1.1.15: pictures the builder attached or pasted go with whatever they send next
+    if (S.attach && S.attach.length) {
+      const names = [];
+      for (let k = 0; k < S.attach.length; k++) {
+        const a = S.attach[k];
+        const ext = (a.blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace(/[^a-z0-9]/gi, '');
+        const name = 'inbox_pictures/inbox_' + n + '_' + (k + 1) + '.' + ext;
+        await writeFile(cDir, name, a.blob);
+        names.push(name);
+      }
+      body += '\n\nPictures from the builder (open and look at each one before you answer; marks drawn on them show what to fix): ' + names.join(', ');
+      S.attach.forEach(function (a) { try { URL.revokeObjectURL(a.url); } catch (e) {} });
+      S.attach = [];
+    }
     await appendFile(cDir, 'HELPER_INBOX.md', CB.inboxItem(n, title, body));
     ls.set('lastSent_' + c.id, { n: n, title: title, at: Date.now() });
     fastPoll();
@@ -1464,6 +1496,8 @@
       render();
     },
     copyResume: function () { copy($('#resumeLine').textContent, 'Resume line copied'); },
+    attachPick: function () { const f = $('#attachFile'); if (f) f.click(); },
+    attachDel: function (el) { const a = S.attach || []; const x = a.splice(+el.dataset.k, 1)[0]; if (x) try { URL.revokeObjectURL(x.url); } catch (e) {} render(); },
     copyWakeNow: function () { copy($('#wakeNow').textContent, 'Copied: paste it in Claude Code'); },
     copyWake: function () { copy($('#wakeLine').textContent, 'Wake line copied'); },
     sendMsg: async function () {
@@ -1595,6 +1629,21 @@
     else if (el.dataset.act === 'appApprovals') actions.appApprovals(el);
     else if (el.dataset.act === 'helperToggle') actions.helperToggle(el);
     else if (el.dataset.act === 'autoUpdate') { actions.mode({ value: el.checked ? 'auto' : 'ask' }); render(); }
+    else if (el.id === 'attachFile') { addPictures(Array.from(el.files || [])); el.value = ''; }
+  });
+  function addPictures(files) {
+    const imgs = files.filter(function (f) { return f && /^image\//.test(f.type); });
+    if (!imgs.length) return false;
+    S.attach = S.attach || [];
+    imgs.slice(0, 10 - S.attach.length).forEach(function (f) { S.attach.push({ blob: f, url: URL.createObjectURL(f) }); });
+    toast(S.attach.length + ' picture' + (S.attach.length > 1 ? 's' : '') + ' ready to send.');
+    render();
+    return true;
+  }
+  document.addEventListener('paste', function (ev) {
+    if (S.view !== 'dash' || !ev.clipboardData) return;
+    const files = Array.from(ev.clipboardData.items || []).filter(function (i) { return i.kind === 'file'; }).map(function (i) { return i.getAsFile(); });
+    if (addPictures(files)) ev.preventDefault();
   });
   document.addEventListener('input', function (ev) {
     const el = ev.target;

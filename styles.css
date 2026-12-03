@@ -158,3 +158,4 @@ ol.howto{margin:0;padding-left:20px;color:var(--soft);line-height:1.7}
 
 .receipt{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;color:var(--mute,#9aa)}.receipt.ok{color:var(--green2)}.receipt.late{color:#e0b050}
 .bgwarn{margin:8px 0;padding:10px 12px;border:1px solid #c9a23a;border-radius:8px;background:rgba(201,162,58,.12);color:#f0d68a;font-size:13px;line-height:1.5}
+.attach{margin:8px 0;display:flex;flex-direction:column;gap:6px}.attach .thumbs{display:flex;flex-wrap:wrap;gap:8px}.attach .thumb{position:relative}.attach .thumb img{width:96px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--line,#2c3a33)}.attach .thumb .x{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:0;background:#c0392b;color:#fff;cursor:pointer;line-height:20px;padding:0}.attach summary{cursor:pointer;color:var(--green2,#7fd49b)}.btn.small{padding:6px 10px;font-size:13px}
