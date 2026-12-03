@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.53'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.54'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -537,7 +537,7 @@
         h += '<section class="banner sent slim" aria-label="Sent"><div class="msg"><div class="soft"><b>✓ Sent' + (S.answeredText ? ': "' + esc(String(S.answeredText).slice(0, 120)) + '"' : '') + '.</b> Claude Code is on it; nothing else to do here.</div></div></section>';
       } else
       h += '<section class="banner' + (answered ? ' sent' : '') + '" aria-label="Waiting for you"><div class="msg"><div class="kicker">' + (answered ? '✓ Sent' : 'Waiting for you') + '</div><div class="title">' + esc(w.title || 'Claude Code needs you') + '</div>' +
-        (answered ? '' : (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') + stalePicsNote(w) + notesFolderNote() + helperCard(w.helper) + (/^what i fixed/i.test(w.title || '') || w.file || (w.open_in && /inkscape/i.test(w.open_in.app || '')) || /inkscape|\.svg/i.test((w.title || '') + ' ' + (w.detail || '')) ? inkscapeCheck(w) : openInCheck(w)) + (/^what i fixed/i.test(w.title || '') ? fixExtras(w) : '') + (/^what i fixed/i.test(w.title || '') ? '<div class="bgwarn">Check every fix in the pictures. If they\'re all right, click <b>Looks right</b>. If anything else needs changing, put <b>all</b> of it in one answer below (attach marked-up pictures), so Claude Code fixes everything in one go and leaves the fixes you\'ve approved alone.</div>' : '')) +
+        (answered ? '' : (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') + stalePicsNote(w) + notesFolderNote() + helperCard(w.helper) + lookYourself(w) + (/^what i fixed/i.test(w.title || '') ? fixExtras(w) : '') + (/^what i fixed/i.test(w.title || '') ? '<div class="bgwarn">Check every fix in the pictures. If they\'re all right, click <b>Looks right</b>. If anything else needs changing, put <b>all</b> of it in one answer below (attach marked-up pictures), so Claude Code fixes everything in one go and leaves the fixes you\'ve approved alone.</div>' : '')) +
         (answered ? '<div class="soft"><b>Sent' + (S.answeredText ? ': "' + esc(String(S.answeredText).slice(0, 120)) + '"' : '') + '.</b> Claude Code picks it up from its inbox within a minute; nothing else to do here.</div>' :
           (opts.length ? '<div class="choices">' + opts.map(function (o, k) {
             // 1.1.41: on a "What I fixed" review, say plainly that Looks right finishes the step and moves on
@@ -978,6 +978,28 @@
       (editing ? '<div class="bgwarn">✏️ <b>You\'re editing the file.</b> Open it in Inkscape (steps under "Look at it yourself in Inkscape"), make your changes, press <b>Ctrl+S</b>, <b>close Inkscape</b>, then click: <button type="button" class="btn small" data-act="inkFixed">I fixed issues and saved it</button></div>' : '');
   }
   // 1.1.25: look at the file yourself in Inkscape, and tell Claude Code if you changed it
+  // 1.1.54: which program a review is about: open_in first, then the file type, then the title (never words further down the text)
+  function reviewProgram(w) {
+    if (w.open_in && w.open_in.app) return w.open_in.app;
+    const f = String(w.file || '');
+    if (/\.svg$/i.test(f)) return 'Inkscape';
+    if (/\.blend$/i.test(f)) return 'Blender';
+    if (/\.unity$/i.test(f)) return 'Unity';
+    const t = String(w.title || '');
+    if (/unity/i.test(t)) return 'Unity';
+    if (/blender|\.blend/i.test(t)) return 'Blender';
+    if (/greenkeeper/i.test(t)) return 'GreenKeeper';
+    if (/arborist/i.test(t)) return 'Arborist';
+    if (/inkscape|\.svg|tracing file|svg/i.test(t)) return 'Inkscape';
+    if (/^what i fixed/i.test(t) && S.status && +S.status.phase_current === 3) return 'Inkscape';
+    return '';
+  }
+  function lookYourself(w) {
+    const p = reviewProgram(w);
+    if (!p) return '';
+    if (/inkscape/i.test(p)) return inkscapeCheck(w);
+    return openInCheck(Object.assign({}, w, { open_in: Object.assign({ app: p }, w.open_in || {}) }));
+  }
   // 1.1.51: any review can say which program to look in (open_in: {app, file}); quick look, close without saving, Looks good
   function openInCheck(w) {
     const o = w && w.open_in; if (!o || !o.app) return '';
