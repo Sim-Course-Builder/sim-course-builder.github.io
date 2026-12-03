@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.67",
-  "playbook_version": "2026-12-03zz",
+  "app_version": "1.1.68",
+  "playbook_version": "2026-12-03zza",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "466d6c5df3dd7a2c3d2ccbc321eb5fbd",
+  "playbook_md5": "e9a3f81ece8d2edeb5729df916fad966",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.1.68 / playbook zza: Claude does the Unity terrain export, the import into Blender and conforming by script (OPCD's own tools, run headless); you just look at the pictures.",
     "App 1.1.67: if Claude Code lists only part of a phase, the rest of the phase's steps show underneath as 'Still to come', and Claude Code is told to always list the whole phase.",
     "App 1.1.66: Phase 4 starts with Claude exporting the Unity terrain by script and checking the returned .blend; the OPCD web app and SVG Jobs videos moved to your Phase 3 submission step, where that work happens.",
     "Playbook zz: overlapping shapes of the same surface (Concrete paths, plazas, pads, roads) are joined into one before every SVG Jobs upload, and the scripts that build them join them as they go.",

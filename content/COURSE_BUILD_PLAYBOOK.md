@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-03zz** · Dec 2, 2026
+**Version 2026-12-03zza** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -665,6 +665,8 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
 ## Phase 4: Blender course build
 
 **What you'll do:** finish every shape, lake, bunker, building and detail in one Blender file, then export once.
+
+**Claude does the setup by script (golden rule 47), not you:** the OPCD videos show these steps done by hand; Claude does them by script and you only look at the pictures. (1) **Unity terrain export:** a Unity editor script runs OPCD's own terrain export (call its menu command with `EditorApplication.ExecuteMenuItem`, or its export method, in `-batchmode` with Unity closed), so the OBJ is exactly what the "Exporting Your Unity Terrain(s) (V4)" video produces, into the Blender folder; do the outer terrain the same way. (2) **Import and conform:** Blender runs headless (`blender -b file.blend --python script.py`) with the OPCD add-on enabled; the script calls the OPCD operators themselves (Terrain Manager > Import Terrain OBJ, Add Outerplot Mesh, Conform Meshes > All > Conform to Terrain), with a context override where an operator needs one, checks the result (the mesh is named exactly Terrain, every course mesh got heights, no mesh left flat at 0), hides Terrain afterwards and saves a new version (old one backed up). If an OPCD operator truly can't run headless, open Blender only for that operator, set `using` with the reason, and close it again. Then show the builder top-down and low-angle renders, with `open_in` Blender for a look.
 
 **OPCD videos**
 
