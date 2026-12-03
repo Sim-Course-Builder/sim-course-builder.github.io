@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.61'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.62'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -731,7 +731,7 @@
     if (fixIdx >= 0 && subIdx >= 0 && marks[pk + '-' + subIdx]) { delete marks[pk + '-' + subIdx]; delete marks[pk + '-' + subIdx + '#sig']; ls.set(marksKey(), marks); }
     const rowsArr = steps.map(function (s, j) {
       const key = pk + '-' + j;
-      if (j === subIdx) s = Object.assign({}, s, { status: 'todo', tip: 'Reopened: SVG Jobs found an error. Upload the new file once the fix above is done.' });
+      if (j === subIdx) s = Object.assign({}, s, { status: 'todo', tip: '' });
       let m = marks[key];
       if ((m === 'approved' || m === 'answered' || m === 'changes' || m === 'sent' || m === 'told') && marks[key + '#sig'] != null && marks[key + '#sig'] !== stepSig(s)) m = undefined;
       const isVoid = m === 'void' || m === 'skip' || s.status === 'skipped';
@@ -789,18 +789,20 @@
         else if (j === nextIdx) flow = 'Up next · Claude Code starts this automatically.';
         else flow = 'Claude Code does this after the steps above.';
       } else if (mine && !isVoid && !isDone && !sent && (j === nextIdx || isNow)) flow = 'Your turn: Claude Code is waiting for you. Do this, then click I did this.';
+      const waitFix = j === subIdx;
+      if (waitFix) { flow = 'Waiting for the fix above. When Claude Code finishes, this step opens again with the new file to upload.'; note = ''; }
       if (flow && !note) note = flow;
-      const mainBtn = isVoid ? '<button type="button" class="btn" disabled>' + (m === 'skip' || s.status === 'skipped' ? 'Skipped' : 'Cancelled') + '</button>' :
+      const mainBtn = waitFix ? '<button type="button" class="btn" disabled>Waiting for the fix</button>' : isVoid ? '<button type="button" class="btn" disabled>' + (m === 'skip' || s.status === 'skipped' ? 'Skipped' : 'Cancelled') + '</button>' :
         isDone ? '<button type="button" class="btn done" disabled>Done</button>' :
         mine ? '<button type="button" class="btn ' + (sent ? 'done' : 'ghost-orange') + '" data-act="did" data-p="' + pk + '" data-j="' + j + '">' + (sent ? '✓ Done' : 'I did this') + '</button>' :
         working ? '<button type="button" class="btn sm working" disabled><span class="pulse"></span>' + (s.background ? 'In the background…' : 'Working…') + '</button>' :
         '<button type="button" class="btn sm' + (sent ? ' done' : '') + '" data-act="send" data-p="' + pk + '" data-j="' + j + '" title="Only needed to skip ahead, redo something, or nudge Claude Code">' + (sent ? 'Sent' : 'Start it now') + '</button>';
-      const rejBtn = (mine && !isVoid && /svg\s*jobs|lidar tool/i.test(s.text || '') && !isDone) ? '<button type="button" class="btn ghost-red" data-act="sendReject" data-p="' + pk + '" data-j="' + j + '" title="SVG Jobs (or the Lidar Tool) sent back an error">⚠ It found an error</button>' : '';
+      const rejBtn = (mine && !waitFix && !isVoid && /svg\s*jobs|lidar tool/i.test(s.text || '') && !isDone) ? '<button type="button" class="btn ghost-red" data-act="sendReject" data-p="' + pk + '" data-j="' + j + '" title="SVG Jobs (or the Lidar Tool) sent back an error">⚠ It found an error</button>' : '';
       const skipBtn = (s.optional && !isDone && !isVoid && !sent) ? '<button type="button" class="btn sm" data-act="skip" data-p="' + pk + '" data-j="' + j + '">' + esc(s.skipLabel || 'Skip: not on my course') + '</button>' : '';
       const redoBtn = isDone ? (S.redoSent[key] ? '<button type="button" class="btn sm done" disabled>Redo requested</button>' : '<button type="button" class="btn sm" data-act="openRedo" data-p="' + pk + '" data-j="' + j + '" title="Go back and redo this step; Claude Code works out what else has to be redone after it">Redo this step</button>') : '';
-      const cancelBtn = (isDone || (mine && sent)) ? '' : '<button type="button" class="btn ' + (isVoid ? '' : 'ghost-red') + (mine ? '' : ' sm') + '" data-act="void" data-p="' + pk + '" data-j="' + j + '">' + (isVoid ? 'Restore' : 'Cancel') + '</button>';
+      const cancelBtn = (isDone || waitFix || (mine && sent)) ? '' : '<button type="button" class="btn ' + (isVoid ? '' : 'ghost-red') + (mine ? '' : ' sm') + '" data-act="void" data-p="' + pk + '" data-j="' + j + '">' + (isVoid ? 'Restore' : 'Cancel') + '</button>';
       const doneLook = isDone || (mine && sent);
-      const yourTurn = mine && !isVoid && !isDone && !sent && (j === nextIdx || isNow);
+      const yourTurn = !waitFix && mine && !isVoid && !isDone && !sent && (j === nextIdx || isNow);
       return '<div class="step' + (isVoid ? ' void' : '') + (working ? ' active' : '') + (yourTurn ? ' yourturn' : '') + '"' + (working || yourTurn ? ' id="current-step"' : '') + '><span class="mark sm ' + (isVoid ? 'void' : doneLook ? 'done' : isNow ? 'now' : '') + '">' + (isVoid ? '–' : doneLook ? '✓' : isNow ? (working ? '<span class="pulse"></span>' : '!') : '') + '</span>' +
         '<div class="body"><div class="txt">' + esc(s.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(s.who) + '">' + esc(s.who) + '</span>' + howtoLink(s, pk) + aboutLink(s, key) +
         (!mine && !isVoid ? '<button type="button" class="linkbtn" data-act="openNote" data-p="' + pk + '" data-j="' + j + '">' + (isDone ? 'Something\'s wrong?' : 'Add a note for Claude Code') + '</button>' : '') + '</div>' + aboutBox(s, key) + stepVideoLinks(s, p) + (isDone || m === 'answered' || m === 'approved' ? '' : stepTip(s)) +
