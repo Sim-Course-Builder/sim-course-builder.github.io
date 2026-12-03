@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.42'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.43'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -924,12 +924,14 @@
     if (!qs.length) return '';
     S._qs = qs;
     return '<div class="qform">' + qs.map(function (q, i) {
-      return '<fieldset class="q"><legend>' + (i + 1) + '. ' + esc(q.text || q.title) + '</legend>' + (q.picture ? '<span class="mute small">Picture: ' + esc(q.picture) + '</span>' : '') +
+      const qt = String(q.text || q.title).replace(/^\s*\d+[.)]\s*/, '');
+      const pic = S.stepPics['q-' + i] && S.stepPics['q-' + i][0];
+      return '<fieldset class="q"><legend>' + (i + 1) + '. ' + esc(qt) + '</legend><div class="qrow"><div class="qopts">' +
         q.options.map(function (o, k) {
           const lab = typeof o === 'string' ? o : (o.label || o.text || '');
           const rec = typeof o === 'object' && o && o.recommended;
           return '<label class="qopt"><input type="radio" name="q' + i + '" value="' + k + '"' + (rec ? ' checked' : '') + '> ' + esc(lab) + (rec ? ' <span class="mute small">(recommended)</span>' : '') + '</label>';
-        }).join('') + '</fieldset>';
+        }).join('') + '</div>' + (pic ? '<button type="button" class="qpic" data-act="qPic" data-i="' + i + '" title="Click to see it bigger"><img src="' + pic.url + '" alt="Picture for item ' + (i + 1) + '"></button>' : (q.picture ? '<span class="mute small">Picture not found: ' + esc(q.picture) + '</span>' : '')) + '</div></fieldset>';
     }).join('') + '<div class="row"><button type="button" class="btn primary" data-act="sendQuestions">Send all answers</button><span class="mute small">Recommended answers are already ticked; change any you like. Add notes in the box below.</span></div></div>';
   }
   function nextStepName(w) {
@@ -1169,6 +1171,8 @@
       if (Array.isArray(steps)) steps.forEach(function (x, j) { if (Array.isArray(x.pictures) && x.pictures.length) want[pk + '-' + j] = x.pictures; });
     });
     if (st && st.waiting && Array.isArray(st.waiting.pictures) && st.waiting.pictures.length) want.waiting = st.waiting.pictures;
+    // 1.1.43: each question's own picture (waiting.questions[i].picture)
+    if (st && st.waiting && Array.isArray(st.waiting.questions)) st.waiting.questions.forEach(function (q, i) { if (q && q.picture) want['q-' + i] = [q.picture]; });
     // 1.1.32: re-read the pictures whenever Claude Code updates its status, so a picture re-rendered under the same name shows the new version
     const sig = JSON.stringify(want) + '|' + ((st && st.updated) || '') + '|' + (S.lastActivity || 0);
     if (sig === loadStepPictures._sig) return;
@@ -1693,6 +1697,13 @@
       render();
     },
     copyResume: function () { copy($('#resumeLine').textContent, 'Resume line copied'); },
+    qPic: function (el) {
+      const qs = S._qs || [];
+      const list = [];
+      let start = 0;
+      qs.forEach(function (q, i) { const p = S.stepPics['q-' + i] && S.stepPics['q-' + i][0]; if (p) { if (i === +el.dataset.i) start = list.length; list.push({ url: p.url, caption: (i + 1) + '. ' + String(q.text || q.title).replace(/^\s*\d+[.)]\s*/, ''), mtime: p.mtime }); } });
+      openGallery(list, start);
+    },
     sendQuestions: function () {
       const qs = S._qs || [];
       const lines = qs.map(function (q, i) {
