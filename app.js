@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.30'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.31'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -727,7 +727,7 @@
         const chip = isFeedback ? (live ? '<span class="who You">Your turn</span>' : '') : '<span class="who You">Ready for your review</span>';
         if (isFeedback && !note && !live) note = 'Comes after the steps above.';
         return '<div class="step' + (live ? ' review' : '') + '"><span class="mark sm' + (live ? ' review' : '') + '">' + (live ? '?' : '') + '</span>' +
-          '<div class="body"><div class="txt">' + esc(s.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(s.who) + '">' + esc(s.who) + '</span>' + chip + howtoLink(s, pk) + aboutLink(s, key) + '</div>' + aboutBox(s, key) + stepVideoLinks(s, p) + stepTip(s) +
+          '<div class="body"><div class="txt">' + esc(s.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(s.who) + '">' + esc(s.who) + '</span>' + chip + howtoLink(s, pk) + aboutLink(s, key) + '</div>' + aboutBox(s, key) + stepVideoLinks(s, p) + (isDone || m === 'answered' || m === 'approved' ? '' : stepTip(s)) +
           (note ? '<div class="note' + (note === 'Comes after the steps above.' ? ' flow' : '') + '">' + esc(note) + '</div>' : '') +
           (open ? '<label class="field" style="flex:none"><span>' + (isFeedback ? 'What should Claude Code change?' : 'What needs changing?') + '</span><textarea id="chg-' + key + '" rows="3" placeholder="' + esc(fb.ph || 'e.g. Hole 4: the left greenside bunker should be bigger, like photo H04_green.jpg') + '"></textarea></label>' +
             '<div class="row"><button type="button" class="btn warn" data-act="sendChanges" data-p="' + pk + '" data-j="' + j + '">Send to Claude Code</button><button type="button" class="btn" data-act="closeChanges">Back</button></div>' : '') +
@@ -757,7 +757,7 @@
       const yourTurn = mine && !isVoid && !isDone && !sent && (j === nextIdx || isNow);
       return '<div class="step' + (isVoid ? ' void' : '') + (working ? ' active' : '') + (yourTurn ? ' yourturn' : '') + '"' + (working || yourTurn ? ' id="current-step"' : '') + '><span class="mark sm ' + (isVoid ? 'void' : doneLook ? 'done' : isNow ? 'now' : '') + '">' + (isVoid ? '–' : doneLook ? '✓' : isNow ? (working ? '<span class="pulse"></span>' : '!') : '') + '</span>' +
         '<div class="body"><div class="txt">' + esc(s.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(s.who) + '">' + esc(s.who) + '</span>' + howtoLink(s, pk) + aboutLink(s, key) +
-        (!mine && !isVoid ? '<button type="button" class="linkbtn" data-act="openNote" data-p="' + pk + '" data-j="' + j + '">' + (isDone ? 'Something\'s wrong?' : 'Add a note for Claude Code') + '</button>' : '') + '</div>' + aboutBox(s, key) + stepVideoLinks(s, p) + stepTip(s) +
+        (!mine && !isVoid ? '<button type="button" class="linkbtn" data-act="openNote" data-p="' + pk + '" data-j="' + j + '">' + (isDone ? 'Something\'s wrong?' : 'Add a note for Claude Code') + '</button>' : '') + '</div>' + aboutBox(s, key) + stepVideoLinks(s, p) + (isDone || m === 'answered' || m === 'approved' ? '' : stepTip(s)) +
         (note ? '<div class="note' + (note === flow ? ' flow' : '') + '">' + esc(note) + '</div>' : '') +
         (S.noteOpen === key ? '<label class="field" style="flex:none"><span>' + (isDone ? 'What\'s wrong with this step?' : 'Your note for this step') + '</span><textarea id="note-' + key + '" rows="3" placeholder="' + (isDone ? 'e.g. The bridge on hole 7 is missing its railing; see photo H07_bridge.jpg' : 'e.g. Hole 7 has a wooden bridge by the green, see photo H07_bridge.jpg; the lake on 3 has no wall') + '"></textarea></label>' +
           '<div class="row"><button type="button" class="btn warn" data-act="sendNote" data-p="' + pk + '" data-j="' + j + '">Send to Claude Code</button><button type="button" class="btn" data-act="closeNote">Back</button></div>' : '') +
