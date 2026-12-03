@@ -1,11 +1,12 @@
 {
   "app_version": "1.1.23",
-  "playbook_version": "2026-12-03z",
+  "playbook_version": "2026-12-03za",
   "toolkit_version": "2026-12-03d",
   "released": "2026-12-02",
-  "playbook_md5": "15bc74452370eb80fe37d95d94aae0be",
+  "playbook_md5": "01869b23e2490d740306225f58e01b9a",
   "toolkit_md5": "9d46caf7f94db4ef0bf7acbe1fbebc8b",
   "changes": [
+    "Playbook za: pads, plazas and paths follow the satellite picture: merged, connected and gap-free where the paving is solid.",
     "App 1.1.23: after a fix, Claude Code waits for you to approve it or list everything else at once; approved fixes are never redone. The Send line shows which message Claude Code has read up to.",
     "App 1.1.22: while Claude Code is editing the Inkscape file (or Blender, Unity, GreenKeeper files), the app tells you not to open that program.",
     "App 1.1.21: no more false 'Claude Code looks stopped' warnings during long steps: the app counts any sign of activity, shows a gentle note after 15 minutes and the wake line only after 45, and Claude Code sends a heartbeat every 5 minutes.",
