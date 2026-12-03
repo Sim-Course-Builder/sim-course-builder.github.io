@@ -1,11 +1,13 @@
 {
-  "app_version": "1.1.8",
-  "playbook_version": "2026-12-02n",
+  "app_version": "1.1.9",
+  "playbook_version": "2026-12-02o",
   "toolkit_version": "2026-12-02c",
   "released": "2026-12-02",
-  "playbook_md5": "b624e362cbb2cc89c65f1d97004ca98a",
+  "playbook_md5": "e9b391fc73b14b7bc430f0089a64d034",
   "toolkit_md5": "dc36b110d049adfdbff151a9a3133b41",
   "changes": [
+    "App 1.1.9: under Send you see 'Sent… waiting for Claude Code', then '✓ Claude Code got it' once it picks up your message (a warning if it hasn't after 3 minutes). The app also opens the phase you're at, and background jobs from earlier phases show as one line.",
+    "Phase 3: Claude Code uses the SVG you made in Phase 2 step 1, and the existing map check now says exactly where to look (FairwayMapper entry, its OpenStreetMap ID, live data, feature count check).",
     "Start page: start a new course, pick up a course you started, or improve a finished one; plan and browser requirements; Read this first tips.",
     "Dashboard: answer Claude Code's questions with buttons or your own words, a helper card in plain words for every step you act on, Ask the helper, Take a break / Continue building, Redo this step, and 'Last update from Claude Code'.",
     "Phase 10 split into GSPro test and GreenKeeper (10, ending with playing it on your own PC) and Beta release (11: pre-beta checks, OPCD's Beta Submission Checklist, submitting, beta testing); submitting is up to you. Backups are now optional Phase 12.",
@@ -24,6 +26,7 @@
     "Playbook 2026-12-02m: Claude Code fixes a small imagery offset itself and shows you before/after.",
     "App 1.1.8 + playbook 2026-12-02n: faster replies (the app checks every 3 s after you send something; Claude Code checks the inbox every 5 s); the app looks for a newer playbook every 10 minutes instead of hourly.",
     "Helper switch: the Ask the helper box has an on/off switch; when on (the default) a helper agent stays running beside Claude Code and answers within seconds.",
-    "Toolkit 2026-12-02c: the full toolkit again, with the Arborist file tools (Claude writes trees straight into the Arborist file) and the Google Earth capture scripts."
+    "Toolkit 2026-12-02c: the full toolkit again, with the Arborist file tools (Claude writes trees straight into the Arborist file) and the Google Earth capture scripts.",
+    "App 1.1.9: answering the red box also ticks the step of yours it was about."
   ]
 }
