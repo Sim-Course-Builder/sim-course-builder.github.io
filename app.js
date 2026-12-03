@@ -514,7 +514,7 @@
         h += '<section class="banner sent slim" aria-label="Sent"><div class="msg"><div class="soft"><b>✓ Sent' + (S.answeredText ? ': "' + esc(String(S.answeredText).slice(0, 120)) + '"' : '') + '.</b> Claude Code is on it; nothing else to do here.</div></div></section>';
       } else
       h += '<section class="banner' + (answered ? ' sent' : '') + '" aria-label="Waiting for you"><div class="msg"><div class="kicker">' + (answered ? '✓ Sent' : 'Waiting for you') + '</div><div class="title">' + esc(w.title || 'Claude Code needs you') + '</div>' +
-        (answered ? '' : (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') + helperCard(w.helper)) +
+        (answered ? '' : (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') + helperCard(w.helper) + (/^what i fixed/i.test(w.title || '') ? '<div class="bgwarn">Check every fix in the pictures. If they\'re all right, click <b>Looks right</b>. If anything else needs changing, put <b>all</b> of it in one answer below (attach marked-up pictures), so Claude Code fixes everything in one go and leaves the fixes you\'ve approved alone.</div>' : '')) +
         (answered ? '<div class="soft"><b>Sent' + (S.answeredText ? ': "' + esc(String(S.answeredText).slice(0, 120)) + '"' : '') + '.</b> Claude Code picks it up from its inbox within a minute; nothing else to do here.</div>' :
           (opts.length ? '<div class="choices">' + opts.map(function (o, k) {
             return '<button type="button" class="opt' + (o.rec ? ' rec' : '') + '" data-act="answerWait" data-k="' + k + '"><b>' + esc(o.label) + (o.rec ? ' (recommended)' : '') + '</b>' + (o.why ? '<span>' + esc(o.why) + '</span>' : '') + '</button>';
@@ -852,7 +852,8 @@
     if (!inboxSeen(L.n) && S.status && S.status.state === 'paused') return '<div class="receipt late">' + (ls.get('resumeAt:' + (c.id || '-'), 0) > L.at - 600000 ? 'Claude Code is waking up (up to 5 minutes); it reads this as soon as it starts again.' : 'Claude Code is on a break, so it won\'t read this until you click <b>Continue building</b> at the top of the page.') + '</div>';
     if (inboxSeen(L.n)) return '<div class="receipt ok">✓ Claude Code got it. ' + what + ' (inbox ' + L.n + ') was picked up.</div>';
     const busy = S.status && S.status.state !== 'waiting' && S.status.state !== 'idle' && S.status.state !== 'paused';
-    if (busy && min < 30) return '<div class="receipt"><span class="pulse"></span> Sent (inbox ' + L.n + '). Claude Code is working and will read your message when it finishes what it\'s doing.</div>';
+    const seenN = S.status && S.status.inbox_seen != null ? +S.status.inbox_seen : null;
+    if (busy && min < 30) return '<div class="receipt"><span class="pulse"></span> Sent (inbox ' + L.n + '). Claude Code is working' + (seenN ? ' (it has read up to inbox ' + seenN + '; the numbers in between include the app\'s own notes)' : '') + ' and will read your message at its next check.</div>';
     if (min >= 3) return '<div class="receipt late">' + what + ' (inbox ' + L.n + ') hasn\'t been picked up yet (' + min + ' min). Claude Code may be in the middle of a long step, or its chat has stopped. Recommended: look at Claude Code\'s window; if it\'s idle, type "check the inbox" there.</div>';
     return '<div class="receipt"><span class="pulse"></span> Sent (inbox ' + L.n + '). Waiting for Claude Code to pick it up…</div>';
   }
