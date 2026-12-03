@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.23",
-  "playbook_version": "2026-12-03zb",
+  "app_version": "1.1.24",
+  "playbook_version": "2026-12-03zc",
   "toolkit_version": "2026-12-03d",
   "released": "2026-12-02",
-  "playbook_md5": "a72eafcfe3c23da90ffbe48d211e8b23",
+  "playbook_md5": "c061717c9939c07d5d0c55408973c4b9",
   "toolkit_md5": "9d46caf7f94db4ef0bf7acbe1fbebc8b",
   "changes": [
+    "App 1.1.24 / playbook zc: golden rule 46 (fix rounds, approved work locked, messages read together, 5-minute checks, busy-file notes, no edge tracing by Claude) is kept in every course's CLAUDE.md, and new courses get it in their starter rules.",
     "Playbook zb: the deep rough is never pulled back in; it's carried out to nearby roads and boundaries.",
     "Playbook za: pads, plazas and paths follow the satellite picture: merged, connected and gap-free where the paving is solid.",
     "App 1.1.23: after a fix, Claude Code waits for you to approve it or list everything else at once; approved fixes are never redone. The Send line shows which message Claude Code has read up to.",
