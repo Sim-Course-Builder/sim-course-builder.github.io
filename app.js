@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.52'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.53'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -842,6 +842,7 @@
     const live = st.helper_live === true;
     return '<section class="panel"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Ask the helper</h2>' +
       '<label class="switch small"><input type="checkbox" data-act="helperToggle"' + (hOn ? ' checked' : '') + '> ' + (hOn ? (live ? '<span class="pulse"></span> Helper on' : 'Helper on (starting…)') : 'Helper off') + '</label></div>' +
+      '<div class="row" style="justify-content:space-between;align-items:center"><span class="small mute">Small questions: ' + (autoRecOn() ? 'Claude Code goes with its recommendation and tells you (change it any time)' : 'Claude Code waits for your answer on every question') + '</span><label class="switch small"><input type="checkbox" data-act="autoRecToggle"' + (autoRecOn() ? ' checked' : '') + '> Go with recommendations</label></div>' +
       '<p class="mute small" style="margin:0">' + (hOn ? 'A helper agent stays on beside Claude Code: it answers your questions here in plain words within seconds, explains every step you act on, and suggests the next move on long jobs, without stopping Claude Code\'s work.' : 'Turn the helper on to have a helper agent stay on beside Claude Code and answer here straight away. While it\'s off, questions still go to Claude Code, just more slowly.') + '</p>' +
       '<label class="field" style="flex:none"><textarea id="askBox" rows="2" placeholder="e.g. Which computer do I run the benchmark on? Is 72 a good score?"></textarea></label>' +
       '<div class="row"><button type="button" class="btn primary" data-act="askHelper">Ask</button></div>' +
@@ -849,6 +850,7 @@
         return '<div class="helper"><div class="small mute">' + esc(a.q || (a.check ? 'Check: ' + a.check : '')) + '</div><div style="white-space:pre-wrap">' + esc(a.a || '') + '</div></div>';
       }).join('') + '</div>' : '') + sugHtml + '</section>';
   }
+  function autoRecOn() { const v = ls.get('autoRec_' + ((S.current && S.current.id) || '-'), null); return v === null ? true : !!v; }
   function helperOn() { const v = ls.get('helperOn_' + ((S.current && S.current.id) || '-'), null); return v === null ? true : !!v; }
   function messagePanel() {
     return '<section class="panel"><h2>Message Claude Code</h2>' +
@@ -1866,6 +1868,15 @@
         await writeInbox('DISMISS ' + (g.id != null ? g.id : '') + ' - ' + String(g.text || '').slice(0, 60), 'From my dashboard: don\'t follow this helper suggestion: "' + (g.text || '') + '". Set its status to dismissed in helper_suggestions.');
         S.dismissed = S.dismissed || {}; S.dismissed[key] = true; render();
       } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+    },
+    autoRecToggle: async function (el) {
+      const on = !!el.checked;
+      ls.set('autoRec_' + ((S.current && S.current.id) || '-'), on);
+      try {
+        await writeInbox(on ? 'AUTO RECOMMEND ON' : 'AUTO RECOMMEND OFF', on ? 'From my dashboard: on small, low-risk questions, go with your recommended answer straight away instead of waiting, and tell me in a short report which answer you took and how to change it (golden rule 48). Big or permanent decisions, money, sign-ins, deletes, anything that redoes approved work and my own reviews still wait for me.' : 'From my dashboard: wait for my answer on every question, small ones too (golden rule 48 off).');
+        toast(on ? 'Claude Code will go with its recommendation on small questions.' : 'Claude Code will wait for you on every question.');
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+      render();
     },
     helperToggle: async function (el) {
       const on = !!el.checked;

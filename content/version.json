@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.52",
-  "playbook_version": "2026-12-03zs",
-  "toolkit_version": "2026-12-03d",
+  "app_version": "1.1.53",
+  "playbook_version": "2026-12-03zt",
+  "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "308b66c7455168a391177a0332df177b",
-  "toolkit_md5": "9d46caf7f94db4ef0bf7acbe1fbebc8b",
+  "playbook_md5": "fc1c2500d0afa1d2c965a88fc0e43a2b",
+  "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.1.53 / playbook zt / toolkit e: proven scripts kept and reused (first one: svg_nosat.py), a one-time allow list to stop most permission pop-ups, and a 'Go with recommendations' switch so small questions don't stop the build.",
     "App 1.1.52 / playbook zs: Claude puts the tracing PNG on the Unity terrain by script (terrain backed up first) and shows you views from above and low down; you just look and approve.",
     "App 1.1.51 / playbook zr: every step runs one quick loop: script it, check it, show you pictures (or how to open it in the program for a look), one answer, then straight on to the next step; looks are batched and long jobs run in the background.",
     "App 1.1.50 / playbook zq: script first in every phase (golden rule 47): Claude edits the SVG text, runs Blender headless and Unity by editor scripts, and opens a program only for you to look or when no script can do it; the app shows a note when it's working inside a program.",
