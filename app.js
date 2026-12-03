@@ -1060,6 +1060,7 @@
   async function checkCourseUpdate(force) {
     const c = S.current;
     if (!c || S.perm !== 'granted') return;
+    await syncStatusFormat(c);
     const latest = CB.playbookVersion(S.pb) || (S.bundle && S.bundle.playbook_version);
     if (!latest || !S.coursePbVersion) return;
     if (CB.compareVersions(S.coursePbVersion, latest) >= 0) {
@@ -1073,6 +1074,20 @@
       S.pendingUpdate = { from: S.coursePbVersion, to: latest, changes: (S.bundle && S.bundle.changes) || [] };
       renderUpdateBanner();
     }
+  }
+  // keep the course folder's BUILD_STATUS_FORMAT.md in step with the app (it changes with app updates, not only playbook updates)
+  async function syncStatusFormat(c) {
+    if (c.demo || syncStatusFormat._done === (c.id + '|' + ((S.bundle && S.bundle.app_version) || ''))) return;
+    try {
+      const cDir = await courseDir(c, false);
+      const fresh = await (await fetch('content/BUILD_STATUS_FORMAT.md?v=' + encodeURIComponent((S.bundle && S.bundle.app_version) || ''))).text();
+      const cur = await readText(cDir, 'BUILD_STATUS_FORMAT.md').catch(function () { return null; });
+      if (fresh && cur !== null && cur !== fresh) {
+        await writeFile(cDir, 'BUILD_STATUS_FORMAT.md', fresh);
+        await writeInbox('STATUS FORMAT UPDATED', 'The Course Builder app updated BUILD_STATUS_FORMAT.md in this folder (app ' + ((S.bundle && S.bundle.app_version) || '') + '). Read it again now and follow it from your next status update.');
+      }
+      syncStatusFormat._done = c.id + '|' + ((S.bundle && S.bundle.app_version) || '');
+    } catch (e) { /* not fatal */ }
   }
   function renderUpdateBanner() {
     const el = $('#updateBanner');
