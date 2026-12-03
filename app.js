@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.50'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.51'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -537,7 +537,7 @@
         h += '<section class="banner sent slim" aria-label="Sent"><div class="msg"><div class="soft"><b>✓ Sent' + (S.answeredText ? ': "' + esc(String(S.answeredText).slice(0, 120)) + '"' : '') + '.</b> Claude Code is on it; nothing else to do here.</div></div></section>';
       } else
       h += '<section class="banner' + (answered ? ' sent' : '') + '" aria-label="Waiting for you"><div class="msg"><div class="kicker">' + (answered ? '✓ Sent' : 'Waiting for you') + '</div><div class="title">' + esc(w.title || 'Claude Code needs you') + '</div>' +
-        (answered ? '' : (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') + stalePicsNote(w) + notesFolderNote() + helperCard(w.helper) + (/^what i fixed/i.test(w.title || '') || w.file || /inkscape|\.svg/i.test((w.title || '') + ' ' + (w.detail || '')) ? inkscapeCheck(w) : '') + (/^what i fixed/i.test(w.title || '') ? fixExtras(w) : '') + (/^what i fixed/i.test(w.title || '') ? '<div class="bgwarn">Check every fix in the pictures. If they\'re all right, click <b>Looks right</b>. If anything else needs changing, put <b>all</b> of it in one answer below (attach marked-up pictures), so Claude Code fixes everything in one go and leaves the fixes you\'ve approved alone.</div>' : '')) +
+        (answered ? '' : (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') + stalePicsNote(w) + notesFolderNote() + helperCard(w.helper) + (/^what i fixed/i.test(w.title || '') || w.file || (w.open_in && /inkscape/i.test(w.open_in.app || '')) || /inkscape|\.svg/i.test((w.title || '') + ' ' + (w.detail || '')) ? inkscapeCheck(w) : openInCheck(w)) + (/^what i fixed/i.test(w.title || '') ? fixExtras(w) : '') + (/^what i fixed/i.test(w.title || '') ? '<div class="bgwarn">Check every fix in the pictures. If they\'re all right, click <b>Looks right</b>. If anything else needs changing, put <b>all</b> of it in one answer below (attach marked-up pictures), so Claude Code fixes everything in one go and leaves the fixes you\'ve approved alone.</div>' : '')) +
         (answered ? '<div class="soft"><b>Sent' + (S.answeredText ? ': "' + esc(String(S.answeredText).slice(0, 120)) + '"' : '') + '.</b> Claude Code picks it up from its inbox within a minute; nothing else to do here.</div>' :
           (opts.length ? '<div class="choices">' + opts.map(function (o, k) {
             // 1.1.41: on a "What I fixed" review, say plainly that Looks right finishes the step and moves on
@@ -976,10 +976,21 @@
       (editing ? '<div class="bgwarn">✏️ <b>You\'re editing the file.</b> Open it in Inkscape (steps under "Look at it yourself in Inkscape"), make your changes, press <b>Ctrl+S</b>, <b>close Inkscape</b>, then click: <button type="button" class="btn small" data-act="inkFixed">I fixed issues and saved it</button></div>' : '');
   }
   // 1.1.25: look at the file yourself in Inkscape, and tell Claude Code if you changed it
+  // 1.1.51: any review can say which program to look in (open_in: {app, file}); quick look, close without saving, Looks good
+  function openInCheck(w) {
+    const o = w && w.open_in; if (!o || !o.app) return '';
+    const c = S.current || {};
+    let f = o.file || '';
+    if (f && !/^[A-Za-z]:\\/.test(f) && c.folderPath) f = c.folderPath.replace(/\\$/, '') + '\\' + f.replace(/\//g, '\\');
+    return '<details class="small inkcheck"><summary><b>Want to see it yourself? Open it in ' + esc(o.app) + '</b></summary><ol class="howto small" style="margin:6px 0">' +
+      '<li>Make sure Claude Code isn\'t editing it (no 🔒 note on this page).</li>' +
+      '<li>Open <b>' + esc(o.app) + '</b>' + (f ? ' and open <code>' + esc(f) + '</code>' : '') + (o.where ? ', then ' + esc(o.where) : '') + '.</li>' +
+      '<li>Look it over, then close it <b>without saving</b> and answer here. If it looks good, the next step starts straight away.</li></ol></details>';
+  }
   function inkscapeCheck(w) {
     const st = S.status || {};
     const c = S.current || {};
-    let f = w.file || st.svg_file || '';
+    let f = w.file || (w.open_in && w.open_in.file) || st.svg_file || '';
     if (f && !/^[A-Za-z]:\\/.test(f) && c.folderPath) f = c.folderPath.replace(/\\$/, '') + '\\' + f.replace(/\//g, '\\');
     return '<details class="small inkcheck" id="inkCheck"><summary><b>Look at it yourself in Inkscape</b> (and fix anything small)</summary><ol class="howto small" style="margin:6px 0">' +
       '<li>Make sure Claude Code isn\'t editing it (no 🔒 note on this page).</li>' +
