@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.40",
+  "app_version": "1.1.41",
   "playbook_version": "2026-12-03zh",
   "toolkit_version": "2026-12-03d",
   "released": "2026-12-02",
   "playbook_md5": "74063d231343da738da59e1a76832770",
   "toolkit_md5": "9d46caf7f94db4ef0bf7acbe1fbebc8b",
   "changes": [
+    "App 1.1.41: on a 'What I fixed' review the Looks right button says it finishes the step and names the next one.",
     "Playbook zh: for a shape you only described, Claude shows where it thinks it is before tracing it.",
     "Playbook zg: when you ask Claude to trace a specific shape it uses a careful method (full-resolution crop, edge from colour inside your marked area, smooth curve, before/after close-up for your OK).",
     "App 1.1.40: on a 'What I fixed' review you can approve and add more changes, or approve and edit the file yourself in Inkscape (Claude Code keeps off it until you say you've saved), without moving to the next step.",

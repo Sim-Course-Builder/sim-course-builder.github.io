@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.40'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.41'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -524,7 +524,10 @@
         (answered ? '' : (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') + stalePicsNote(w) + notesFolderNote() + helperCard(w.helper) + (/^what i fixed/i.test(w.title || '') || w.file || /inkscape|\.svg/i.test((w.title || '') + ' ' + (w.detail || '')) ? inkscapeCheck(w) : '') + (/^what i fixed/i.test(w.title || '') ? fixExtras(w) : '') + (/^what i fixed/i.test(w.title || '') ? '<div class="bgwarn">Check every fix in the pictures. If they\'re all right, click <b>Looks right</b>. If anything else needs changing, put <b>all</b> of it in one answer below (attach marked-up pictures), so Claude Code fixes everything in one go and leaves the fixes you\'ve approved alone.</div>' : '')) +
         (answered ? '<div class="soft"><b>Sent' + (S.answeredText ? ': "' + esc(String(S.answeredText).slice(0, 120)) + '"' : '') + '.</b> Claude Code picks it up from its inbox within a minute; nothing else to do here.</div>' :
           (opts.length ? '<div class="choices">' + opts.map(function (o, k) {
-            return '<button type="button" class="opt' + (o.rec ? ' rec' : '') + '" data-act="answerWait" data-k="' + k + '"><b>' + esc(o.label) + (o.rec ? ' (recommended)' : '') + '</b>' + (o.why ? '<span>' + esc(o.why) + '</span>' : '') + '</button>';
+            // 1.1.41: on a "What I fixed" review, say plainly that Looks right finishes the step and moves on
+            const fin = /^what i fixed/i.test(w.title || '') && /^looks right/i.test(o.label) ? nextStepName(w) : null;
+            const lab = fin !== null ? 'Looks right: finish this step and move on' : o.label;
+            return '<button type="button" class="opt' + (o.rec ? ' rec' : '') + '" data-act="answerWait" data-k="' + k + '"><b>' + esc(lab) + (o.rec ? ' (recommended)' : '') + '</b>' + (fin !== null ? '<span>' + (fin ? 'Next: ' + esc(fin) : 'Claude Code goes on to the next step') + (o.why ? ' · ' + esc(o.why) : '') + '</span>' : (o.why ? '<span>' + esc(o.why) + '</span>' : '')) + '</button>';
           }).join('') + '</div>' : '') +
           (w.reply ? '<code class="reply" id="waitReply">' + esc(w.reply) + '</code>' : '') +
           '<label class="field" style="flex:none;max-width:640px"><span>' + (opts.length || w.reply ? 'Or answer in your own words' : 'Your answer') + '</span><textarea id="waitAnswer" rows="2" placeholder="Type your answer; it goes straight to Claude Code"></textarea></label>' + attachTray() +
@@ -911,6 +914,15 @@
       const when = new Date(t.file.lastModified).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
       openGallery([{ url: S.svgViewUrl, caption: t.rel + ' · saved ' + when + ' (the file itself, as it is right now)' }], 0);
     } catch (e) { toast('Could not open the tracing file: ' + e.message); }
+  }
+  function nextStepName(w) {
+    const st = S.status || {};
+    const pk = w.phase != null ? +w.phase : +st.phase_current;
+    const ss = st.phases && st.phases[pk] && st.phases[pk].steps;
+    if (!Array.isArray(ss)) return '';
+    let j = w.step != null ? +w.step - 1 : ss.findIndex(function (x) { return x.status === 'review' || x.status === 'now'; });
+    for (let k = j + 1; k < ss.length; k++) if (ss[k] && ss[k].status !== 'done' && ss[k].status !== 'skipped') return ss[k].text || '';
+    return '';
   }
   // 1.1.40: approve the fixes but keep going (more changes, or edit the file yourself) without moving to the next step
   function fixExtras(w) {
