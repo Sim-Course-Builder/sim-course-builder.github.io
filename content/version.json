@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.21",
+  "app_version": "1.1.22",
   "playbook_version": "2026-12-03z",
   "toolkit_version": "2026-12-03d",
   "released": "2026-12-02",
   "playbook_md5": "15bc74452370eb80fe37d95d94aae0be",
   "toolkit_md5": "9d46caf7f94db4ef0bf7acbe1fbebc8b",
   "changes": [
+    "App 1.1.22: while Claude Code is editing the Inkscape file (or Blender, Unity, GreenKeeper files), the app tells you not to open that program.",
     "App 1.1.21: no more false 'Claude Code looks stopped' warnings during long steps: the app counts any sign of activity, shows a gentle note after 15 minutes and the wake line only after 45, and Claude Code sends a heartbeat every 5 minutes.",
     "Playbook z: buildings inside the course get a flat Concrete pad under their footprint.",
     "App 1.1.20 / playbook y: Claude Code reads all your new messages together, merges add-ons, and checks for messages during long jobs.",

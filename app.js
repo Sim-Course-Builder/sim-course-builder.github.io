@@ -452,6 +452,18 @@
     // stopped banner: status says "working" but hasn't changed for a while
     const lastAct = Math.max(S.lastActivity || 0, st && st.updated ? Date.parse(st.updated) || 0 : 0);
     const ageMin = lastAct ? (Date.now() - lastAct) / 60000 : 0;
+    // 1.1.22: Claude Code is editing a file the builder might open (Inkscape SVG, .blend, Unity project, GKD)
+    if (st && st.state === 'working') {
+      let lk = Array.isArray(st.busy_files) ? st.busy_files.filter(Boolean) : (st.busy_files ? [st.busy_files] : []);
+      lk = lk.map(function (x) { return typeof x === 'string' ? { app: x } : x; }).filter(function (x) { return x && (x.app || x.file); });
+      if (!lk.length) {
+        const doing = [];
+        if (st.phases) Object.keys(st.phases).forEach(function (k) { const ss = st.phases[k] && st.phases[k].steps; if (Array.isArray(ss)) ss.forEach(function (x) { if (x && x.status === 'now' && !x.background && x.who !== 'You') doing.push((x.doing || '') + ' ' + (x.text || '')); }); });
+        const d = doing.join(' ');
+        if (/inkscape|\.svg\b|tracing file|rough|deep rough|cart path/i.test(d) && +st.phase_current === 3) lk = [{ app: 'Inkscape' }];
+      }
+      if (lk.length) h += '<div class="bgwarn">🔒 <b>Claude Code is editing ' + lk.map(function (x) { return esc(x.file ? x.file : 'the ' + x.app + ' file'); }).join(', ') + '.</b> Don\'t open ' + Array.from(new Set(lk.map(function (x) { return x.app || 'that file'; }))).map(esc).join(' or ') + ' until this note goes away; if it\'s already open, close it without saving. Saving over the file would undo Claude Code\'s changes.</div>';
+    }
     if ((!c.demo || c.demoStopped) && st && st.state === 'working' && ageMin > QUIET_MIN && ageMin <= STOPPED_MIN) {
       h += '<div class="bgwarn">Claude Code hasn\'t reported for ' + Math.round(ageMin) + ' minutes; it\'s probably in a long step. Glance at its window: a line with <b>…</b> and a running timer means it\'s working, so leave it. Only if that window is idle or closed, use the wake line that appears after ' + STOPPED_MIN + ' minutes.</div>';
     }
