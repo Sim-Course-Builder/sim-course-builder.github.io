@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.43'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.44'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -473,8 +473,17 @@
       }
       if (lk.length) h += '<div class="bgwarn">🔒 <b>Claude Code is editing ' + lk.map(function (x) { return esc(x.file ? x.file : 'the ' + x.app + ' file'); }).join(', ') + '.</b> Don\'t open ' + Array.from(new Set(lk.map(function (x) { return x.app || 'that file'; }))).map(esc).join(' or ') + ' until this note goes away; if it\'s already open, close it without saving. Saving over the file would undo Claude Code\'s changes.</div>';
     }
+    // 1.1.44: after 30 quiet minutes while working, send Claude Code one automatic status check (once per quiet spell)
+    if (!c.demo && st && st.state === 'working' && ageMin > 30) {
+      const pk2 = 'statusPing:' + (c.id || '-');
+      const last = ls.get(pk2, 0);
+      if (last < lastAct) {
+        ls.set(pk2, Date.now());
+        writeInbox('STATUS CHECK', 'Automatic from my dashboard: no update from you for ' + Math.round(ageMin) + ' minutes while working. Right now: update BUILD_STATUS.json (what you are doing, how far, how long left), read every unread inbox item, and if a command is hanging, stop it and say so. Then carry on and keep the 5-minute heartbeat.').catch(function () {});
+      }
+    }
     if ((!c.demo || c.demoStopped) && st && st.state === 'working' && ageMin > QUIET_MIN && ageMin <= STOPPED_MIN) {
-      h += '<div class="bgwarn">Claude Code hasn\'t reported for ' + Math.round(ageMin) + ' minutes; it\'s probably in a long step. Glance at its window: a line with <b>…</b> and a running timer means it\'s working, so leave it. Only if that window is idle or closed, use the wake line that appears after ' + STOPPED_MIN + ' minutes.</div>';
+      h += '<div class="bgwarn">Claude Code hasn\'t reported for ' + Math.round(ageMin) + ' minutes' + (ageMin > 30 ? ' (the app has sent it an automatic status check)' : '') + '; it\'s probably in a long step. Glance at its window: a line with <b>…</b> and a running timer means it\'s working, so leave it. Only if that window is idle or closed, use the wake line that appears after ' + STOPPED_MIN + ' minutes.</div>';
     }
     if ((!c.demo || c.demoStopped) && st && st.state === 'working' && ageMin > STOPPED_MIN) {
       h += '<section class="banner" aria-label="Claude Code looks stopped"><div class="msg"><div class="kicker">Claude Code looks stopped</div>' +
@@ -1281,7 +1290,7 @@
       S.attach = [];
     }
     await appendFile(cDir, 'HELPER_INBOX.md', CB.inboxItem(n, title, body));
-    ls.set('lastSent_' + c.id, { n: n, title: title, at: Date.now() });
+    if (title !== 'STATUS CHECK' && title !== 'STATUS FORMAT UPDATED' && !/^PLAYBOOK UPDATED/.test(title)) ls.set('lastSent_' + c.id, { n: n, title: title, at: Date.now() });
     fastPoll();
     return n;
   }
