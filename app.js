@@ -286,6 +286,9 @@
       '<h1 style="font-size:32px">Build a GSPro course with Claude</h1>' +
       '<p class="soft" style="margin:0;max-width:760px">This app is all you need: the playbook and the toolkit are inside it. Do these steps once. After that Claude Code does the building and the dashboard shows every phase. Basic guide: always check Claude\'s work, and if something isn\'t right, say so. Creative thinking is encouraged.</p>' +
       '<p class="small" style="margin:0;max-width:760px"><b>You need:</b> a Windows PC, <b>Microsoft Edge or Google Chrome</b> (other browsers, such as Firefox and Safari, can\'t set up your course folder), and a <b>Claude Pro</b> plan or higher for Claude Code. <b>Claude Max is recommended</b>: a course build is long, and Max gives you much more use before you hit your limit.</p>' +
+      (window.self === window.top && !((window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true) ?
+        '<div class="row" style="max-width:760px;align-items:center">' + (deferredInstall ? '<button type="button" class="btn primary" data-act="install">Install the app on this PC</button><span class="small soft">Gives it its own desktop and taskbar icon, so you never need the link again.</span>' :
+        '<span class="small"><b>Keep it on your PC:</b> in Edge click <b>…</b> (top right) &gt; <b>Apps</b> &gt; <b>Install this site as an app</b>; in Chrome click the install icon at the right end of the address bar. Tick <b>Create Desktop shortcut</b>. It then opens from your desktop like any app, and keeps updating itself.</span>') + '</div>' : '') +
       '<details class="readfirst" style="max-width:760px"><summary><b>Read this first</b> (4 quick tips)</summary><ul>' +
       '<li><b>Claude Code is AI and can make mistakes.</b> Check its work at every checkpoint before you approve.</li>' +
       '<li><b>Be patient.</b> Some tasks take a few minutes; others take a lot longer.</li>' +
@@ -1425,6 +1428,7 @@
     deferredInstall = null;
     $('#installBtn').hidden = true;
     renderInstallBanner();
+    render();
   };
   actions.installLater = function () { ls.set('installDismissed', true); renderInstallBanner(); };
   actions.tipDone = function () { ls.set('shortcutTipDone', true); renderInstallBanner(); };
@@ -1433,6 +1437,7 @@
     deferredInstall = e;
     $('#installBtn').hidden = false;
     renderInstallBanner();
+    if (S.view === 'start' || !S.view) render();
   });
   $('#installBtn').addEventListener('click', async function () {
     if (!deferredInstall) return;
