@@ -408,15 +408,15 @@
       h += '<div class="banner info"><div class="msg"><div class="kicker">Folder access</div><div class="title">Allow the app to see your course folder again</div><div class="soft">Your browser asks after a restart. It only works on the folder you picked.</div></div><button type="button" class="btn primary" data-act="reconnect">Reconnect</button></div>';
     }
     if (paused) {
-      h += '<section class="banner info" aria-label="Paused"><div class="msg"><div class="kicker">Paused</div><div class="title">Claude Code has stopped for a break. Everything is saved.</div>' +
+      h += '<section class="banner info" aria-label="Paused"><div class="msg"><div class="kicker">Paused</div><div class="title">Claude Code has stopped for a break. Everything is saved.</div>' + bgWarn(st) +
         (st.paused_note ? '<div class="soft" style="white-space:pre-wrap">' + esc(st.paused_note) + '</div>' : '') +
         '<div class="soft">Click <b>Continue building</b> when you\'re ready. If Claude Code is still open and the PC stayed on, that\'s all you need: it starts again within about 5 minutes. Only if you closed Claude Code, or the PC was turned off or went to sleep, open the Claude app from your desktop or taskbar, click <b>Code</b> and click your course\'s chat in the list on the left. If it isn\'t there, start a new chat and pick your course folder as its folder (<b>Open folder…</b>). Then paste this:</div>' +
         '<code class="reply" id="resumeLine">' + esc(RESUME_LINE) + '</code></div><div class="row"><button type="button" class="btn primary" data-act="resume">Continue building</button><button type="button" class="btn" data-act="copyResume">Copy resume line</button></div></section>';
     } else if (pauseReq) {
-      h += '<div class="banner info"><div class="msg"><div class="kicker">Break requested</div><div class="title">Claude Code will stop after the task it\'s on.</div><div class="soft"><b>What happens now:</b></div><ol class="howto small" style="margin:0">' +
+      h += '<div class="banner info"><div class="msg"><div class="kicker">Break requested</div><div class="title">Claude Code will stop after the task it\'s on.</div>' + bgWarn(st) + '<div class="soft"><b>What happens now:</b></div><ol class="howto small" style="margin:0">' +
         '<li>Claude Code finishes the task it\'s on (usually a few minutes), saves, backs up and writes where it stopped.</li>' +
         '<li>This box then turns into <b>Paused</b>. Don\'t close Claude Code or turn off the PC before that.</li>' +
-        '<li>Once it says Paused you can walk away: leave everything open, or close Claude Code and turn off the PC.</li>' +
+        (bgJobs(st).length ? '<li>Once it says Paused you can walk away, but leave Claude Code open and the PC on and awake until the background job above finishes.</li>' : '<li>Once it says Paused you can walk away: leave everything open, or close Claude Code and turn off the PC.</li>') +
         '<li>To carry on later: open this app and click <b>Continue building</b>. If you closed Claude Code or turned the PC off, the Paused box gives you a one-line message to paste into Claude Code.</li></ol>' +
         '<div class="soft">Changed your mind? Click Keep going.</div></div><button type="button" class="btn" data-act="resume">Keep going</button></div>';
     }
@@ -582,6 +582,20 @@
     const min = Math.max(0, Math.round((Date.now() - Date.parse(st.updated)) / 60000));
     const ago = min < 1 ? 'just now' : min < 60 ? min + ' min ago' : min < 1440 ? Math.floor(min / 60) + ' h ' + (min % 60) + ' min ago' : new Date(Date.parse(st.updated)).toLocaleString();
     return 'Last update from Claude Code: ' + ago;
+  }
+  // 1.1.13: background jobs still running (downloads, renders) - shown on the break banners
+  function bgJobs(st) {
+    const out = [];
+    if (st && st.phases) Object.keys(st.phases).forEach(function (k) {
+      const ss = st.phases[k] && st.phases[k].steps;
+      if (Array.isArray(ss)) ss.forEach(function (x) { if (x && x.status === 'now' && x.background) out.push(x.doing || x.text); });
+    });
+    return out;
+  }
+  function bgWarn(st) {
+    const b = bgJobs(st);
+    if (!b.length) return '';
+    return '<div class="bgwarn"><b>⚠ Still running in the background:</b> ' + b.map(esc).join(' · ') + '<br>Until it finishes: <b>don\'t close Claude Code</b>, <b>don\'t shut down or restart the PC</b>, <b>don\'t let it go to sleep</b> (plug a laptop in and set sleep to Never for now) and <b>don\'t install updates</b> (pause Windows Update for tonight). Closing the Course Builder app is fine.</div>';
   }
   // 1.1.9: open the phase the builder is actually at, not a done phase with only a background step left
   function autoPhase(st) {

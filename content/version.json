@@ -1,11 +1,13 @@
 {
-  "app_version": "1.1.12",
-  "playbook_version": "2026-12-02r",
+  "app_version": "1.1.13",
+  "playbook_version": "2026-12-02s",
   "toolkit_version": "2026-12-02c",
   "released": "2026-12-02",
-  "playbook_md5": "8536081cc06937d7f010ad2675fb8cb5",
+  "playbook_md5": "47409cc2375573cc4e598499e49757f2",
   "toolkit_md5": "dc36b110d049adfdbff151a9a3133b41",
   "changes": [
+    "App 1.1.13: when you take a break while something is downloading, the app warns you not to close Claude Code, shut down, let the PC sleep or install updates until it finishes.",
+    "Playbook s: Claude never traces edges; it reviews the Inkscape file and shows you each spot that may need tracing, and you trace it or leave it as is. Background downloads keep running during a break.",
     "Playbook r: Phase 3 no longer repeats the 'make your SVG' step from Phase 2.",
     "App 1.1.12 / playbook q: FairwayMapper flow: Claude drafts the course and shows pictures, you choose use the draft or hand trace; with the draft, Claude asks if anything besides rough and deep rough is missing (no = Claude finishes; yes = you add those shapes, then Claude adds the rough). Roads you can see stay on their own Road layer.",
     "App 1.1.11: Claude Code's questions offer one choice at a time; separate decisions (like adding a driving range) are asked separately or named as add-ons.",

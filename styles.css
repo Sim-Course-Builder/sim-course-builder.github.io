@@ -157,3 +157,4 @@ ol.howto{margin:0;padding-left:20px;color:var(--soft);line-height:1.7}
 .switch{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--soft)}.switch input{width:18px;height:18px;accent-color:var(--green)}
 
 .receipt{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;color:var(--mute,#9aa)}.receipt.ok{color:var(--green2)}.receipt.late{color:#e0b050}
+.bgwarn{margin:8px 0;padding:10px 12px;border:1px solid #c9a23a;border-radius:8px;background:rgba(201,162,58,.12);color:#f0d68a;font-size:13px;line-height:1.5}
