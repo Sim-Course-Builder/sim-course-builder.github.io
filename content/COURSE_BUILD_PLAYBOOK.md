@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-03ze** · Dec 2, 2026
+**Version 2026-12-03zf** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -181,7 +181,7 @@ You'll install Arborist, follow "First time in Arborist" in Phase 6, make your T
 | C:\\OPCD Projects\\\[COURSE\]\\Terrain | The terrain and imagery Unity file from the OPCD web app, plus any public lidar Claude downloads for trees |
 | C:\\OPCD Projects\\\[COURSE\]\\Course Build | Built course files for GSPro |
 | C:\\OPCD Projects\\\[COURSE\]\\reference\_photos | Drone and ground frames, named by hole (H01\_tee.jpg) |
-| C:\\OPCD Projects\\\[COURSE\]\_ClaudeOutput | Claude's notes: HANDOFF.md, scripts, previews, backups |
+| C:\\OPCD Projects\\\[COURSE\]\_ClaudeOutput | Claude's notes: HANDOFF.md, scripts, backups (review pictures for the builder go in the course folder's previews\\ folder, so the app can show them) |
 
 **Next: let Claude build these folders.** You don't send this one yourself: the app writes the message below (**build the course folders**) as item 1 in HELPER\_INBOX.md when it makes your course folder, and Claude Code picks it up after the Starter message.
 
@@ -1975,6 +1975,10 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-03zf**
+
+- Review pictures for the builder are saved inside the course folder (previews\\), not only in the _ClaudeOutput notes folder, so the app can always show them.
 
 **2026-12-03ze**
 

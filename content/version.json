@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.36",
-  "playbook_version": "2026-12-03ze",
+  "app_version": "1.1.37",
+  "playbook_version": "2026-12-03zf",
   "toolkit_version": "2026-12-03d",
   "released": "2026-12-02",
-  "playbook_md5": "7a6be88802d91b5db405233107db1400",
+  "playbook_md5": "9cd1cb6c959f52c8357a98d8906528e5",
   "toolkit_md5": "9d46caf7f94db4ef0bf7acbe1fbebc8b",
   "changes": [
+    "App 1.1.37 / playbook zf: Claude Code saves every review picture inside the course folder (previews), so the app can always show it without asking for another folder.",
     "App 1.1.36: when Claude Code keeps its pictures in the _ClaudeOutput folder next to your course folder, the app asks once to see that folder (Show the app that folder) and then shows them.",
     "App 1.1.35: Claude Code keeps each step in the phase where it started (no finished Phase 2 jobs repeated in Phase 3) and lists steps in the order the work happens.",
     "App 1.1.34 / playbook ze: at every phase the app warns you when review pictures are older than the file they show, with an 'Ask for fresh pictures' button; Claude Code keeps one named working file per program.",

@@ -19,7 +19,7 @@ Keep it valid JSON (UTF-8, no comments, no trailing commas).
       "steps": [
         { "who": "You", "text": "Submit the course in the OPCD Lidar Tool and import the Unity file", "status": "done" },
         { "who": "Claude Code", "text": "Check the terrain and that the imagery lines up", "status": "review",
-          "pictures": [ { "path": "../Pine Valley_ClaudeOutput/previews/terrain_overlay_H01-H09.png", "caption": "Overlay, holes 1-9" } ] },
+          "pictures": [ { "path": "previews/terrain_overlay_H01-H09.png", "caption": "Overlay, holes 1-9" } ] },
         { "who": "Claude Code", "text": "Find free public lidar for tree placement", "status": "todo" }
       ]
     }
@@ -34,7 +34,7 @@ Keep it valid JSON (UTF-8, no comments, no trailing commas).
   },
   "checks": { "benchmark": null, "lowest_hole": null, "tee_images": "not yet", "installed": "not yet" },
   "pictures": [
-    { "path": "../Pine Valley_ClaudeOutput/previews/terrain_overlay.png", "caption": "Terrain vs imagery overlay" }
+    { "path": "previews/terrain_overlay.png", "caption": "Terrain vs imagery overlay" }
   ]
 }
 ```
@@ -75,7 +75,7 @@ Fields:
 - `waiting.where`: set it to `claude` when the builder must come to your window (a permission pop-up, or anything only your chat can do). The dashboard then tells them to open Claude Code instead of showing app buttons.
 - `tree_mode`: `auto` or `guided` once the builder has chosen how Phases 6 and 8 are planted (the dashboard sends a `DASHBOARD: CHOICE` item).
 - `checks`: final numbers once known (`benchmark` = GreenKeeper flyover score, `lowest_hole` = lowest hole minimum). Use `null` until known.
-- `pictures`: newest first, at most 24. Paths are relative to the course folder; `../` reaches the course's `_ClaudeOutput` notes folder next to it. PNG or JPG only. Add every review image you would show the builder. Whenever a `waiting` asks the builder to look at pictures (its text or helper says "View pictures"), list them in `waiting.pictures` in the same update, and check each path exists before you write it; the app can't show pictures that aren't listed.
+- `pictures`: newest first, at most 24. Paths are relative to the course folder. Save every picture the builder should see INSIDE the course folder, in `previews\` (for example `previews/rough_overview_1045.png`), never only in the `_ClaudeOutput` notes folder next to it: the app may not be allowed to look outside the course folder. PNG or JPG only. Add every review image you would show the builder. Whenever a `waiting` asks the builder to look at pictures (its text or helper says "View pictures"), list them in `waiting.pictures` in the same update, and check each path exists before you write it; the app can't show pictures that aren't listed.
 
 Inbox items from the dashboard are headed `DASHBOARD:` in HELPER_INBOX.md and count as the builder's own messages:
 
