@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.70",
-  "playbook_version": "2026-12-03zza",
+  "app_version": "1.1.71",
+  "playbook_version": "2026-12-03zzb",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "e9a3f81ece8d2edeb5729df916fad966",
+  "playbook_md5": "2f3a35253f46d16f2e4653c7187071fd",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook zzb: bookkeeping (README, HANDOFF, notes sync, saving scripts) never holds up the next step or a review; it's done in quick edits afterwards.",
     "App 1.1.70: later Claude Code steps say 'Skip ahead to this' instead of 'Start it now', so it's clear they start by themselves when their turn comes.",
     "App 1.1.69: the greyed-out playbook steps under a phase no longer repeat steps Claude Code already listed (like Flatten Tees), and say why they're grey.",
     "App 1.1.68 / playbook zza: Claude does the Unity terrain export, the import into Blender and conforming by script (OPCD's own tools, run headless); you just look at the pictures.",
