@@ -34,6 +34,7 @@ h1,h2,h3{font-family:"Space Grotesk","Segoe UI",system-ui,sans-serif;margin:0}
 .banner .kicker{color:var(--red)}.banner.info .kicker{color:var(--blue)}
 .banner .msg{display:flex;flex-direction:column;gap:6px;flex:1 1 420px;min-width:0}
 .banner .title{font-size:17px;font-weight:600}
+.banner.sent{background:var(--greenbg);border-color:var(--greenline)}.banner.sent .kicker{color:var(--green2)}
 .reply{display:block;padding:10px 12px;border-radius:8px;background:#22120F;color:#FFD9CC;font:13px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .progress{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
 .progress>div{height:100%;background:var(--green);border-radius:999px}

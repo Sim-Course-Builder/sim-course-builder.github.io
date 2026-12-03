@@ -419,10 +419,9 @@
     if (w) {
       const opts = waitOptions(w);
       const answered = S.answered && S.answered === waitSig(w);
-      h += '<section class="banner" aria-label="Waiting for you"><div class="msg"><div class="kicker">Waiting for you</div><div class="title">' + esc(w.title || 'Claude Code needs you') + '</div>' +
-        (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') +
-        helperCard(w.helper) +
-        (answered ? '<div class="soft"><b>Answer sent.</b> Claude Code picks it up from its inbox within a minute; you don\'t need to go to its window.</div>' :
+      h += '<section class="banner' + (answered ? ' sent' : '') + '" aria-label="Waiting for you"><div class="msg"><div class="kicker">' + (answered ? '✓ Sent' : 'Waiting for you') + '</div><div class="title">' + esc(w.title || 'Claude Code needs you') + '</div>' +
+        (answered ? '' : (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') + helperCard(w.helper)) +
+        (answered ? '<div class="soft"><b>Sent' + (S.answeredText ? ': "' + esc(String(S.answeredText).slice(0, 120)) + '"' : '') + '.</b> Claude Code picks it up from its inbox within a minute; nothing else to do here.</div>' :
           (opts.length ? '<div class="choices">' + opts.map(function (o, k) {
             return '<button type="button" class="opt' + (o.rec ? ' rec' : '') + '" data-act="answerWait" data-k="' + k + '"><b>' + esc(o.label) + (o.rec ? ' (recommended)' : '') + '</b>' + (o.why ? '<span>' + esc(o.why) + '</span>' : '') + '</button>';
           }).join('') + '</div>' : '') +
@@ -449,7 +448,7 @@
     h += '<section class="panel" id="phases"><div class="row between"><h2>All phases</h2><span class="mute small">' + doneCount + ' of ' + total + ' done · tap a phase to see its steps</span></div>' +
       '<div class="progress"><div style="width:' + Math.round(doneCount / total * 100) + '%"></div></div><div class="phases">' + cards + '</div></section>';
     // columns
-    h += '<div class="cols"><div class="main">' + phasePanel() + '</div><aside class="side">' + helperPanel() + messagePanel() + checksPanel() + reportsPanel() + '</aside></div>';
+    h += '<div class="cols"><div class="main">' + phasePanel() + '</div><aside class="side">' + reportsPanel() + helperPanel() + messagePanel() + checksPanel() + '</aside></div>';
     return h;
   }
   function howtoLink(s, pk) {
@@ -503,7 +502,7 @@
     if (!w) return;
     try {
       const n = await writeInbox('ANSWER - ' + (w.title || 'your question'), 'From my dashboard, answering "' + (w.title || 'your question') + '":\n' + text + '\nCarry on, update BUILD_STATUS.json (clear waiting) and keep your wait loop running.');
-      S.answered = waitSig(w);
+      S.answered = waitSig(w); S.answeredText = text;
       toast(S.current.demo ? 'Sample: nothing was sent.' : 'Answer sent to Claude Code (inbox item ' + n + ').');
     } catch (e) { toast('Could not write to the inbox: ' + e.message); }
     render();
@@ -527,19 +526,22 @@
     let nextIdx = -1;
     if (ps === 'now') {
       nextIdx = steps.findIndex(function (x, k) {
-        const mk = marks0[pk + '-' + k];
+        let mk = marks0[pk + '-' + k];
+        if (mk === 'approved' && marks0[pk + '-' + k + '#sig'] != null && marks0[pk + '-' + k + '#sig'] !== stepSig(x)) mk = undefined;
         return mk !== 'void' && mk !== 'skip' && mk !== 'approved' && x.status !== 'skipped' && x.status !== 'done';
       });
     }
     const rows = steps.map(function (s, j) {
       const key = pk + '-' + j;
-      const m = marks[key];
+      let m = marks[key];
+      if ((m === 'approved' || m === 'changes' || m === 'sent' || m === 'told') && marks[key + '#sig'] != null && marks[key + '#sig'] !== stepSig(s)) m = undefined;
       const isVoid = m === 'void' || m === 'skip' || s.status === 'skipped';
       const isDone = !isVoid && (s.status === 'done' || (!s.status && ps === 'done'));
       const isNow = !isVoid && !isDone && s.status === 'now';
       const w = st && st.waiting;
       const isFeedback = !!(s.feedback && !isVoid && !isDone);
-      const isReview = !isVoid && !isDone && (s.status === 'review' || (w && +w.phase === pk && +w.step === j + 1) || isFeedback);
+      // a builder's own task is never a 'review' (that would show Approve and could tell Claude Code the phase is done)
+      const isReview = !isVoid && !isDone && (isFeedback || (s.who !== 'You' && (s.status === 'review' || (w && +w.phase === pk && +w.step === j + 1))));
       const approved = m === 'approved';
       if (isDone) doneN++;
       const mine = s.who === 'You';
@@ -548,7 +550,7 @@
       if (m === 'skip') note = s.skipLabel ? 'Skipped.' : 'Skipped: not on your course. Claude Code was told to leave it out.';
       else if (isVoid) note = 'Cancelled. Claude Code was told to skip this step (or stop it if it had started).';
       else if (m === 'sent') note = 'Sent to Claude Code\'s inbox. It picks it up within a minute while its wait loop runs.';
-      else if (m === 'told') note = 'Claude Code was told you finished this. It will check and move on.';
+      else if (m === 'told') note = 'Done. Claude Code was told and checks it before moving on.';
       if (isReview && approved) note = 'Approved. Claude Code was told to carry on.';
       else if (isReview && m === 'changes') note = 'Sent to Claude Code. It will make the changes and post a new review.';
       const nPics = (S.stepPics[key] || []).length;
@@ -579,7 +581,7 @@
       if (flow && !note) note = flow;
       const mainBtn = isVoid ? '<button type="button" class="btn" disabled>' + (m === 'skip' || s.status === 'skipped' ? 'Skipped' : 'Cancelled') + '</button>' :
         isDone ? '<button type="button" class="btn done" disabled>Done</button>' :
-        mine ? '<button type="button" class="btn ' + (sent ? 'done' : 'ghost-orange') + '" data-act="did" data-p="' + pk + '" data-j="' + j + '">' + (sent ? 'Told Claude Code' : 'I did this') + '</button>' :
+        mine ? '<button type="button" class="btn ' + (sent ? 'done' : 'ghost-orange') + '" data-act="did" data-p="' + pk + '" data-j="' + j + '">' + (sent ? '✓ Done' : 'I did this') + '</button>' :
         '<button type="button" class="btn sm' + (sent ? ' done' : '') + '" data-act="send" data-p="' + pk + '" data-j="' + j + '" title="Only needed to skip ahead, redo something, or nudge Claude Code">' + (sent ? 'Sent' : 'Start it now') + '</button>';
       const skipBtn = (s.optional && !isDone && !isVoid && !sent) ? '<button type="button" class="btn sm" data-act="skip" data-p="' + pk + '" data-j="' + j + '">' + esc(s.skipLabel || 'Skip: not on my course') + '</button>' : '';
       const redoBtn = isDone ? (S.redoSent[key] ? '<button type="button" class="btn sm done" disabled>Redo requested</button>' : '<button type="button" class="btn sm" data-act="openRedo" data-p="' + pk + '" data-j="' + j + '" title="Go back and redo this step; Claude Code works out what else has to be redone after it">Redo this step</button>') : '';
@@ -618,7 +620,7 @@
   }
   function helperCard(hp) {
     if (!hp || typeof hp !== 'object') return '';
-    const list = function (a, tag) { return Array.isArray(a) && a.length ? '<' + tag + ' class="howto small">' + a.map(function (x) { return '<li>' + esc(String(x)) + '</li>'; }).join('') + '</' + tag + '>' : ''; };
+    const list = function (a, tag) { return Array.isArray(a) && a.length ? '<' + tag + ' class="howto small">' + a.map(function (x) { return '<li>' + esc(tag === 'ol' ? String(x).replace(/^\s*\d+[.)]\s*/, '') : String(x)) + '</li>'; }).join('') + '</' + tag + '>' : ''; };
     return '<div class="helper"><div class="kicker">Helper</div>' +
       (hp.means ? '<div><b>What this means:</b> ' + esc(hp.means) + '</div>' : '') +
       (hp.steps && hp.steps.length ? '<div><b>What to do:</b></div>' + list(hp.steps, 'ol') : '') +
@@ -658,12 +660,12 @@
       '<div class="stat"><div class="mute small">Installed in GSPro</div><div style="font-weight:600">' + v(c.installed, 'Not yet') + '</div></div></div></section>';
   }
   function reportsPanel() {
-    const list = S.outboxAll ? S.outbox : S.outbox.slice(0, 4);
+    const list = S.outboxAll ? S.outbox : S.outbox.slice(0, 3);
     const body = list.length ? list.map(function (r) {
       return '<div class="report"><div class="t">' + (r.waiting ? '<span class="who You">Waiting</span> ' : '') + esc(r.title) + '</div><div class="b">' + esc(r.body.slice(0, 600)) + '</div></div>';
     }).join('') : '<div class="empty">Claude Code\'s reports (HELPER_OUTBOX.md) appear here.</div>';
     return '<section class="panel"><h2>Latest reports</h2>' + body +
-      (S.outbox.length > 4 ? '<button type="button" class="btn" data-act="moreReports">' + (S.outboxAll ? 'Show fewer' : 'Show more') + '</button>' : '') + '</section>';
+      (S.outbox.length > 3 ? '<button type="button" class="btn" data-act="moreReports">' + (S.outboxAll ? 'Show fewer' : 'Show more') + '</button>' : '') + '</section>';
   }
 
   // ----- playbook -----
@@ -838,6 +840,8 @@
     $('#lbNext').disabled = g.k === g.list.length - 1;
   }
   function allPicsList() { return S.pics.map(function (p, k) { return { url: S.picUrls[k], caption: p.caption }; }); }
+  // a step's identity for dashboard marks: if Claude Code rewrites the step or bumps its round, old Approved/Changes marks no longer apply
+  function stepSig(st) { return st ? String(st.text || '') + '|' + String(st.round || '') : ''; }
   async function reviewAction(kind, pk, j, text) {
     const i = stepInfo(pk, j);
     if (!i.step) return;
@@ -850,15 +854,15 @@
     if (kind === 'approve' && fbk) {
       title = 'DONE BY ME ' + i.label + ' - ' + i.step.text;
       body = 'From my dashboard: done, and my answer is "' + (fbk.ok || 'Looks good') + '". Carry on with the next step, update BUILD_STATUS.json and keep your wait loop running.';
-      marks[key] = 'approved';
+      marks[key] = 'approved'; marks[key + '#sig'] = stepSig(i.step);
     } else if (kind === 'approve') {
       title = 'APPROVED ' + i.label + ' - ' + i.step.text;
-      body = 'From my dashboard: I looked at the review pictures and approve this step.' + (matches && w.reply ? ' (' + w.reply + ')' : '') + ' Carry on with the next step, update BUILD_STATUS.json and keep your wait loop running.';
-      marks[key] = 'approved';
+      body = 'From my dashboard: I looked at the review pictures and approve this step (only this step; it is not an answer to any other question).' + ' Carry on with the next step, update BUILD_STATUS.json and keep your wait loop running.';
+      marks[key] = 'approved'; marks[key + '#sig'] = stepSig(i.step);
     } else {
       title = 'CHANGES ' + i.label + ' - ' + i.step.text;
       body = (fbk ? 'From my dashboard, for this step:\n' : 'From my dashboard: not approved yet. Please change this:\n') + text.trim() + '\nDo it, have a fresh review agent check it, then post a new review with pictures.';
-      marks[key] = 'changes';
+      marks[key] = 'changes'; marks[key + '#sig'] = stepSig(i.step);
     }
     try {
       const n = await writeInbox(title, body);
@@ -921,7 +925,7 @@
     }
     try {
       const n = await writeInbox(title, body);
-      if (mark) marks[key] = mark; else delete marks[key];
+      if (mark) { marks[key] = mark; marks[key + '#sig'] = stepSig(i.step); } else { delete marks[key]; delete marks[key + '#sig']; }
       ls.set(marksKey(), marks);
       toast(S.current.demo ? 'Sample: nothing was sent. In your own build this writes an inbox item for Claude Code.' : 'Inbox item ' + n + ' written for Claude Code.');
     } catch (e) {
