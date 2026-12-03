@@ -6,7 +6,7 @@
   const $ = function (sel) { return document.querySelector(sel); };
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
-  const UPDATE_CHECK_MS = 60 * 60 * 1000;
+  const UPDATE_CHECK_MS = 10 * 60 * 1000;
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 20;
   const RESUME_LINE = 'We paused the build. Read only what you need: CLAUDE.md, the playbook\'s Version line, golden rules and the section for the phase we\'re on (open other sections only when a step points there), the Current state summary and last entries of HANDOFF.md, HELPER_INBOX.md and the end of HELPER_OUTBOX.md, follow the Course Builder app rules in CLAUDE.md, then carry on from the next step; set BUILD_STATUS.json state back to working and keep your wait loop running.';
@@ -383,7 +383,12 @@
         '<div class="soft">Click <b>Continue building</b> when you\'re ready. If Claude Code is still open and the PC stayed on, that\'s all you need: it starts again within about 5 minutes. Only if you closed Claude Code, or the PC was turned off or went to sleep, open the Claude app from your desktop or taskbar, click <b>Code</b> and click your course\'s chat in the list on the left. If it isn\'t there, start a new chat and pick your course folder as its folder (<b>Open folder…</b>). Then paste this:</div>' +
         '<code class="reply" id="resumeLine">' + esc(RESUME_LINE) + '</code></div><div class="row"><button type="button" class="btn primary" data-act="resume">Continue building</button><button type="button" class="btn" data-act="copyResume">Copy resume line</button></div></section>';
     } else if (pauseReq) {
-      h += '<div class="banner info"><div class="msg"><div class="kicker">Break requested</div><div class="title">Claude Code will stop after the task it\'s on.</div><div class="soft">It saves and backs up first, then this page shows Paused. Don\'t close Claude Code or turn off the PC until it does.</div></div><button type="button" class="btn" data-act="resume">Keep going</button></div>';
+      h += '<div class="banner info"><div class="msg"><div class="kicker">Break requested</div><div class="title">Claude Code will stop after the task it\'s on.</div><div class="soft"><b>What happens now:</b></div><ol class="howto small" style="margin:0">' +
+        '<li>Claude Code finishes the task it\'s on (usually a few minutes), saves, backs up and writes where it stopped.</li>' +
+        '<li>This box then turns into <b>Paused</b>. Don\'t close Claude Code or turn off the PC before that.</li>' +
+        '<li>Once it says Paused you can walk away: leave everything open, or close Claude Code and turn off the PC.</li>' +
+        '<li>To carry on later: open this app and click <b>Continue building</b>. If you closed Claude Code or turned the PC off, the Paused box gives you a one-line message to paste into Claude Code.</li></ol>' +
+        '<div class="soft">Changed your mind? Click Keep going.</div></div><button type="button" class="btn" data-act="resume">Keep going</button></div>';
     }
     // stopped banner: status says "working" but hasn't changed for a while
     const ageMin = st && st.updated ? (Date.now() - Date.parse(st.updated)) / 60000 : 0;
@@ -451,7 +456,7 @@
     h += '<section class="panel" id="phases"><div class="row between"><h2>All phases</h2><span class="mute small">' + doneCount + ' of ' + total + ' done · tap a phase to see its steps</span></div>' +
       '<div class="progress"><div style="width:' + Math.round(doneCount / total * 100) + '%"></div></div><div class="phases">' + cards + '</div></section>';
     // columns
-    h += '<div class="cols"><div class="main">' + phasePanel() + '</div><aside class="side">' + reportsPanel() + helperPanel() + messagePanel() + checksPanel() + '</aside></div>';
+    h += '<div class="cols"><div class="main">' + phasePanel() + '</div><aside class="side">' + messagePanel() + reportsPanel() + helperPanel() + checksPanel() + '</aside></div>';
     return h;
   }
   function howtoLink(s, pk) {
@@ -589,7 +594,7 @@
       }
       let flow = '';
       const working = !mine && !isVoid && !isDone && isNow && !(st && st.state === 'paused');
-      if (working) { flow = 'Working: ' + (s.doing ? s.doing : 'Claude Code is on this now.'); note = ''; }
+      if (working) { flow = (s.background ? 'In the background: ' : 'Working: ') + (s.doing ? s.doing : 'Claude Code is on this now.'); note = ''; }
       else if (!mine && !isVoid && !isDone && !sent) {
         if (isNow) flow = 'Claude Code is working on this now.';
         else if (j === nextIdx) flow = 'Up next · Claude Code starts this automatically.';
@@ -599,7 +604,7 @@
       const mainBtn = isVoid ? '<button type="button" class="btn" disabled>' + (m === 'skip' || s.status === 'skipped' ? 'Skipped' : 'Cancelled') + '</button>' :
         isDone ? '<button type="button" class="btn done" disabled>Done</button>' :
         mine ? '<button type="button" class="btn ' + (sent ? 'done' : 'ghost-orange') + '" data-act="did" data-p="' + pk + '" data-j="' + j + '">' + (sent ? '✓ Done' : 'I did this') + '</button>' :
-        working ? '<button type="button" class="btn sm working" disabled><span class="pulse"></span>Working…</button>' :
+        working ? '<button type="button" class="btn sm working" disabled><span class="pulse"></span>' + (s.background ? 'In the background…' : 'Working…') + '</button>' :
         '<button type="button" class="btn sm' + (sent ? ' done' : '') + '" data-act="send" data-p="' + pk + '" data-j="' + j + '" title="Only needed to skip ahead, redo something, or nudge Claude Code">' + (sent ? 'Sent' : 'Start it now') + '</button>';
       const skipBtn = (s.optional && !isDone && !isVoid && !sent) ? '<button type="button" class="btn sm" data-act="skip" data-p="' + pk + '" data-j="' + j + '">' + esc(s.skipLabel || 'Skip: not on my course') + '</button>' : '';
       const redoBtn = isDone ? (S.redoSent[key] ? '<button type="button" class="btn sm done" disabled>Redo requested</button>' : '<button type="button" class="btn sm" data-act="openRedo" data-p="' + pk + '" data-j="' + j + '" title="Go back and redo this step; Claude Code works out what else has to be redone after it">Redo this step</button>') : '';
@@ -657,14 +662,18 @@
       const isNew = stt === 'new' && !(S.dismissed && S.dismissed[String(g.id != null ? g.id : g.text)]);
       return '<div class="helper' + (g.warn ? ' warn' : '') + '"><div class="small mute">' + esc(g.round || '') + (g.warn ? ' · <b>Going in circles?</b>' : '') + ' · ' + esc(isNew ? 'new' : (stt === 'new' ? 'dismiss sent' : stt)) + '</div><div style="white-space:pre-wrap">' + esc(g.text || '') + '</div>' + (g.result ? '<div class="small mute">Result: ' + esc(g.result) + '</div>' : '') + (isNew ? '<div class="row"><button type="button" class="btn" data-act="dismissSug" data-i="' + i + '">Dismiss</button></div>' : '') + '</div>';
     }).join('') + '</div>' + (sugMore ? '<button type="button" class="btn sm" data-act="moreSug">' + (S.sugAll ? 'Show fewer' : 'Show earlier') + '</button>' : '') : '';
-    return '<section class="panel"><h2>Ask the helper</h2>' +
-      '<p class="mute small" style="margin:0">Not sure about a step or what Claude Code means? A helper agent answers here in plain words, without stopping Claude Code\'s work.</p>' +
+    const hOn = helperOn();
+    const live = st.helper_live === true;
+    return '<section class="panel"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Ask the helper</h2>' +
+      '<label class="switch small"><input type="checkbox" data-act="helperToggle"' + (hOn ? ' checked' : '') + '> ' + (hOn ? (live ? '<span class="pulse"></span> Helper on' : 'Helper on (starting…)') : 'Helper off') + '</label></div>' +
+      '<p class="mute small" style="margin:0">' + (hOn ? 'A helper agent stays on beside Claude Code: it answers your questions here in plain words within seconds, explains every step you act on, and suggests the next move on long jobs, without stopping Claude Code\'s work.' : 'Turn the helper on to have a helper agent stay on beside Claude Code and answer here straight away. While it\'s off, questions still go to Claude Code, just more slowly.') + '</p>' +
       '<label class="field" style="flex:none"><textarea id="askBox" rows="2" placeholder="e.g. Which computer do I run the benchmark on? Is 72 a good score?"></textarea></label>' +
       '<div class="row"><button type="button" class="btn primary" data-act="askHelper">Ask</button></div>' +
       (ans.length ? '<div class="helper-answers">' + ans.map(function (a) {
         return '<div class="helper"><div class="small mute">' + esc(a.q || (a.check ? 'Check: ' + a.check : '')) + '</div><div style="white-space:pre-wrap">' + esc(a.a || '') + '</div></div>';
       }).join('') + '</div>' : '') + sugHtml + '</section>';
   }
+  function helperOn() { const v = ls.get('helperOn_' + ((S.current && S.current.id) || '-'), null); return v === null ? true : !!v; }
   function messagePanel() {
     return '<section class="panel"><h2>Message Claude Code</h2>' +
       '<label class="field" style="flex:none"><span>Answer a question or tell it what to do. It goes to Claude Code\'s inbox.</span><textarea id="msgBox" rows="3" placeholder="e.g. Yes, use the lake photos from hole 7 for the reeds."></textarea></label>' +
@@ -681,8 +690,8 @@
   }
   function reportsPanel() {
     const list = S.outboxAll ? S.outbox : S.outbox.slice(0, 3);
-    const body = list.length ? list.map(function (r) {
-      return '<div class="report"><div class="t">' + (r.waiting ? '<span class="who You">Waiting</span> ' : '') + esc(r.title) + '</div><div class="b">' + esc(r.body.slice(0, 600)) + '</div></div>';
+    const body = list.length ? list.map(function (r, idx) {
+      return '<div class="report"><div class="t">' + (r.waiting && idx === 0 && S.status && S.status.waiting ? '<span class="who You">Waiting</span> ' : '') + esc(r.title) + '</div><div class="b">' + esc(r.body.slice(0, 600)) + '</div></div>';
     }).join('') : '<div class="empty">Claude Code\'s reports (HELPER_OUTBOX.md) appear here.</div>';
     return '<section class="panel"><h2>Latest reports</h2>' + body +
       (S.outbox.length > 3 ? '<button type="button" class="btn" data-act="moreReports">' + (S.outboxAll ? 'Show fewer' : 'Show more') + '</button>' : '') + '</section>';
@@ -905,7 +914,18 @@
     const cur = (await readText(cDir, 'HELPER_INBOX.md')) || '';
     const n = CB.nextInboxNumber(cur);
     await appendFile(cDir, 'HELPER_INBOX.md', CB.inboxItem(n, title, body));
+    fastPoll();
     return n;
+  }
+  // after you send something, check Claude Code's status every 3 s for 2 minutes so its reply shows up straight away
+  function fastPoll() {
+    if (fastPoll._t) clearInterval(fastPoll._t);
+    let k = 0;
+    fastPoll._t = setInterval(function () {
+      k++;
+      if (k > 40 || S.view !== 'dash') { clearInterval(fastPoll._t); fastPoll._t = null; return; }
+      refreshDash(true);
+    }, 3000);
   }
   function stepInfo(pk, j) {
     const steps = CB.stepsFor(S.status, pk, treeMode());
@@ -1354,6 +1374,15 @@
         S.dismissed = S.dismissed || {}; S.dismissed[key] = true; render();
       } catch (e) { toast('Could not write to the inbox: ' + e.message); }
     },
+    helperToggle: async function (el) {
+      const on = !!el.checked;
+      ls.set('helperOn_' + ((S.current && S.current.id) || '-'), on);
+      try {
+        await writeInbox(on ? 'HELPER ON' : 'HELPER OFF', on ? 'From my dashboard: turn the helper on. Start one helper agent now and keep it running beside your main work (golden rule 43): it answers my DASHBOARD: ASK items within seconds in helper_answers, writes waiting.helper for everything I act on, checks my DONE BY ME steps, and suggests the next move on long loops. Set helper_live to true in BUILD_STATUS.json while it runs.' : 'From my dashboard: turn the helper off. Stop the helper agent (keep your review agents), set helper_live to false, and answer my questions yourself between steps.');
+        toast(on ? 'Helper turned on: Claude Code starts it within seconds.' : 'Helper turned off.');
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+      render();
+    },
     askHelper: async function () {
       const t = $('#askBox');
       if (!t || !t.value.trim()) { toast('Type your question first.'); return; }
@@ -1424,6 +1453,7 @@
       render();
     } else if (el.dataset.act === 'mode') actions.mode(el);
     else if (el.dataset.act === 'appApprovals') actions.appApprovals(el);
+    else if (el.dataset.act === 'helperToggle') actions.helperToggle(el);
     else if (el.dataset.act === 'autoUpdate') { actions.mode({ value: el.checked ? 'auto' : 'ask' }); render(); }
   });
   document.addEventListener('input', function (ev) {

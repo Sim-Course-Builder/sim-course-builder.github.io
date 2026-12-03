@@ -154,3 +154,4 @@ ol.howto{margin:0;padding-left:20px;color:var(--soft);line-height:1.7}
 .step.yourturn{border:1px solid #A8503C;background:#2A1C18;box-shadow:0 0 0 2px rgba(242,165,142,.2)}
 .step.yourturn .note.flow{color:var(--red);font-weight:600}
 .step.active .note.flow{color:var(--green2);font-weight:600}
+.switch{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--soft)}.switch input{width:18px;height:18px;accent-color:var(--green)}
