@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-02q** · Dec 2, 2026
+**Version 2026-12-02r** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -532,6 +532,7 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
       4. **Current:** the layout matches today's aerial (no renovated holes, moved tees or new bunkers since it was mapped).
       5. **Worth it:** about 80% or more of the hole's shapes can be kept or need only small fixes. Below that, tracing from scratch is quicker than fixing.
       Claude writes OSM_DRAFT_CHECK.md (per hole: pass/fail for each test, the measured offset, shapes to keep / fix / redraw, and a recommendation) with one overlay picture per hole (the map shapes in yellow over the aerial). It then converts the passing holes into new layers in a **copy** of your SVG, shifted into line, and shows you the result (see "The FairwayMapper flow" below). Convert everything the map has, not only the golf shapes: cart paths and roads are LINES in OpenStreetMap, so turn each into a filled shape at its real width measured on the aerial (concrete cart paths usually 2.5-3 m, more at junctions and parking pads) on the Cart Paths layer; rough areas onto the rough layers; the course boundary as a locked guide layer. **Roads you can see from the course** (a road between holes, one a cart path crosses, one running alongside a hole) are kept on their own Road layer by default, never deleted: the builder wants them drawn as on earlier builds, and the OPCD palette having no asphalt colour doesn't matter, because the road gets an asphalt material in Unity later. Only roads hidden from play may be left out, and then ask first. Also add a Driving Range / Practice area layer when the course has one. Save the single trees, tree rows and pins (with positions) in a file for later (trees in Phase 6, pins in GreenKeeper) instead of dropping them. Every converted shape is still yours to check against the aerial before SVG Jobs, and the SVG Jobs pre-upload checks still apply. Credit "© OpenStreetMap contributors" in the course credits. Never upload changes back to OpenStreetMap from the build.
+      **Phase 3's steps in the app** (BUILD_STATUS.json): don't list a "make your course SVG" step here; the SVG is made in Phase 2 step 1 with the imagery alignment and belongs to that step. Phase 3 starts with the existing map check, and its first action is a silent check that the SVG exists: find it in the course folder (made from the OPCD Image Aligner template, with the Satellite Imagery layer), and confirm it opens and lines up with the aerial. Only if it's missing or broken, reopen Phase 2 step 1 and tell the builder in the app what to do. The Inkscape videos go only on the builder's own tracing steps (hand trace, or adding missing shapes).
       **The FairwayMapper flow (in this order; ask each question through the app, one at a time):**
       1. **Claude drafts and shows.** Straight after the check, Claude converts every passing hole into a **copy** of your SVG (your own SVG stays unchanged), shifted into line, and shows you the pictures: one overview of the whole draft plus one close-up per hole, with the CHECK shapes circled. Tell the builder they can also open the draft file in Inkscape to look.
       2. **Question 1: use the draft or hand trace?** Options: "Use the FairwayMapper draft (recommended when it looks right)" / "I'll hand trace". Ask it as early as possible, together with the pictures.
@@ -1973,6 +1974,10 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-02r**
+
+- Phase 3 no longer shows a "make your course SVG" step: the SVG is made in Phase 2 step 1. Claude still checks it exists and lines up before the map check, and only asks you if it's missing. Inkscape videos only show on your own tracing steps.
 
 **2026-12-02q**
 
