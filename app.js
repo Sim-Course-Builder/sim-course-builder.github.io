@@ -8,7 +8,8 @@
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
   const fsOK = 'showDirectoryPicker' in window;
-  const STOPPED_MIN = 20;
+  const STOPPED_MIN = 45;
+  const QUIET_MIN = 15;
   const RESUME_LINE = 'We paused the build. Read only what you need: CLAUDE.md, the playbook\'s Version line, golden rules and the section for the phase we\'re on (open other sections only when a step points there), the Current state summary and last entries of HANDOFF.md, HELPER_INBOX.md and the end of HELPER_OUTBOX.md, follow the Course Builder app rules in CLAUDE.md, then carry on from the next step; set BUILD_STATUS.json state back to working and keep your wait loop running.';
   const WAKE_LINE = 'Read only what you need: CLAUDE.md, the playbook\'s Version line, golden rules and the section for the phase we\'re on (open other sections only when a step points there), the Current state summary and last entries of HANDOFF.md, HELPER_INBOX.md and the end of HELPER_OUTBOX.md now, follow the Course Builder app rules in CLAUDE.md, and carry on; keep your wait loop running and keep BUILD_STATUS.json up to date.';
   // Approvals the app may give (never passwords or purchases).
@@ -449,11 +450,15 @@
         '<div class="soft">Changed your mind? Click Keep going.</div></div><button type="button" class="btn" data-act="resume">Keep going</button></div>';
     }
     // stopped banner: status says "working" but hasn't changed for a while
-    const ageMin = st && st.updated ? (Date.now() - Date.parse(st.updated)) / 60000 : 0;
+    const lastAct = Math.max(S.lastActivity || 0, st && st.updated ? Date.parse(st.updated) || 0 : 0);
+    const ageMin = lastAct ? (Date.now() - lastAct) / 60000 : 0;
+    if ((!c.demo || c.demoStopped) && st && st.state === 'working' && ageMin > QUIET_MIN && ageMin <= STOPPED_MIN) {
+      h += '<div class="bgwarn">Claude Code hasn\'t reported for ' + Math.round(ageMin) + ' minutes; it\'s probably in a long step. Glance at its window: a line with <b>…</b> and a running timer means it\'s working, so leave it. Only if that window is idle or closed, use the wake line that appears after ' + STOPPED_MIN + ' minutes.</div>';
+    }
     if ((!c.demo || c.demoStopped) && st && st.state === 'working' && ageMin > STOPPED_MIN) {
       h += '<section class="banner" aria-label="Claude Code looks stopped"><div class="msg"><div class="kicker">Claude Code looks stopped</div>' +
         '<div class="title">No update for ' + Math.round(ageMin) + ' minutes while it was working.</div>' +
-        '<div class="soft">The PC may have slept or the chat ended. Open the Claude app from your desktop or taskbar, click <b>Code</b> and click your course\'s chat in the list on the left. If it isn\'t there, start a new chat and pick your course folder as its folder (<b>Open folder…</b>). Then paste this:</div>' +
+        '<div class="soft"><b>First look at Claude Code\'s window:</b> if a line shows <b>…</b> with a running timer, it\'s still working on a long step; leave it. Otherwise the PC may have slept or the chat ended. Open the Claude app from your desktop or taskbar, click <b>Code</b> and click your course\'s chat in the list on the left. If it isn\'t there, start a new chat and pick your course folder as its folder (<b>Open folder…</b>). Then paste this:</div>' +
         '<code class="reply" id="wakeLine">' + esc(WAKE_LINE) + '</code></div><div class="row"><button type="button" class="btn warn" data-act="copyWake">Copy wake line</button></div></section>';
     }
     // waiting banner
@@ -900,6 +905,12 @@
       S.statusErr = txt != null && !S.status ? 'BUILD_STATUS.json could not be read' : '';
       const ob = await readText(cDir, 'HELPER_OUTBOX.md');
       S.outbox = ob ? CB.outboxEntries(ob, 20) : [];
+      // 1.1.21: any sign of life counts, not just the 'updated' field (file times of the status, outbox, handoff and heartbeat files)
+      let act = S.status && S.status.updated ? Date.parse(S.status.updated) || 0 : 0;
+      for (const fn of ['BUILD_STATUS.json', 'HELPER_OUTBOX.md', 'HANDOFF.md', 'HEARTBEAT.txt']) {
+        try { const fh = await cDir.getFileHandle(fn); const f = await fh.getFile(); if (f.lastModified > act) act = f.lastModified; } catch (e) {}
+      }
+      S.lastActivity = act;
       const pbt = await readText(cDir, 'COURSE_BUILD_PLAYBOOK.md');
       S.coursePbVersion = pbt ? CB.playbookVersion(pbt) : null;
       await loadPictures(cDir);
