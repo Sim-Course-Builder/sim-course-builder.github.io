@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.68'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.69'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -825,10 +825,11 @@
     let comingRows = '';
     if (st && st.phases && st.phases[pk] && Array.isArray(st.phases[pk].steps) && st.phases[pk].steps.length && ps !== 'done') {
       const defs = CB.stepsFor(null, pk, treeMode());
-      const words = function (t) { return String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(function (w) { return w.length > 4; }); };
+      const STOP = ['your', 'with', 'then', 'after', 'review', 'from', 'that', 'this', 'into', 'only', 'script', 'claude', 'code'];
+      const words = function (t) { return String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).map(function (w) { return w.replace(/(es|s)$/, ''); }).filter(function (w) { return w.length > 3 && STOP.indexOf(w) < 0; }); };
       const have = steps.map(function (x) { return words(x.text); });
-      const missing = defs.filter(function (d) { const dw = words(d.text); return !have.some(function (hw) { return dw.filter(function (w) { return hw.indexOf(w) >= 0; }).length >= 2; }); });
-      if (missing.length) comingRows = '<div class="small mute" style="margin:10px 0 4px">Still to come in this phase (' + missing.length + ', from the playbook):</div>' + missing.map(function (d) {
+      const missing = defs.filter(function (d) { const dw = words(d.text); return !have.some(function (hw) { return dw.filter(function (w) { return hw.indexOf(w) >= 0; }).length >= Math.min(2, dw.length); }); });
+      if (missing.length) comingRows = '<div class="small mute" style="margin:10px 0 4px">Also in this phase, from the playbook (' + missing.length + '). Claude Code hasn\'t listed these yet; they\'re shown greyed out until it does:</div>' + missing.map(function (d) {
         return '<div class="step" style="opacity:.7"><span class="mark sm"></span><div class="body"><div class="txt">' + esc(d.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(d.who) + '">' + esc(d.who) + '</span></div></div><div class="acts"></div></div>';
       }).join('');
     }
