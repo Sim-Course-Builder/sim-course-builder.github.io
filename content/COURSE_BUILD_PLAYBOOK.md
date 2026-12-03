@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-02n** · Dec 2, 2026
+**Version 2026-12-02o** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -507,10 +507,10 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
     - [Settings Specific to Splining Golf Holes](https://youtu.be/dwrBmyJUCFE)
     - [Planning Your Inkscape Organization](https://youtu.be/WHcZ61hF-24) (Claude)
 
-      *Watch it for reference; Claude sets up the layers for you. First save your SVG in Inkscape and close it, so Claude's changes aren't overwritten, then tell Claude Code in the app. It follows this message:*
+      *Watch it for reference; Claude sets up the layers for you. Your course SVG already exists: you made it from the OPCD Image Aligner template when you lined up the imagery in Phase 2 step 1. Claude Code finds it itself (it never asks you to make a new one) and only asks for the path if it can't find it. Close Inkscape first, so Claude's changes aren't overwritten. It follows this message:*
 
       ```
-      Set up the Inkscape layers for [COURSE] before I start tracing. I've saved and closed my SVG in Inkscape. My file is [SVG PATH] (the OPCD Image Aligner template).
+      Set up the Inkscape layers for [COURSE] before I start tracing. Inkscape is closed. Use the SVG I made from the OPCD Image Aligner template in Phase 2 step 1 (find it in the course folder yourself; ask me for the path only if there's none or more than one candidate). Never ask me to make a new SVG.
       1. Back up the SVG first and check the backup matches.
       2. Build the parent layers and sublayers the way the OPCD video "Planning Your Inkscape Organization" shows (or, if I give you a finished SVG from a previous course, copy its layer tree exactly: same names, order and styles). Use the OPCD V4 palette colours from Inkscape's OPCD_v4.gpl. Give each hole its own layer (Hole 1 to Hole 18), plus Water, Cart Paths (Concrete) with any sublayers, Practice Putting Green, Surrounding Rough, Deep Rough and Gap Fill (Deep Rough), with the Satellite Imagery layer at the bottom.
       3. Make every new layer EMPTY. Keep the template's header and Satellite Imagery layer exactly as they are, and move anything I've already traced into the matching layer. Also set the file's export settings so Inkscape's Export panel defaults to a PNG named [COURSE].png in my Unity project's Assets\Terrain Backup folder (use the full path, file type PNG), so I never have to browse for it.
@@ -520,6 +520,12 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
       7. Show me the layer list top to bottom and note how you did it in HANDOFF.md. Then tell me to reopen the file in Inkscape and check the Layers panel (Shift+Ctrl+L).
       ```
     - **Existing map check (Claude, about 10 minutes): use it as a starting draft?** Before you trace, Claude checks OpenStreetMap for the course (FairwayMapper shows the same golf data). Some courses are traced in detail there; most have only an outline. Claude decides, hole by hole, whether a hole's shapes are good enough to convert into your Inkscape file as a **starting draft** (which you then check and fix) or whether you trace that hole from scratch. A draft saves hours only when it passes all of these:
+      **Where to look, exactly (do this first, in this order):**
+      - a. Open **fairwaymapper.com** and search the course name. Note every match: courses with the same name, or one course split into two entries, are common. Pick the entry whose outline covers the course on your aerial and has the most golf features, and write down its OpenStreetMap ID (way or relation number, shown in FairwayMapper's course link to openstreetmap.org).
+      - b. Download **everything inside that course boundary** from the **live OpenStreetMap API** (api.openstreetmap.org: the course's way/relation with `full`, then the map call for its bounding box). Don't use a cached extract, a Geofabrik file or an Overpass mirror for the counts: they can be hours or days behind.
+      - c. Keep **every** feature inside the boundary, not only holes, greens, tees, fairways and bunkers: water, cart paths, rough, tree rows, buildings and other areas count too.
+      - d. Count the features and compare with the number FairwayMapper shows for that entry. If they differ by more than a few, stop and report both numbers, which entry you used, and the likely cause (wrong entry, cached data, or shapes shown in FairwayMapper that were never saved to OpenStreetMap). Don't judge any hole until the counts match or the builder says to carry on.
+      - e. Put the OpenStreetMap ID, the download time and both counts at the top of OSM_DRAFT_CHECK.md.
       1. **Complete:** the hole has its green, fairway, every tee, water, and bunkers within one of the count on the aerial; cart paths are a bonus.
       2. **Lines up, or can be made to:** Claude overlays the shapes on the same aerial you trace on and measures the offset at 6 or more well-spread points (green and bunker edges). It's fixable when one shift (with a tiny turn or scale) brings every check point within about 0.5 m. If some holes are still more than about 1 m off after that (the map was traced on different imagery there), those holes are traced by hand.
       3. **Accurate edges:** greens, tees and bunkers within about 0.5 m of the aerial edge, fairways within about 1 m (map fairways are often too short and narrow: the widening rule below fixes that), no zig-zags, overlaps or gaps between shapes.
@@ -529,7 +535,7 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
       **Choosing a course to build?** Claude can run the same check on 2-3 candidate courses and rank them by how much of each is usable, so a first build can start on a well-mapped course.
 
       ```
-      Before I trace, run the existing map check on [COURSE] in [COURSE LOCATION] (playbook Phase 3, "Existing map check"): find it in OpenStreetMap, overlay its golf shapes on my aerial, measure the alignment, and test every hole for complete, lines up, accurate edges, current and worth it. Don't change my SVG. Write OSM_DRAFT_CHECK.md with one overlay picture per hole and your recommendation (which holes to convert as a draft, which to trace by hand), then wait for my OK. After my OK, convert only the passing holes into new layers in a copy of my SVG, shifted into line, and show me the result.
+      Before I trace, run the existing map check on [COURSE] in [COURSE LOCATION] (playbook Phase 3, "Existing map check"): find it on fairwaymapper.com, note its OpenStreetMap ID, download everything inside the course boundary from the live OpenStreetMap API and check the feature count matches FairwayMapper ("Where to look, exactly"), then overlay its golf shapes on my aerial, measure the alignment, and test every hole for complete, lines up, accurate edges, current and worth it. Don't change my SVG. Write OSM_DRAFT_CHECK.md with one overlay picture per hole and your recommendation (which holes to convert as a draft, which to trace by hand), then wait for my OK. After my OK, convert only the passing holes into new layers in a copy of my SVG, shifted into line, and show me the result.
       ```
     - **Tracing rules that save rework (from another full course build).**
       - The collar is a band of about 0.6 m round each green, and the fairway stops at the front of the collar.
@@ -1957,6 +1963,11 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-02o**
+
+- Phase 3 existing map check: exactly where to look. Find the course on fairwaymapper.com (watch for duplicate entries), take its OpenStreetMap ID, download everything inside the boundary from the live OpenStreetMap API (no cached copies), and check the feature count matches FairwayMapper before judging any hole.
+- Phase 3: your course SVG already exists from Phase 2 step 1 (the OPCD Image Aligner template). Claude Code finds it and sets up the layers; it never asks you to make a new SVG, and asks for the path only if it can't find one.
 
 **2026-12-02n**
 
