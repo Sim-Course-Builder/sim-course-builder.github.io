@@ -146,3 +146,7 @@ ol.howto{margin:0;padding-left:20px;color:var(--soft);line-height:1.7}
 .helper-answers{display:flex;flex-direction:column;gap:4px}
 .helper.warn{border-left-color:var(--gold,#c9a227)}
 .about{font-size:14px;color:var(--soft);background:var(--card);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}
+.btn.working{border-color:var(--greenline);color:var(--green2);opacity:1;display:inline-flex;align-items:center;gap:8px}
+.pulse{width:8px;height:8px;border-radius:50%;background:var(--green2);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:1;transform:scale(1.1)}}
+.banner.slim{padding:10px 16px}

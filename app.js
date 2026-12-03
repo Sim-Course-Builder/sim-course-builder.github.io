@@ -418,7 +418,10 @@
     }
     if (w) {
       const opts = waitOptions(w);
-      const answered = S.answered && S.answered === waitSig(w);
+      const answered = isAnswered(w);
+      if (answered) {
+        h += '<section class="banner sent slim" aria-label="Sent"><div class="msg"><div class="soft"><b>✓ Sent' + (S.answeredText ? ': "' + esc(String(S.answeredText).slice(0, 120)) + '"' : '') + '.</b> Claude Code is on it; nothing else to do here.</div></div></section>';
+      } else
       h += '<section class="banner' + (answered ? ' sent' : '') + '" aria-label="Waiting for you"><div class="msg"><div class="kicker">' + (answered ? '✓ Sent' : 'Waiting for you') + '</div><div class="title">' + esc(w.title || 'Claude Code needs you') + '</div>' +
         (answered ? '' : (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') + helperCard(w.helper)) +
         (answered ? '<div class="soft"><b>Sent' + (S.answeredText ? ': "' + esc(String(S.answeredText).slice(0, 120)) + '"' : '') + '.</b> Claude Code picks it up from its inbox within a minute; nothing else to do here.</div>' :
@@ -497,12 +500,24 @@
       return { label: label, why: o && typeof o === 'object' ? (o.why || '') : '', rec: !!((o && typeof o === 'object' && o.recommended) || (w.recommend && w.recommend === label)) };
     }).filter(function (o) { return o.label; }).slice(0, 6);
   }
+  // remember an answered banner (survives a reload) so it collapses to a small green line
+  function setAnswered(w, text) {
+    S.answered = waitSig(w); S.answeredText = text;
+    try { ls.set('answered_' + ((S.current && S.current.id) || '-'), { sig: S.answered, text: text }); } catch (e) {}
+  }
+  function isAnswered(w) {
+    const sig = waitSig(w);
+    if (S.answered === sig) return true;
+    const a = ls.get('answered_' + ((S.current && S.current.id) || '-'), null);
+    if (a && a.sig === sig) { S.answered = sig; S.answeredText = a.text; return true; }
+    return false;
+  }
   async function sendWaitAnswer(text) {
     const w = S.status && S.status.waiting;
     if (!w) return;
     try {
       const n = await writeInbox('ANSWER - ' + (w.title || 'your question'), 'From my dashboard, answering "' + (w.title || 'your question') + '":\n' + text + '\nCarry on, update BUILD_STATUS.json (clear waiting) and keep your wait loop running.');
-      S.answered = waitSig(w); S.answeredText = text;
+      setAnswered(w, text);
       toast(S.current.demo ? 'Sample: nothing was sent.' : 'Answer sent to Claude Code (inbox item ' + n + ').');
     } catch (e) { toast('Could not write to the inbox: ' + e.message); }
     render();
@@ -541,7 +556,7 @@
       const w = st && st.waiting;
       const isFeedback = !!(s.feedback && !isVoid && !isDone);
       // a builder's own task is never a 'review' (that would show Approve and could tell Claude Code the phase is done)
-      const isReview = !isVoid && !isDone && (isFeedback || (s.who !== 'You' && (s.status === 'review' || (w && +w.phase === pk && +w.step === j + 1))));
+      const isReview = !isVoid && !isDone && (isFeedback || (s.who !== 'You' && (s.status === 'review' || (w && +w.phase === pk && +w.step === j + 1 && !w.approval && !(Array.isArray(w.options) && w.options.length) && Array.isArray(w.pictures) && w.pictures.length))));
       const approved = m === 'approved';
       if (isDone) doneN++;
       const mine = s.who === 'You';
@@ -573,7 +588,9 @@
           (approved ? '' : '<button type="button" class="btn ghost-orange" data-act="openChanges" data-p="' + pk + '" data-j="' + j + '">' + esc(fixLabel) + '</button>') + nextPhaseBtns(pk, j, steps.length) + '</div></div>';
       }
       let flow = '';
-      if (!mine && !isVoid && !isDone && !sent) {
+      const working = !mine && !isVoid && !isDone && isNow && !(st && st.state === 'paused');
+      if (working) { flow = 'Working: ' + (s.doing ? s.doing : 'Claude Code is on this now.'); note = ''; }
+      else if (!mine && !isVoid && !isDone && !sent) {
         if (isNow) flow = 'Claude Code is working on this now.';
         else if (j === nextIdx) flow = 'Up next · Claude Code starts this automatically.';
         else flow = 'Claude Code does this after the steps above.';
@@ -582,11 +599,13 @@
       const mainBtn = isVoid ? '<button type="button" class="btn" disabled>' + (m === 'skip' || s.status === 'skipped' ? 'Skipped' : 'Cancelled') + '</button>' :
         isDone ? '<button type="button" class="btn done" disabled>Done</button>' :
         mine ? '<button type="button" class="btn ' + (sent ? 'done' : 'ghost-orange') + '" data-act="did" data-p="' + pk + '" data-j="' + j + '">' + (sent ? '✓ Done' : 'I did this') + '</button>' :
+        working ? '<button type="button" class="btn sm working" disabled><span class="pulse"></span>Working…</button>' :
         '<button type="button" class="btn sm' + (sent ? ' done' : '') + '" data-act="send" data-p="' + pk + '" data-j="' + j + '" title="Only needed to skip ahead, redo something, or nudge Claude Code">' + (sent ? 'Sent' : 'Start it now') + '</button>';
       const skipBtn = (s.optional && !isDone && !isVoid && !sent) ? '<button type="button" class="btn sm" data-act="skip" data-p="' + pk + '" data-j="' + j + '">' + esc(s.skipLabel || 'Skip: not on my course') + '</button>' : '';
       const redoBtn = isDone ? (S.redoSent[key] ? '<button type="button" class="btn sm done" disabled>Redo requested</button>' : '<button type="button" class="btn sm" data-act="openRedo" data-p="' + pk + '" data-j="' + j + '" title="Go back and redo this step; Claude Code works out what else has to be redone after it">Redo this step</button>') : '';
-      const cancelBtn = isDone ? '' : '<button type="button" class="btn ' + (isVoid ? '' : 'ghost-red') + (mine ? '' : ' sm') + '" data-act="void" data-p="' + pk + '" data-j="' + j + '">' + (isVoid ? 'Restore' : 'Cancel') + '</button>';
-      return '<div class="step' + (isVoid ? ' void' : '') + '"><span class="mark sm ' + (isVoid ? 'void' : isDone ? 'done' : isNow ? 'now' : '') + '">' + (isVoid ? '–' : isDone ? '✓' : isNow ? '!' : '') + '</span>' +
+      const cancelBtn = (isDone || (mine && sent)) ? '' : '<button type="button" class="btn ' + (isVoid ? '' : 'ghost-red') + (mine ? '' : ' sm') + '" data-act="void" data-p="' + pk + '" data-j="' + j + '">' + (isVoid ? 'Restore' : 'Cancel') + '</button>';
+      const doneLook = isDone || (mine && sent);
+      return '<div class="step' + (isVoid ? ' void' : '') + '"><span class="mark sm ' + (isVoid ? 'void' : doneLook ? 'done' : isNow ? 'now' : '') + '">' + (isVoid ? '–' : doneLook ? '✓' : isNow ? '!' : '') + '</span>' +
         '<div class="body"><div class="txt">' + esc(s.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(s.who) + '">' + esc(s.who) + '</span>' + howtoLink(s, pk) + aboutLink(s, key) +
         (!mine && !isVoid ? '<button type="button" class="linkbtn" data-act="openNote" data-p="' + pk + '" data-j="' + j + '">' + (isDone ? 'Something\'s wrong?' : 'Add a note for Claude Code') + '</button>' : '') + '</div>' + aboutBox(s, key) + stepVideoLinks(s, p) + stepTip(s) +
         (note ? '<div class="note' + (note === flow ? ' flow' : '') + '">' + esc(note) + '</div>' : '') +
@@ -927,6 +946,8 @@
       const n = await writeInbox(title, body);
       if (mark) { marks[key] = mark; marks[key + '#sig'] = stepSig(i.step); } else { delete marks[key]; delete marks[key + '#sig']; }
       ls.set(marksKey(), marks);
+      const w0 = S.status && S.status.waiting;
+      if (kind === 'did' && w0 && !w0.approval && (w0.phase == null || +w0.phase === pk)) { setAnswered(w0, 'I did this: ' + i.step.text); }
       toast(S.current.demo ? 'Sample: nothing was sent. In your own build this writes an inbox item for Claude Code.' : 'Inbox item ' + n + ' written for Claude Code.');
     } catch (e) {
       toast('Could not write to the inbox: ' + e.message);
