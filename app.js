@@ -291,7 +291,25 @@
   }
   function render() {
     const fn = { start: viewStart, dash: viewDash, playbook: viewPlaybook, settings: viewSettings }[S.view];
+    // 1.1.14: keep what the user is typing (and the cursor) across the automatic refreshes
+    const keep = {};
+    const act = document.activeElement;
+    const actId = act && act.id && /^(TEXTAREA|INPUT)$/.test(act.tagName) ? act.id : null;
+    let selS = 0, selE = 0;
+    try { if (actId) { selS = act.selectionStart; selE = act.selectionEnd; } } catch (e) {}
+    document.querySelectorAll('#view textarea[id], #view input[id]').forEach(function (el) {
+      if (el.type === 'checkbox' || el.type === 'radio' || el.type === 'file') return;
+      if (el.value) keep[el.id] = el.value;
+    });
     $('#view').innerHTML = fn();
+    Object.keys(keep).forEach(function (id) {
+      const el = document.getElementById(id);
+      if (el && !el.value) el.value = keep[id];
+    });
+    if (actId) {
+      const el = document.getElementById(actId);
+      if (el) { el.focus(); try { el.setSelectionRange(selS, selE); } catch (e) {} }
+    }
     renderUpdateBanner();
   }
 
@@ -352,7 +370,7 @@
       '<label class="field"><span>Course name</span><input type="text" data-bind="name" value="' + esc(d.name) + '" placeholder="e.g. Pine Valley Golf Club" autocomplete="off"></label>' +
       '<label class="field"><span>City, state or country</span><input type="text" data-bind="city" value="' + esc(d.city) + '" placeholder="e.g. Austin, TX" autocomplete="off"></label></div>' +
       '<label class="field"><span>Full path of the course folder (as File Explorer shows it)</span><input type="text" data-bind="folderPath" value="' + esc(folderPath) + '"></label>' +
-      '<p class="mute small" style="margin:0">Keep it on the PC\'s internal drive. You don\'t need to make any folders yourself: step 3 shows how.</p>' +
+      '<p class="mute small" style="margin:0">Keep it on the PC\'s internal drive. You don\'t need to make any folders yourself: step 3 shows how. To use a folder that already exists: open it in File Explorer, click the address bar at the top, press Ctrl+C and paste it here.</p>' +
       '<p class="soft small" style="margin:0">Before you start, check the <a href="' + OPCD_IN_PROGRESS + '" target="_blank" rel="noopener">Course In Progress List</a> that nobody else is already building this course, and add yours to it. OPCD\'s full video list is the <a href="' + OPCD_NONE_TO_DONE + '" target="_blank" rel="noopener">None To Done checklist</a>; the playbook follows it.</p></section>';
     // 3 setup
     h += '<section class="panel"><h2>3 · Set up the course folder</h2>' +
@@ -407,7 +425,14 @@
     if (S.perm !== 'granted') {
       h += '<div class="banner info"><div class="msg"><div class="kicker">Folder access</div><div class="title">Allow the app to see your course folder again</div><div class="soft">Your browser asks after a restart. It only works on the folder you picked.</div></div><button type="button" class="btn primary" data-act="reconnect">Reconnect</button></div>';
     }
-    if (paused) {
+    const resumeAt = paused ? ls.get('resumeAt:' + (S.current.id || '-'), 0) : 0;
+    const waking = paused && resumeAt && (!st.updated || Date.parse(st.updated) < resumeAt) && Date.now() - resumeAt < 30 * 60000;
+    if (waking) {
+      const wm = Math.floor((Date.now() - resumeAt) / 60000);
+      h += '<section class="banner info" aria-label="Waking"><div class="msg"><div class="kicker">Waking Claude Code</div><div class="title"><span class="pulse"></span> Continue building was sent' + (wm ? ' ' + wm + ' min ago' : '') + '.</div>' +
+        '<div class="soft">On a break, Claude Code checks for this only every 5 minutes, so it can take <b>up to 5 minutes</b> to start again. To wake it now, paste this into Claude Code\'s own message box and press Enter:</div>' +
+        '<code class="reply" id="wakeNow">Check the inbox and resume the build.</code></div><div class="row"><button type="button" class="btn" data-act="copyWakeNow">Copy</button></div></section>';
+    } else if (paused) {
       h += '<section class="banner info" aria-label="Paused"><div class="msg"><div class="kicker">Paused</div><div class="title">Claude Code has stopped for a break. Everything is saved.</div>' + bgWarn(st) +
         (st.paused_note ? '<div class="soft" style="white-space:pre-wrap">' + esc(st.paused_note) + '</div>' : '') +
         '<div class="soft">Click <b>Continue building</b> when you\'re ready. If Claude Code is still open and the PC stayed on, that\'s all you need: it starts again within about 5 minutes. Only if you closed Claude Code, or the PC was turned off or went to sleep, open the Claude app from your desktop or taskbar, click <b>Code</b> and click your course\'s chat in the list on the left. If it isn\'t there, start a new chat and pick your course folder as its folder (<b>Open folder…</b>). Then paste this:</div>' +
@@ -430,7 +455,8 @@
     }
     // waiting banner
     let w = st && st.waiting && (st.waiting.title || st.waiting.reply) ? st.waiting : null;
-    if (!w && S.outbox[0] && S.outbox[0].waiting) w = { title: S.outbox[0].title, detail: S.outbox[0].body.slice(0, 400) };
+    // fallback: Claude Code only wrote a report saying it waits; show it whole, with View pictures when it mentions pictures
+    if (!w && S.outbox[0] && S.outbox[0].waiting) w = { title: S.outbox[0].title, detail: S.outbox[0].body.slice(0, 3000), fromOutbox: true, picsHint: /picture|ROUGH_|View pictures/i.test(S.outbox[0].body) };
     if (w && w.where === 'claude') {
       h += '<section class="banner" aria-label="Claude Code needs you in its window"><div class="msg"><div class="kicker">Go to Claude Code\'s window</div><div class="title">' + esc(w.title || 'Claude Code needs you in its own window') + '</div>' +
         (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') +
@@ -467,7 +493,7 @@
           '<label class="field" style="flex:none;max-width:640px"><span>' + (opts.length || w.reply ? 'Or answer in your own words' : 'Your answer') + '</span><textarea id="waitAnswer" rows="2" placeholder="Type your answer; it goes straight to Claude Code"></textarea></label>' +
           '<div class="row"><button type="button" class="btn primary" data-act="answerWaitText">Send answer</button></div>') +
         '</div><div class="row">' +
-        ((w.phase != null && w.step != null) || (w.pictures && w.pictures.length) ? '<button type="button" class="btn" data-act="viewWaitPics">View pictures</button>' : '') +
+        ((w.phase != null && w.step != null) || (w.pictures && w.pictures.length) || w.picsHint ? '<button type="button" class="btn" data-act="viewWaitPics">View pictures</button>' : '') +
         (!answered && w.title && !opts.length ? '<button type="button" class="btn warn" data-act="approveWait">Approve</button>' : '') +
         (!answered && w.reply && !w.title ? '<button type="button" class="btn ghost-orange" data-act="sendReply">Send this reply</button>' : '') +
         (w.video ? '<a class="btn ghost-orange" href="' + esc(w.video) + '" target="_blank" rel="noopener">Watch the video</a>' : '') + '</div></section>';
@@ -778,6 +804,7 @@
     if (!L || !L.n) return '';
     const what = L.title === 'MESSAGE' ? 'Your message' : 'Your answer';
     const min = Math.floor((Date.now() - L.at) / 60000);
+    if (!inboxSeen(L.n) && S.status && S.status.state === 'paused') return '<div class="receipt late">' + (ls.get('resumeAt:' + (c.id || '-'), 0) > L.at - 600000 ? 'Claude Code is waking up (up to 5 minutes); it reads this as soon as it starts again.' : 'Claude Code is on a break, so it won\'t read this until you click <b>Continue building</b> at the top of the page.') + '</div>';
     if (inboxSeen(L.n)) return '<div class="receipt ok">✓ Claude Code got it. ' + what + ' (inbox ' + L.n + ') was picked up.</div>';
     if (min >= 3) return '<div class="receipt late">' + what + ' (inbox ' + L.n + ') hasn\'t been picked up yet (' + min + ' min). Claude Code may be in the middle of a long step, or its chat has stopped. Recommended: look at Claude Code\'s window; if it\'s idle, type "check the inbox" there.</div>';
     return '<div class="receipt"><span class="pulse"></span> Sent (inbox ' + L.n + '). Waiting for Claude Code to pick it up…</div>';
@@ -1430,12 +1457,14 @@
       try {
         const n = await writeInbox('RESUME', 'From my dashboard: ' + RESUME_LINE);
         ls.set('pauseReq:' + (S.current.id || '-'), null);
+        ls.set('resumeAt:' + (S.current.id || '-'), Date.now());
         toast(S.current.demo ? 'Sample: nothing was sent.' : 'Sent (inbox item ' + n + '). If Claude Code was closed, paste the resume line in its chat.');
       } catch (e) { toast('Could not write to the inbox: ' + e.message); }
       if (S.current.demo && S.status && S.status.state === 'paused') { S.status.state = 'working'; S.status.paused_note = null; }
       render();
     },
     copyResume: function () { copy($('#resumeLine').textContent, 'Resume line copied'); },
+    copyWakeNow: function () { copy($('#wakeNow').textContent, 'Copied: paste it in Claude Code'); },
     copyWake: function () { copy($('#wakeLine').textContent, 'Wake line copied'); },
     sendMsg: async function () {
       const t = $('#msgBox');
