@@ -1,11 +1,12 @@
 {
   "app_version": "1.1.43",
-  "playbook_version": "2026-12-03zl",
+  "playbook_version": "2026-12-03zm",
   "toolkit_version": "2026-12-03d",
   "released": "2026-12-02",
-  "playbook_md5": "4eb7e76ba1cf0efdf5d45bc2ae79434d",
+  "playbook_md5": "e95ec439fdde20957177f59905b0674c",
   "toolkit_md5": "9d46caf7f94db4ef0bf7acbe1fbebc8b",
   "changes": [
+    "Playbook zm: all paths connected with no gaps, checked before every review.",
     "App 1.1.43: on the one-screen questions, each item's picture shows next to its choices; click it to see it bigger and flip through the others.",
     "Playbook zl: a layer-order check after every SVG change: playing surfaces above the rough, nothing hidden or covered.",
     "Playbook zk: Claude checks a shape isn't already in the file before tracing it, and never redraws one that's already right.",
