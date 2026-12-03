@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-02k** · Dec 2, 2026
+**Version 2026-12-02l** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -421,9 +421,8 @@ Sort my course photos. I've saved screenshots and photos in [FOLDER, e.g. C:\Use
 1. **Watch the I and II videos below.** They explain what you're building and how the OPCD web app works.
 2. **Register for the OPCD toolset** if you haven't yet: [Registering for the OPCD Toolset (V4)](https://youtu.be/tPA4ewCLDyk).
 3. **Install the base Unity project** into `C:\OPCD Projects\[COURSE]\Unity` with Unity 2018.2.8f1 through Unity Hub: [Unity Base Project Installation (V4)](https://youtu.be/7IpUbZzvk6k). Claude has already made this folder. Never let Hub upgrade the editor or the project. The first open imports everything and can take a while.
-4. **Apply the clipping-bug fix** right after: [Fixing the Unity Clipping Bug (V4)](https://youtu.be/xlkyHcx7_dM). Everyone needs it.
-5. **Open the project once** through Unity Hub and check the Console shows no missing-script errors. When it's right, the Unity folder holds Assets, Packages and ProjectSettings folders and the project opens without errors. Save and close Unity.
-6. **Tell your helper "Phase 1 done".** Your helper is Claude Code (see Start here): mark Phase 1 done in the app, or write "Phase 1 done" in the note box. Claude Code then follows the message below.
+4. **Open the project once** through Unity Hub and check the Console shows no missing-script errors. When it's right, the Unity folder holds Assets, Packages and ProjectSettings folders and the project opens without errors. Save and close Unity.
+5. **Tell your helper "Phase 1 done".** Your helper is Claude Code (see Start here): mark Phase 1 done in the app, or write "Phase 1 done" in the note box. Claude Code then follows the message below.
 
 *Claude can help:* ask Claude (note box) to check that Unity Hub has 2018.2.8f1 installed before you start step 3. After you say "Phase 1 done", Claude checks the Unity folder (Assets, ProjectSettings) before its report-only check. Until then, an empty Unity folder is normal.
 
@@ -444,12 +443,12 @@ When you've finished these steps, mark Phase 1 done in the app. Claude Code then
 **Message to Claude Code**
 
 ```
-Phase 1 done: I've finished OPCD sections I and II and installed the base Unity project in the Unity folder. First check the Unity folder has Assets and ProjectSettings and tell me if it doesn't. Do a report-only check (change nothing): .NET 4.x scripting runtime; SetMesh and VertexPainter DLLs split correctly between Editor and Standalone; STIX_GRASS_SHADER define only if Stix is installed; Color Space; compile errors or missing scripts in Unity's Editor.log; and the Build Course save location (if GSPro isn't installed on this PC, suggest pointing it at the course's Course Build folder). Ask me whether the clipping-bug fix is applied. Give me a table of results, make any change I approve with a backup, then STOP and wait until I tell you the terrain is imported.
+Phase 1 done: I've finished OPCD sections I and II and installed the base Unity project in the Unity folder. First check the Unity folder has Assets and ProjectSettings and tell me if it doesn't. Also check what's already in it besides the OPCD base project (look at the dates and names): course scenes, imported terrain, course meshes from an older build. List what you find and ask me in the app whether it's reused on purpose (a terrain from the same course is fine to reuse and saves time) or should be replaced; don't carry on until I answer. Do a report-only check (change nothing): .NET 4.x scripting runtime; SetMesh and VertexPainter DLLs split correctly between Editor and Standalone; STIX_GRASS_SHADER define only if Stix is installed; Color Space; compile errors or missing scripts in Unity's Editor.log; and the Build Course save location (if GSPro isn't installed on this PC, suggest pointing it at the course's Course Build folder). Give me a table of results, make any change I approve with a backup, then STOP and wait until I tell you the terrain is imported.
 ```
 
 **Checkpoint:** the base project opens with no missing scripts.
 
-**Key rule:** apply the clipping-bug fix right after the base project.
+**Key rule:** install the base project with Unity 2018.2.8f1 and never let Unity Hub upgrade it.
 
 ## Phase 2: Lidar, terrain and references
 
@@ -1957,6 +1956,11 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-02l**
+
+- Phase 1: the separate clipping-bug fix step is gone (not needed with the current base project).
+- Phase 1 check: Claude Code lists anything in the base project from an older build (course scenes, terrain, meshes) and asks whether you're reusing it on purpose (a terrain from the same course is fine) before carrying on.
 
 **2026-12-02k**
 
