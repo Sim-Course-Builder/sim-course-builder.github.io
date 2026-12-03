@@ -287,8 +287,10 @@
       '<p class="soft" style="margin:0;max-width:760px">This app is all you need: the playbook and the toolkit are inside it. Do these steps once. After that Claude Code does the building and the dashboard shows every phase. Basic guide: always check Claude\'s work, and if something isn\'t right, say so. Creative thinking is encouraged.</p>' +
       '<p class="small" style="margin:0;max-width:760px"><b>You need:</b> a Windows PC, <b>Microsoft Edge or Google Chrome</b> (other browsers, such as Firefox and Safari, can\'t set up your course folder), and a <b>Claude Pro</b> plan or higher for Claude Code. <b>Claude Max is recommended</b>: a course build is long, and Max gives you much more use before you hit your limit.</p>' +
       (window.self === window.top && !((window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true) ?
-        '<div class="row" style="max-width:760px;align-items:center">' + (deferredInstall ? '<button type="button" class="btn primary" data-act="install">Install the app on this PC</button><span class="small soft">Gives it its own desktop and taskbar icon, so you never need the link again.</span>' :
-        '<span class="small"><b>Keep it on your PC:</b> in Edge click <b>…</b> (top right) &gt; <b>Apps</b> &gt; <b>Install this site as an app</b>; in Chrome click the install icon at the right end of the address bar. Tick <b>Create Desktop shortcut</b>. It then opens from your desktop like any app, and keeps updating itself.</span>') + '</div>' : '') +
+        '<div class="row" style="max-width:760px;align-items:center;flex-wrap:wrap">' +
+        (deferredInstall ? '<button type="button" class="btn primary" data-act="install">Install the app on this PC</button>' : '') +
+        '<button type="button" class="btn' + (deferredInstall ? '' : ' primary') + '" data-act="desktopShortcut">Download a desktop shortcut</button>' +
+        '<span class="small soft">' + (deferredInstall ? 'Install gives it its own window and taskbar icon; the shortcut just opens this page.' : 'Save it to your desktop and double-click it to open the app any time. (To install it as an app instead: in Edge click <b>…</b> &gt; <b>Apps</b> &gt; <b>Install this site as an app</b>; if Edge shows an <b>Open in app</b> icon in the address bar, it\'s already installed.)') + '</span></div>' : '') +
       '<details class="readfirst" style="max-width:760px"><summary><b>Read this first</b> (4 quick tips)</summary><ul>' +
       '<li><b>Claude Code is AI and can make mistakes.</b> Check its work at every checkpoint before you approve.</li>' +
       '<li><b>Be patient.</b> Some tasks take a few minutes; others take a lot longer.</li>' +
@@ -1292,6 +1294,15 @@
     approve: function (el) { reviewAction('approve', +el.dataset.p, +el.dataset.j); },
     about: function (el) { S.aboutOpen = S.aboutOpen || {}; S.aboutOpen[el.dataset.k] = !S.aboutOpen[el.dataset.k]; render(); },
     moreSug: function () { S.sugAll = !S.sugAll; render(); },
+    desktopShortcut: function () {
+      const url = location.origin + location.pathname.replace(/index\.html$/, '');
+      const body = '[InternetShortcut]\r\nURL=' + url + '\r\n';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([body], { type: 'application/internet-shortcut' }));
+      a.download = 'GSPro Course Builder.url';
+      document.body.appendChild(a); a.click(); a.remove();
+      toast('Shortcut downloaded. Move "GSPro Course Builder" from Downloads to your desktop and double-click it to open the app.');
+    },
     dismissSug: async function (el) {
       const st = S.status || {};
       const g = (st.helper_suggestions || [])[Number(el.dataset.i)];
