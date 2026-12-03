@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.48",
-  "playbook_version": "2026-12-03zo",
+  "app_version": "1.1.49",
+  "playbook_version": "2026-12-03zp",
   "toolkit_version": "2026-12-03d",
   "released": "2026-12-02",
-  "playbook_md5": "a45096b80dfda90b480e763260ffd55e",
+  "playbook_md5": "3aaeb47923f554297dc3abbd68838294",
   "toolkit_md5": "9d46caf7f94db4ef0bf7acbe1fbebc8b",
   "changes": [
+    "App 1.1.49 / playbook zp: the SVG check and _nosat copy are done by script in one save (about 5-10 minutes), only changed shapes are re-checked, and anything you already did in the file is kept, never redone.",
     "App 1.1.48 / playbook zo: Phase 3 gets back the tracing PNG in Unity alignment check (Claude exports it with the satellite on, you check it on the terrain) before the SVG check.",
     "App 1.1.47 / playbook zn: when Claude's SVG check passes it saves the upload copy as <name>_nosat.svg with the satellite layer off, and your SVG Jobs step points to that file.",
     "App 1.1.46: submitting to SVG Jobs (and the Lidar Tool and Beta Release tab) always shows as your step with a how-to, since only you can sign in to the OPCD app; Claude Code gets the file ready first.",
