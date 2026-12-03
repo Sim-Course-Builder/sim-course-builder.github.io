@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.28",
-  "playbook_version": "2026-12-03zc",
+  "app_version": "1.1.29",
+  "playbook_version": "2026-12-03zd",
   "toolkit_version": "2026-12-03d",
   "released": "2026-12-02",
-  "playbook_md5": "c061717c9939c07d5d0c55408973c4b9",
+  "playbook_md5": "ff8e14c0222b923270950c7f26f953f3",
   "toolkit_md5": "9d46caf7f94db4ef0bf7acbe1fbebc8b",
   "changes": [
+    "App 1.1.29 / playbook zd: the app reloads itself into a new version (or shows a Reload bar if you're typing); finished tips, warnings and jobs are removed straight away.",
     "App 1.1.28: Claude Code re-checks each step's yellow tip whenever it updates the step and removes tips that are out of date.",
     "App 1.1.27: the app always fetches the newest files instead of a copy your browser kept for up to 10 minutes, so updates show straight away.",
     "App 1.1.26: Claude Code's review pictures must be rendered from the saved file after its last change, with new file names, so they always match what you see in Inkscape.",

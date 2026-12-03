@@ -7,6 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
+  const APP_BUILD = '1.1.29'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -231,6 +232,7 @@
     } catch (e) { S.pb = S.pb || ''; }
     S.phases = CB.splitPhases(S.pb);
     S.installs = CB.installsFromPlaybook(S.pb);
+    appUpdateCheck();
     // Arborist has no install video in the playbook: point its row at the OPCD Arborist Written Guide the playbook links in Phase 6.
     const arbGuide = /\[OPCD Arborist Written Guide\]\((https?:\/\/[^)\s]+)\)/.exec(S.pb);
     // OPCD web app: the playbook's "Getting Started with the OPCD Web App" video shows the sign-up.
@@ -1780,8 +1782,39 @@
   });
   window.addEventListener('appinstalled', function () { toast('Installed. It now has its own icon on your taskbar and Start menu.'); renderInstallBanner(); });
 
+  // 1.1.29: the app updates itself: when a newer app is published, reload into it (straight away if the tab is in the background or nothing is being typed; otherwise a Reload bar)
+  function typingSomething() {
+    if (S.attach && S.attach.length) return true;
+    return Array.from(document.querySelectorAll('#view textarea, #view input[type=text]')).some(function (el) { return el.value && el.value.trim() && el.dataset.bind == null; });
+  }
+  async function reloadIntoNewApp() {
+    try { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(function (r) { return r.update(); })); } catch (e) {}
+    location.reload();
+  }
+  function appUpdateCheck() {
+    const v = S.bundle && S.bundle.app_version;
+    if (!v || v === '?' || v === APP_BUILD || CB.compareVersions(v.replace(/(\d+)/g, function (d) { return ('000' + d).slice(-4); }), APP_BUILD.replace(/(\d+)/g, function (d) { return ('000' + d).slice(-4); })) <= 0) return;
+    // never loop: reload into a given version at most once per tab (the site can take a minute to publish everything)
+    let tried = '';
+    try { tried = sessionStorage.getItem('appReloadTried') || ''; } catch (e) {}
+    if (tried !== v && (document.hidden || !typingSomething())) { try { sessionStorage.setItem('appReloadTried', v); } catch (e) {} reloadIntoNewApp(); return; }
+    if (tried === v && !document.getElementById('appUpdBar') && Date.now() - (S._loadedAt || 0) < 30000) return;
+    let bar = document.getElementById('appUpdBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'appUpdBar';
+      bar.className = 'bgwarn';
+      bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:50;max-width:560px';
+      bar.innerHTML = 'A newer version of the app (' + esc(v) + ') is ready. Send what you\'re typing first, then <button type="button" class="btn small" id="appUpdBtn">Reload now</button>';
+      document.body.appendChild(bar);
+      document.getElementById('appUpdBtn').addEventListener('click', reloadIntoNewApp);
+    }
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) appUpdateCheck(); });
+
   // ---------------- boot ----------------
   async function boot() {
+    S._loadedAt = Date.now();
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       navigator.serviceWorker.register('sw.js').catch(function () { /* offline use off */ });
     }
@@ -1795,6 +1828,7 @@
     const want = location.hash.indexOf('#phase-') === 0 ? 'playbook' : S.current ? 'dash' : 'start';
     setView(want);
     setInterval(async function () { await loadBundle(); checkCourseUpdate(); }, UPDATE_CHECK_MS);
+    setInterval(async function () { try { const r = await fetch('content/version.json', { cache: 'no-store' }); const b = await r.json(); if (b && b.app_version && S.bundle) { S.bundle.app_version = b.app_version; appUpdateCheck(); } } catch (e) {} }, 2 * 60 * 1000);
   }
   boot();
 })();
