@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-02i** · Dec 2, 2026
+**Version 2026-12-02j** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -78,7 +78,7 @@ Read this before you start, so you know what you're signing up for.
 How the playbook handles it:
 
 - **You pick the tree types once** in the TREE LOOK BOOK, and Claude uses your picks on every hole.
-- **Claude writes the trees straight into the Arborist file,** with Arborist closed and the file backed up, instead of the slow marker-and-rebuild loop.
+- **Claude writes the trees straight into the Arborist file,** with Arborist closed and the file backed up, instead of the slow marker-and-rebuild loop. *(Needs the Arborist file tools, which the public toolkit doesn't include (OPCD_Claude_Toolkit\NOT_INCLUDED.md). Without them, Claude plans and previews the plants and you place them in Arborist's own window, following the manual steps.)*
 - **You open Arborist mainly to look and approve.** There's one visit for tree heights the first time.
 - **One hole first,** then the rest once that hole looks right.
 
@@ -231,7 +231,7 @@ Phase 0 puts these into a CLAUDE.md file in your project folder, so every Claude
 3. Before changing a file, check whether it's open in a program (Inkscape, Blender, Unity, Arborist or GreenKeeper): check the running processes and their window titles; for Unity, any file inside the open project counts as open. Only if it is open, tell the user which program and remind them to **save first, then close** it (a * in the title bar means unsaved changes), and wait until they say it's closed. Then confirm the program is gone and check the file's save time so you work on their latest save. Never edit a file while it's open in a program, and tell the user when it's safe to reopen it.
 4. Whenever the Unity editor needs opening, open it through the Unity Hub app (Projects > the course project, editor 2018.2.8f1), never by launching Unity directly. Ignore Hub's upgrade suggestions: never upgrade the editor or the project. Background batch-mode jobs with Unity closed don't open the editor, so they're fine.
 5. When a step is finished and approved, name the next step from COURSE\_BUILD\_PLAYBOOK.md and carry on (the user can pause from the app); if the next step starts a new phase, ask first (rule 23). If it's a Claude step, read that step's "Message to Claude Code" from the playbook and follow it (nobody needs to send it). If it's the user's step, put exactly what to do (with the OPCD video links) in BUILD\_STATUS.json `waiting` and the outbox, and wait for the user's `DASHBOARD: DONE BY ME` (or a note) in the inbox (rule 24).
-6. Keep rebuilds and Arborist reopenings to a minimum. Batch changes instead of going hole by hole once the first hole is approved. For planting, write approved plants straight into `arboristdata.dat` (Arborist closed, backed up, installed in both the Course Build and Courses folders) instead of the marker-cube > rebuild > import loop. Build in batch mode with the Unity window closed, and say before any step that needs a rebuild or an Arborist reopen.
+6. Keep rebuilds and Arborist reopenings to a minimum. Batch changes instead of going hole by hole once the first hole is approved. For planting, write approved plants straight into `arboristdata.dat` (Arborist closed, backed up, installed in both the Course Build and Courses folders) instead of the marker-cube > rebuild > import loop. Build in batch mode with the Unity window closed, and say before any step that needs a rebuild or an Arborist reopen. If the toolkit has no Arborist file tools (public toolkit), plan and preview with the toolkit and guide the builder through placing them in Arborist's window.
 7. Whenever you ask the user to look at something in Blender, tell them to switch to Material Preview (press Z > Material Preview). Solid view shows everything grey and hides colours, windows and doors.
 8. Before showing the user any build (buildings, bridges, walls, waterfalls, trees, objects), start a separate review agent that hasn't seen the work. Give it only the user's photos, the aerial, the measurements and your renders, and ask it to list what's missing, wrong or doesn't match. Also give it low-angle and underneath views and the step's numeric checks, and ask it to look for holes, gaps, missing ground, floating or buried pieces and flickering. Fix what it finds (or say why not), then show the user the renders with its findings.
 9. Positions come from lidar or a Google Earth straight-down shot fitted to the course outlines by coordinates. Looks come from the user's drone frames and photos. Never place anything from a ground photo or a tilted view.
@@ -538,7 +538,7 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
       - When you cut a fairway back (for native grass, say), check there's rough or semi drawn underneath, or it becomes a hole in the course.
     - **Tracing the course (You).** Trace every shape by hand, except holes converted from the existing map check, which you check and fix against the aerial instead. It takes a while, and the result is accurate. Follow the videos below in order.
 
-      *If the satellite images in Inkscape look blurry when you zoom in on a green or a bunker, have Claude build you a sharper image first.* Claude captures straight-down Google Earth Pro views of the whole course (about 10 cm per pixel), lines them up with your SVG and adds them to your file as a locked layer under Satellite Imagery. It takes about an hour, mostly Google Earth working on screen; you can't use the main screen meanwhile. How it's done: `OPCD_Claude_Toolkit\TRACING_IMAGERY.md`.
+      *If the satellite images in Inkscape look blurry when you zoom in on a green or a bunker, have Claude build you a sharper image first.* Claude captures straight-down Google Earth Pro views of the whole course (about 10 cm per pixel), lines them up with your SVG and adds them to your file as a locked layer under Satellite Imagery. It takes about an hour, mostly Google Earth working on screen; you can't use the main screen meanwhile. How it's done: `OPCD_Claude_Toolkit\TRACING_IMAGERY.md`. *(The Google Earth capture scripts aren't in the public toolkit (NOT_INCLUDED.md); without them, trace on the imagery the OPCD tools give you.)*
 
       **Claude:** before handing this step to the user, ask whether the images in Inkscape are sharp enough to trace on (zoom in on a green and a bunker). If they say blurry, offer the sharper image below before they start (follow the message below).
 
@@ -1447,7 +1447,7 @@ Show me the Google Earth overlay and counts, give me the import mapping, and tel
 
 **What you'll do:** brush, meadows, woods understory and ravines that match the real course.
 
-**With the OPCD\_Claude\_Toolkit (recommended):** Claude does the deep rough, native scrub and the understory under trees in one pass (`deeprough`, or `plant-all` in auto mode), straight into the Arborist file - no masks to draw and no rebuild. It plants only the traced Deep Rough (never playing surfaces, mown rough or within 1.5 m of cart paths), covers all the vegetation your course really has (heavy scrub stays heavy), uses fuller shrubs so the count stays reasonable, and sizes every plant from the lidar: measured at its own spot, or the median of the scrub measured nearby where the lidar can't see under dense brush. Shrubs under trees come from lidar returns that pass through the crowns. Previews (top-down and low views from the tees) come before you open Arborist; colours are fine-tuned in Phase 9. Biomes are still used for grass and meadow groundcover. The steps below are the manual way.
+**With the OPCD\_Claude\_Toolkit (recommended):** Claude does the deep rough, native scrub and the understory under trees in one pass (`deeprough`, or `plant-all` in auto mode), straight into the Arborist file - no masks to draw and no rebuild. It plants only the traced Deep Rough (never playing surfaces, mown rough or within 1.5 m of cart paths), covers all the vegetation your course really has (heavy scrub stays heavy), uses fuller shrubs so the count stays reasonable, and sizes every plant from the lidar: measured at its own spot, or the median of the scrub measured nearby where the lidar can't see under dense brush. Shrubs under trees come from lidar returns that pass through the crowns. Previews (top-down and low views from the tees) come before you open Arborist; colours are fine-tuned in Phase 9. Biomes are still used for grass and meadow groundcover. The steps below are the manual way. *(Needs the Arborist file tools, which the public toolkit doesn't include (OPCD_Claude_Toolkit\NOT_INCLUDED.md). Without them, Claude plans and previews the plants and you place them in Arborist's own window, following the manual steps.)*
 
 **Steps**
 
@@ -1957,10 +1957,15 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 
 ## What changed in this version
 
+**2026-12-02j**
+
+- Public toolkit 2026-12-02b: the Arborist file tools and the Google Earth capture scripts aren't included until OPCD and the Arborist developer OK them (NOT_INCLUDED.md). Without them, Claude plans and previews every plant and you place them in Arborist's own window.
+
 **2026-12-02i**
 
 - Performance first (Phases 6, 8, 10 and golden rule 42): what testers want (90+), where the cost really was on a finished course, giant-tree and per-hole tree budgets, no stacked trees, billboard distance and brightness set in Phase 6, runtime grass numbers, minimums to continue (85 after trees, 90 after scrub and grass), a fix-in-this-order list, a one-sitting benchmark plan (predict, test 2-3 versions together, decide once, 3-round limit), and benchmarks planned for when the builder is at the computer.
 - Phase 3 existing map check: OpenStreetMap / FairwayMapper shapes can now be used as a starting draft for holes that pass five tests (complete, lines up or can be shifted into line within about 0.5 m, accurate edges, current, about 80% usable); the rest are traced by hand. Claude can also rank 2-3 candidate courses by how well they're mapped.
+- Public toolkit: the Arborist file tools and the Google Earth capture scripts aren't included until OPCD and the Arborist developer OK them (OPCD_Claude_Toolkit\NOT_INCLUDED.md). Without them, Claude plans and previews plants and you place them in Arborist's window.
 - Lessons from a finished build: duplicate and orphan plants removed with their spawn entries, GKD checks after a SAVE (altitude rounding, recalculated yardage), GreenKeeper run-sheet tips, batch renders for punch lists, a raycast check for fairway-edge gaps and steps, Unity 2018 C# 6, transfer packs checked by scene GUIDs, PowerShell pitfalls, and comparing benchmark runs only within one set of conditions.
 - Read only what you need (golden rule 44): the playbook's golden rules and current phase, a short Current state summary at the top of HANDOFF.md, the end of logs; big data files only through scripts.
 - Speed (golden rule 28): the right model for each job (hard problems to an agent on Fable or high effort, routine batch work to a faster model; the app suggests when to switch the main setting), commands before clicks, batched clicks from a saved run sheet, no screenshots during a benchmark flyover, work while long jobs run, load big files once, reuse scripts. Claude may run the GreenKeeper benchmark itself when you've allowed it screen control of GreenKeeper.
