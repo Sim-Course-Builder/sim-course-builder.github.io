@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.39'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.40'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -521,7 +521,7 @@
         h += '<section class="banner sent slim" aria-label="Sent"><div class="msg"><div class="soft"><b>✓ Sent' + (S.answeredText ? ': "' + esc(String(S.answeredText).slice(0, 120)) + '"' : '') + '.</b> Claude Code is on it; nothing else to do here.</div></div></section>';
       } else
       h += '<section class="banner' + (answered ? ' sent' : '') + '" aria-label="Waiting for you"><div class="msg"><div class="kicker">' + (answered ? '✓ Sent' : 'Waiting for you') + '</div><div class="title">' + esc(w.title || 'Claude Code needs you') + '</div>' +
-        (answered ? '' : (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') + stalePicsNote(w) + notesFolderNote() + helperCard(w.helper) + (/^what i fixed/i.test(w.title || '') || w.file || /inkscape|\.svg/i.test((w.title || '') + ' ' + (w.detail || '')) ? inkscapeCheck(w) : '') + (/^what i fixed/i.test(w.title || '') ? '<div class="bgwarn">Check every fix in the pictures. If they\'re all right, click <b>Looks right</b>. If anything else needs changing, put <b>all</b> of it in one answer below (attach marked-up pictures), so Claude Code fixes everything in one go and leaves the fixes you\'ve approved alone.</div>' : '')) +
+        (answered ? '' : (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') + stalePicsNote(w) + notesFolderNote() + helperCard(w.helper) + (/^what i fixed/i.test(w.title || '') || w.file || /inkscape|\.svg/i.test((w.title || '') + ' ' + (w.detail || '')) ? inkscapeCheck(w) : '') + (/^what i fixed/i.test(w.title || '') ? fixExtras(w) : '') + (/^what i fixed/i.test(w.title || '') ? '<div class="bgwarn">Check every fix in the pictures. If they\'re all right, click <b>Looks right</b>. If anything else needs changing, put <b>all</b> of it in one answer below (attach marked-up pictures), so Claude Code fixes everything in one go and leaves the fixes you\'ve approved alone.</div>' : '')) +
         (answered ? '<div class="soft"><b>Sent' + (S.answeredText ? ': "' + esc(String(S.answeredText).slice(0, 120)) + '"' : '') + '.</b> Claude Code picks it up from its inbox within a minute; nothing else to do here.</div>' :
           (opts.length ? '<div class="choices">' + opts.map(function (o, k) {
             return '<button type="button" class="opt' + (o.rec ? ' rec' : '') + '" data-act="answerWait" data-k="' + k + '"><b>' + esc(o.label) + (o.rec ? ' (recommended)' : '') + '</b>' + (o.why ? '<span>' + esc(o.why) + '</span>' : '') + '</button>';
@@ -911,6 +911,14 @@
       const when = new Date(t.file.lastModified).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
       openGallery([{ url: S.svgViewUrl, caption: t.rel + ' · saved ' + when + ' (the file itself, as it is right now)' }], 0);
     } catch (e) { toast('Could not open the tracing file: ' + e.message); }
+  }
+  // 1.1.40: approve the fixes but keep going (more changes, or edit the file yourself) without moving to the next step
+  function fixExtras(w) {
+    const editing = S.selfEdit && S.selfEdit === waitSig(w);
+    return '<div class="choices" style="margin-top:4px">' +
+      '<button type="button" class="opt" data-act="approveMore"><b>Approve these fixes, and I have more changes</b><span>Locks what\'s done; type the extra changes in the box below first (attach pictures)</span></button>' +
+      '<button type="button" class="opt" data-act="approveSelfEdit"><b>Approve these fixes, and I\'ll change things myself in Inkscape</b><span>Claude Code keeps off the file until you say you\'ve saved it</span></button></div>' +
+      (editing ? '<div class="bgwarn">✏️ <b>You\'re editing the file.</b> Open it in Inkscape (steps under "Look at it yourself in Inkscape"), make your changes, press <b>Ctrl+S</b>, <b>close Inkscape</b>, then click: <button type="button" class="btn small" data-act="inkFixed">I fixed issues and saved it</button></div>' : '');
   }
   // 1.1.25: look at the file yourself in Inkscape, and tell Claude Code if you changed it
   function inkscapeCheck(w) {
@@ -1656,6 +1664,31 @@
       render();
     },
     copyResume: function () { copy($('#resumeLine').textContent, 'Resume line copied'); },
+    approveMore: async function () {
+      const w = S.shownWait || (S.status && S.status.waiting) || {};
+      const t = $('#waitAnswer');
+      if (!t || !t.value.trim()) { toast('Type the extra changes in the box first (you can attach pictures), then click this again.'); if (t) t.focus(); return; }
+      try {
+        const n = await writeInbox('APPROVED + MORE CHANGES - ' + (w.title || 'review'), 'From my dashboard: I approve the fixes in "' + (w.title || 'the review') + '". Lock them: never redo or shrink them. Stay on this step (don\'t move to the next one). More changes, do only these and leave everything else as it is:\n' + t.value.trim() + '\nThen show me a new "What I fixed" for just these.');
+        t.value = '';
+        setAnswered(w, 'Approved, with more changes');
+        toast('Sent (inbox ' + n + '): fixes locked, Claude Code does your extra changes next.');
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+      render();
+    },
+    approveSelfEdit: async function () {
+      const w = S.shownWait || (S.status && S.status.waiting) || {};
+      const t = $('#waitAnswer');
+      const extra = t && t.value.trim() ? '\nNote: ' + t.value.trim() : '';
+      try {
+        const n = await writeInbox('APPROVED + I AM EDITING THE SVG', 'From my dashboard: I approve the fixes in "' + (w.title || 'the review') + '". Lock them. Stay on this step (don\'t move to the next one). I\'m opening ' + (w.file || (S.status && S.status.svg_file) || 'the tracing SVG') + ' in Inkscape to change things myself: save anything you have open on it now, clear busy_files, and don\'t open, change or render that file until I send "BUILDER EDITED THE SVG".' + extra);
+        if (t) t.value = '';
+        S.selfEdit = waitSig(w);
+        toast('Sent (inbox ' + n + '): Claude Code keeps off the file. Edit it, save, close Inkscape, then click "I fixed issues and saved it".');
+        const d = document.getElementById('inkCheck'); if (d) d.open = true;
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+      render();
+    },
     inkFixed: async function () {
       const w = S.shownWait || (S.status && S.status.waiting) || {};
       const t = $('#waitAnswer');
