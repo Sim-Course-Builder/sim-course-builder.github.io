@@ -1,11 +1,12 @@
 {
   "app_version": "1.1.20",
-  "playbook_version": "2026-12-03y",
+  "playbook_version": "2026-12-03z",
   "toolkit_version": "2026-12-03d",
   "released": "2026-12-02",
-  "playbook_md5": "5a8dc366ad12e47415e32b5950800267",
+  "playbook_md5": "15bc74452370eb80fe37d95d94aae0be",
   "toolkit_md5": "9d46caf7f94db4ef0bf7acbe1fbebc8b",
   "changes": [
+    "Playbook z: buildings inside the course get a flat Concrete pad under their footprint.",
     "App 1.1.20 / playbook y: Claude Code reads all your new messages together, merges add-ons, and checks for messages during long jobs.",
     "Toolkit d / playbook x: a reference picture of a finished rough layout that Claude Code follows when drawing the rough, deep rough and roads.",
     "Playbook w: the look to aim for in the rough: one continuous deep rough with a smooth outer edge round the whole course.",
