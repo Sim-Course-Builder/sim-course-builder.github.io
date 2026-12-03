@@ -1,11 +1,12 @@
 {
   "app_version": "1.1.19",
-  "playbook_version": "2026-12-03v",
+  "playbook_version": "2026-12-03w",
   "toolkit_version": "2026-12-02c",
   "released": "2026-12-02",
-  "playbook_md5": "7de47276768b5e42cbfdfff68cd7819e",
+  "playbook_md5": "a5d51967523d30e6e56e396cf65642bd",
   "toolkit_md5": "dc36b110d049adfdbff151a9a3133b41",
   "changes": [
+    "Playbook w: the look to aim for in the rough: one continuous deep rough with a smooth outer edge round the whole course.",
     "Playbook v: deep rough runs under roads and cart paths, which sit on top and cut through it.",
     "App 1.1.19: the red 'Waiting for you' box only shows when Claude Code really needs you, with just its latest message instead of a long log.",
     "App 1.1.18: Claude Code now answers your fix requests with a 'What I fixed' list and before/after close-ups of only the fixed spots, and starts a fresh report for each new event.",
