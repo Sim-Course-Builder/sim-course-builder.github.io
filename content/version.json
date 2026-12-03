@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.49",
-  "playbook_version": "2026-12-03zp",
+  "app_version": "1.1.50",
+  "playbook_version": "2026-12-03zq",
   "toolkit_version": "2026-12-03d",
   "released": "2026-12-02",
-  "playbook_md5": "3aaeb47923f554297dc3abbd68838294",
+  "playbook_md5": "c7e34b8aac2c6486049275b55b0680d2",
   "toolkit_md5": "9d46caf7f94db4ef0bf7acbe1fbebc8b",
   "changes": [
+    "App 1.1.50 / playbook zq: script first in every phase (golden rule 47): Claude edits the SVG text, runs Blender headless and Unity by editor scripts, and opens a program only for you to look or when no script can do it; the app shows a note when it's working inside a program.",
     "App 1.1.49 / playbook zp: the SVG check and _nosat copy are done by script in one save (about 5-10 minutes), only changed shapes are re-checked, and anything you already did in the file is kept, never redone.",
     "App 1.1.48 / playbook zo: Phase 3 gets back the tracing PNG in Unity alignment check (Claude exports it with the satellite on, you check it on the terrain) before the SVG check.",
     "App 1.1.47 / playbook zn: when Claude's SVG check passes it saves the upload copy as <name>_nosat.svg with the satellite layer off, and your SVG Jobs step points to that file.",

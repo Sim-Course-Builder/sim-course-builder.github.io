@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.49'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.50'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -472,6 +472,11 @@
         if (/inkscape|\.svg\b|tracing file|rough|deep rough|cart path/i.test(d) && +st.phase_current === 3) lk = [{ app: 'Inkscape' }];
       }
       if (lk.length) h += '<div class="bgwarn">🔒 <b>Claude Code is editing ' + lk.map(function (x) { return esc(x.file ? x.file : 'the ' + x.app + ' file'); }).join(', ') + '.</b> Don\'t open ' + Array.from(new Set(lk.map(function (x) { return x.app || 'that file'; }))).map(esc).join(' or ') + ' until this note goes away; if it\'s already open, close it without saving. Saving over the file would undo Claude Code\'s changes.</div>';
+    }
+    // 1.1.50: Claude Code is working inside a program window instead of a script
+    if (st && st.state === 'working' && st.using && st.using !== 'script') {
+      const u = typeof st.using === 'string' ? { app: st.using } : st.using;
+      if (u && u.app && !/^script/i.test(u.app)) h += '<div class="bgwarn">🖱 <b>Claude Code is working inside ' + esc(u.app) + '</b>' + (u.why ? ': ' + esc(u.why) : '') + '. Scripts are usually much faster; if this looks avoidable, send: "Do this by script instead (golden rule 47)."</div>';
     }
     // 1.1.44: after 30 quiet minutes while working, send Claude Code one automatic status check (once per quiet spell)
     if (!c.demo && st && st.state === 'working' && ageMin > 30) {
