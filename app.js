@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.60'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.61'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -725,8 +725,13 @@
         return mk !== 'void' && mk !== 'skip' && x.status !== 'skipped' && x.status !== 'done';
       });
     }
+    // 1.1.61: while Claude Code fixes what SVG Jobs (or the Lidar Tool) found, the fix shows first and the submission is reopened, not Done
+    const fixIdx = steps.findIndex(function (x) { return x && x.who !== 'You' && x.status !== 'done' && x.status !== 'skipped' && /fix what (svg jobs|the lidar)|(svg jobs|lidar tool).*(error|found|reject)|(error|reject).*(svg jobs|lidar tool)/i.test(x.text || ''); });
+    const subIdx = fixIdx < 0 ? -1 : steps.findIndex(function (x) { return x && x.who === 'You' && /svg\s*jobs|lidar tool/i.test(x.text || '') && /submi|upload/i.test(x.text || ''); });
+    if (fixIdx >= 0 && subIdx >= 0 && marks[pk + '-' + subIdx]) { delete marks[pk + '-' + subIdx]; delete marks[pk + '-' + subIdx + '#sig']; ls.set(marksKey(), marks); }
     const rowsArr = steps.map(function (s, j) {
       const key = pk + '-' + j;
+      if (j === subIdx) s = Object.assign({}, s, { status: 'todo', tip: 'Reopened: SVG Jobs found an error. Upload the new file once the fix above is done.' });
       let m = marks[key];
       if ((m === 'approved' || m === 'answered' || m === 'changes' || m === 'sent' || m === 'told') && marks[key + '#sig'] != null && marks[key + '#sig'] !== stepSig(s)) m = undefined;
       const isVoid = m === 'void' || m === 'skip' || s.status === 'skipped';
@@ -768,7 +773,7 @@
           (approved ? '' : '<button type="button" class="btn ghost-orange" data-act="openChanges" data-p="' + pk + '" data-j="' + j + '">' + esc(fixLabel) + '</button>') + nextPhaseBtns(pk, j, steps.length) + '</div></div>';
       }
       const fx = fixingNow();
-      if (fx && fx.key === key) {
+      if (fx && fx.key === key && fixIdx < 0) {
         const mins = Math.max(0, Math.round((Date.now() - fx.t) / 60000));
         let doingTxt = '';
         if (st && st.phases) Object.keys(st.phases).forEach(function (k2) { const s2 = st.phases[k2] && st.phases[k2].steps; if (Array.isArray(s2)) s2.forEach(function (x) { if (x && x.status === 'now' && x.who !== 'You' && x.doing && !doingTxt) doingTxt = x.doing; }); });
@@ -807,11 +812,13 @@
           '<div class="row"><button type="button" class="btn warn" data-act="sendRedo" data-p="' + pk + '" data-j="' + j + '">Send to Claude Code</button><button type="button" class="btn" data-act="closeRedo">Back</button></div>' : '') +
         '</div><div class="acts">' + mainBtn + rejBtn + redoBtn + skipBtn + cancelBtn + '</div></div>' + (S.rejectOpen === key ? rejectForm(s, pk, j) : '');
     });
+    const effSt = steps.map(function (x, j) { return j === subIdx ? 'todo' : x.status; });
+    if (fixIdx > subIdx && subIdx >= 0) { const tmp = rowsArr[subIdx]; rowsArr.splice(subIdx, 1); rowsArr.splice(fixIdx, 0, tmp); const t2 = effSt[subIdx]; effSt.splice(subIdx, 1); effSt.splice(fixIdx, 0, t2); }
     // 1.1.38: finished steps listed after unfinished ones are out of place (often work carried over from an earlier phase): fold them away at the bottom
     let firstOpen = -1;
-    steps.forEach(function (x, j) { if (firstOpen < 0 && x.status !== 'done' && x.status !== 'skipped') firstOpen = j; });
+    effSt.forEach(function (x, j) { if (firstOpen < 0 && x !== 'done' && x !== 'skipped') firstOpen = j; });
     const mainRows = [], foldRows = [];
-    rowsArr.forEach(function (h, j) { if (firstOpen >= 0 && j > firstOpen && steps[j].status === 'done') foldRows.push(h); else mainRows.push(h); });
+    rowsArr.forEach(function (h, j) { if (firstOpen >= 0 && j > firstOpen && effSt[j] === 'done') foldRows.push(h); else mainRows.push(h); });
     const rows = mainRows.join('') + (foldRows.length ? '<details class="small" id="doneEarlier' + pk + '" style="margin-top:6px"><summary class="mute">Finished earlier (' + foldRows.length + ')</summary>' + foldRows.join('') + '</details>' : '');
     const vids = p.videos.slice(0, 12).map(function (v) { return '<a href="' + esc(v.url) + '" target="_blank" rel="noopener">' + esc(v.title) + '</a>'; }).join('');
     return '<section class="panel hl" id="steps"><div class="row between"><div style="display:flex;flex-direction:column;gap:4px"><span class="kicker">Phase ' + pk + ' · ' + (ps === 'done' ? 'Done' : ps === 'now' ? 'Current' : 'Not started') + '</span><h2 style="font-size:22px">' + esc(p.name) + '</h2></div>' +
