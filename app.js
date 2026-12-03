@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.38'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.39'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -1461,11 +1461,13 @@
       const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
       let backupAt = '';
       if (old != null) {
-        const n = await notesDir(c);
-        const bdir = n || cDir;
+        // 1.1.39: back up into the notes folder only if the app may write there; otherwise inside the course folder (never ask for permission mid-update)
+        let n = null;
+        if (c.notesHandle) { try { if (await c.notesHandle.queryPermission({ mode: 'readwrite' }) === 'granted') n = c.notesHandle; } catch (e) {} }
+        else if (c.mode !== 'course') n = await notesDir(c);
         const name = '_recovery_backups/COURSE_BUILD_PLAYBOOK_' + (oldVer || 'old') + '_' + ts + '.md';
-        await writeFile(bdir, name, old);
-        backupAt = (n ? c.folderName + '_ClaudeOutput/' : '') + name;
+        try { await writeFile(n || cDir, name, old); backupAt = (n ? c.folderName + '_ClaudeOutput/' : '') + name; }
+        catch (e) { await writeFile(cDir, name, old); backupAt = name; }
       }
       await writeFile(cDir, 'COURSE_BUILD_PLAYBOOK.md', fresh);
       let tkNote = '';
