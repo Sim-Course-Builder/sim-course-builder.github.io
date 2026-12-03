@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.19",
-  "playbook_version": "2026-12-03x",
+  "app_version": "1.1.20",
+  "playbook_version": "2026-12-03y",
   "toolkit_version": "2026-12-03d",
   "released": "2026-12-02",
-  "playbook_md5": "9e50180d2f73569bcc5cc88fbe023962",
+  "playbook_md5": "5a8dc366ad12e47415e32b5950800267",
   "toolkit_md5": "9d46caf7f94db4ef0bf7acbe1fbebc8b",
   "changes": [
+    "App 1.1.20 / playbook y: Claude Code reads all your new messages together, merges add-ons, and checks for messages during long jobs.",
     "Toolkit d / playbook x: a reference picture of a finished rough layout that Claude Code follows when drawing the rough, deep rough and roads.",
     "Playbook w: the look to aim for in the rough: one continuous deep rough with a smooth outer edge round the whole course.",
     "Playbook v: deep rough runs under roads and cart paths, which sit on top and cut through it.",
