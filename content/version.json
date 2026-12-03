@@ -1,9 +1,9 @@
 {
-  "app_version": "1.1.6",
-  "playbook_version": "2026-12-02l",
+  "app_version": "1.1.7",
+  "playbook_version": "2026-12-02m",
   "toolkit_version": "2026-12-02b",
   "released": "2026-12-02",
-  "playbook_md5": "e791e5406c6a44c4c380365fa0f19645",
+  "playbook_md5": "4a1febe86f986b9a11cd22f403902f54",
   "toolkit_md5": "e01f191102d651db99d20ac53e86779c",
   "changes": [
     "Start page: start a new course, pick up a course you started, or improve a finished one; plan and browser requirements; Read this first tips.",
@@ -20,6 +20,8 @@
     "App 1.1.4: your own steps show I did this / ✓ Done (never Approve), the banner turns green with ✓ Sent once you answer, buttons come back when Claude Code reopens a step, Latest reports at the top of the dashboard, no double step numbers; Claude Code keeps its own chat to one line.",
     "App 1.1.5: while Claude Code is on a step, it shows a pulsing Working… button and what it's doing right now.",
     "Playbook 2026-12-02l: no separate clipping-bug fix step; the Phase 1 check lists anything reused from an older build and asks before carrying on.",
-    "App 1.1.6: the step Claude Code is working on is highlighted green, and when the next step is yours it is highlighted with \"Your turn\"; Claude Code marks a step done and starts the next one straight away."
+    "App 1.1.6: the step Claude Code is working on is highlighted green, and when the next step is yours it is highlighted with \"Your turn\"; Claude Code marks a step done and starts the next one straight away.",
+    "App 1.1.7: the app keeps BUILD_STATUS_FORMAT.md in your course folder up to date and tells Claude Code when it changes.",
+    "Playbook 2026-12-02m: Claude Code fixes a small imagery offset itself and shows you before/after."
   ]
 }
