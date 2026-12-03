@@ -163,7 +163,37 @@
     await w.write(text);
     await w.close();
   }
+  // 1.1.9: Claude Code sometimes writes full Windows paths (C:\\OPCD Projects\\<course>\\previews\\x.png); turn them into course-relative ones
+  function relFromAbs(cDir, nDirParent, rel) {
+    const segs = String(rel).split(/[\\/]+/).filter(Boolean);
+    if (!(/^[A-Za-z]:$/.test(segs[0] || '') || /^[\\/]/.test(String(rel)))) return rel;
+    const low = segs.map(function (x) { return x.toLowerCase(); });
+    let i = cDir && cDir.name ? low.lastIndexOf(cDir.name.toLowerCase()) : -1;
+    if (i >= 0) return segs.slice(i + 1).join('/');
+    i = nDirParent && nDirParent.name ? low.lastIndexOf(nDirParent.name.toLowerCase()) : -1;
+    if (i >= 0) return '../' + segs.slice(i + 1).join('/');
+    return segs.slice(-1)[0];
+  }
+  async function findByName(cDir, nDirParent, name) {
+    if (!findByName._idx || findByName._at < Date.now() - 60000) {
+      const idx = {};
+      const roots = [];
+      try { const n = await notesDir(S.current); if (n && n !== cDir) roots.push(n); } catch (e) {}
+      roots.push(cDir);
+      for (const r of roots) { const acc = await scanImages(r, 4, [], ''); acc.forEach(function (x) { const k = x.caption.split('/').pop().toLowerCase(); if (!idx[k] || x.file.lastModified > idx[k].lastModified) idx[k] = x.file; }); }
+      findByName._idx = idx; findByName._at = Date.now();
+    }
+    return findByName._idx[String(name).toLowerCase()] || null;
+  }
   async function getByRel(cDir, nDirParent, rel) {
+    const f = await getByRel0(cDir, nDirParent, relFromAbs(cDir, nDirParent, rel));
+    if (f) return f;
+    const name = String(rel).split(/[\\/]+/).pop();
+    const g = name ? await findByName(cDir, nDirParent, name) : null;
+    if (!g) (S.picMissing = S.picMissing || []).indexOf(rel) < 0 && S.picMissing.push(rel);
+    return g;
+  }
+  async function getByRel0(cDir, nDirParent, rel) {
     const r = CB.resolveRel(rel);
     if (!r || !r.segs.length) return null;
     let d = cDir;
@@ -179,7 +209,7 @@
       if (acc.length > 600) break;
       if (h.kind === 'file' && /\.(png|jpe?g)$/i.test(name)) {
         try { const f = await h.getFile(); acc.push({ file: f, caption: prefix + name }); } catch (e) { /* skip */ }
-      } else if (h.kind === 'directory' && !/^(_recovery_backups|\.|node_modules|Library|Temp)/.test(name)) {
+      } else if (h.kind === 'directory' && !/^(_recovery_backups|\.|node_modules|Library|Temp|Assets|Packages|ProjectSettings|Logs|UserSettings|lidar|Lidar|backups?)$|^(_recovery_backups|\.)/.test(name)) {
         await scanImages(h, depth - 1, acc, prefix + name + '/');
       }
     }
@@ -505,6 +535,25 @@
       return { label: label, why: o && typeof o === 'object' ? (o.why || '') : '', rec: !!((o && typeof o === 'object' && o.recommended) || (w.recommend && w.recommend === label)) };
     }).filter(function (o) { return o.label; }).slice(0, 6);
   }
+  // answering the red box also ticks the builder's own step it was about (so the step doesn't keep saying "I did this")
+  function markAnsweredStep(w) {
+    try {
+      let pk = w.phase != null ? +w.phase : (S.status && S.status.phase_current != null ? +S.status.phase_current : null);
+      if (pk == null || isNaN(pk)) return;
+      const steps = CB.stepsFor(S.status, pk, treeMode());
+      const marks = ls.get(marksKey(), {});
+      let j = w.step != null ? +w.step - 1 : -1;
+      // 1.1.9: the question was about one of Claude Code's reviews (e.g. the map check): your answer closes that review too
+      let r = j >= 0 && steps[j] && steps[j].who !== 'You' && steps[j].status === 'review' ? j : steps.findIndex(function (x) { return x.who !== 'You' && x.status === 'review'; });
+      if (r >= 0) { marks[pk + '-' + r] = 'answered'; marks[pk + '-' + r + '#sig'] = stepSig(steps[r]); ls.set(marksKey(), marks); return; }
+      if (j < 0 || !steps[j] || steps[j].who !== 'You') {
+        j = steps.findIndex(function (x, k) { const m = marks[pk + '-' + k]; return x.who === 'You' && x.status !== 'done' && x.status !== 'skipped' && m !== 'told' && m !== 'void' && m !== 'skip'; });
+      }
+      if (j < 0 || !steps[j] || steps[j].who !== 'You') return;
+      marks[pk + '-' + j] = 'told'; marks[pk + '-' + j + '#sig'] = stepSig(steps[j]);
+      ls.set(marksKey(), marks);
+    } catch (e) { /* not fatal */ }
+  }
   // remember an answered banner (survives a reload) so it collapses to a small green line
   function setAnswered(w, text) {
     S.answered = waitSig(w); S.answeredText = text;
@@ -523,6 +572,7 @@
     try {
       const n = await writeInbox('ANSWER - ' + (w.title || 'your question'), 'From my dashboard, answering "' + (w.title || 'your question') + '":\n' + text + '\nCarry on, update BUILD_STATUS.json (clear waiting) and keep your wait loop running.');
       setAnswered(w, text);
+      markAnsweredStep(w);
       toast(S.current.demo ? 'Sample: nothing was sent.' : 'Answer sent to Claude Code (inbox item ' + n + ').');
     } catch (e) { toast('Could not write to the inbox: ' + e.message); }
     render();
@@ -533,9 +583,29 @@
     const ago = min < 1 ? 'just now' : min < 60 ? min + ' min ago' : min < 1440 ? Math.floor(min / 60) + ' h ' + (min % 60) + ' min ago' : new Date(Date.parse(st.updated)).toLocaleString();
     return 'Last update from Claude Code: ' + ago;
   }
+  // 1.1.9: open the phase the builder is actually at, not a done phase with only a background step left
+  function autoPhase(st) {
+    let pk = st && typeof st.phase_current === 'number' ? st.phase_current : 0;
+    const w = st && st.waiting;
+    if (w && w.phase != null && +w.phase > pk) pk = +w.phase;
+    const max = S.phases.length ? Math.max.apply(null, S.phases.map(function (x) { return x.num; })) : pk;
+    while (pk < max && CB.phaseState(st, pk) === 'done') pk++;
+    return pk;
+  }
+  function backgroundLine(st, pk) {
+    if (!st || !st.phases) return '';
+    const items = [];
+    Object.keys(st.phases).forEach(function (k) {
+      if (+k === pk) return;
+      const ss = st.phases[k] && st.phases[k].steps;
+      if (Array.isArray(ss)) ss.forEach(function (x) { if (x && x.status === 'now' && x.who !== 'You') items.push('Phase ' + k + ': ' + (x.doing || x.text)); });
+    });
+    if (!items.length) return '';
+    return '<div class="tip"><span class="pulse"></span> Still running in the background: ' + items.map(esc).join(' · ') + '</div>';
+  }
   function phasePanel() {
     const st = S.status;
-    const pk = S.selPhase == null ? (st && typeof st.phase_current === 'number' ? st.phase_current : 0) : S.selPhase;
+    const pk = S.selPhase == null ? autoPhase(st) : S.selPhase;
     const p = S.phases.find(function (x) { return x.num === pk; }) || { num: pk, name: 'Phase ' + pk, videos: [] };
     const ps = CB.phaseState(st, pk);
     const marks = ls.get(marksKey(), {});
@@ -547,14 +617,14 @@
     if (ps === 'now') {
       nextIdx = steps.findIndex(function (x, k) {
         let mk = marks0[pk + '-' + k];
-        if (mk === 'approved' && marks0[pk + '-' + k + '#sig'] != null && marks0[pk + '-' + k + '#sig'] !== stepSig(x)) mk = undefined;
-        return mk !== 'void' && mk !== 'skip' && mk !== 'approved' && x.status !== 'skipped' && x.status !== 'done';
+        if ((mk === 'approved' || mk === 'answered') && marks0[pk + '-' + k + '#sig'] != null && marks0[pk + '-' + k + '#sig'] !== stepSig(x)) mk = undefined;
+        return mk !== 'void' && mk !== 'skip' && mk !== 'approved' && mk !== 'answered' && x.status !== 'skipped' && x.status !== 'done';
       });
     }
     const rows = steps.map(function (s, j) {
       const key = pk + '-' + j;
       let m = marks[key];
-      if ((m === 'approved' || m === 'changes' || m === 'sent' || m === 'told') && marks[key + '#sig'] != null && marks[key + '#sig'] !== stepSig(s)) m = undefined;
+      if ((m === 'approved' || m === 'answered' || m === 'changes' || m === 'sent' || m === 'told') && marks[key + '#sig'] != null && marks[key + '#sig'] !== stepSig(s)) m = undefined;
       const isVoid = m === 'void' || m === 'skip' || s.status === 'skipped';
       const isDone = !isVoid && (s.status === 'done' || (!s.status && ps === 'done'));
       const isNow = !isVoid && !isDone && s.status === 'now';
@@ -562,7 +632,7 @@
       const isFeedback = !!(s.feedback && !isVoid && !isDone);
       // a builder's own task is never a 'review' (that would show Approve and could tell Claude Code the phase is done)
       const isReview = !isVoid && !isDone && (isFeedback || (s.who !== 'You' && (s.status === 'review' || (w && +w.phase === pk && +w.step === j + 1 && !w.approval && !(Array.isArray(w.options) && w.options.length) && Array.isArray(w.pictures) && w.pictures.length))));
-      const approved = m === 'approved';
+      const approved = m === 'approved' || m === 'answered';
       if (isDone) doneN++;
       const mine = s.who === 'You';
       const sent = m === 'sent' || m === 'told';
@@ -571,14 +641,15 @@
       else if (isVoid) note = 'Cancelled. Claude Code was told to skip this step (or stop it if it had started).';
       else if (m === 'sent') note = 'Sent to Claude Code\'s inbox. It picks it up within a minute while its wait loop runs.';
       else if (m === 'told') note = 'Done. Claude Code was told and checks it before moving on.';
-      if (isReview && approved) note = 'Approved. Claude Code was told to carry on.';
+      if (isReview && m === 'answered') note = 'Answered in the question box. Claude Code carries on from your answer.';
+      else if (isReview && approved) note = 'Approved. Claude Code was told to carry on.';
       else if (isReview && m === 'changes') note = 'Sent to Claude Code. It will make the changes and post a new review.';
       const nPics = (S.stepPics[key] || []).length;
       if (isReview) {
         const open = S.changeOpen === key;
         const fb = s.feedback || {};
         const live = !isFeedback || s.status === 'review' || j === nextIdx || (w && +w.phase === pk && +w.step === j + 1);
-        const okLabel = approved ? (isFeedback ? 'Sent' : 'Approved') : (fb.ok || 'Approve');
+        const okLabel = approved ? (isFeedback ? 'Sent' : m === 'answered' ? '✓ Answered' : 'Approved') : (fb.ok || 'Approve');
         const fixLabel = fb.fix || 'Ask for changes';
         const chip = isFeedback ? (live ? '<span class="who You">Your turn</span>' : '') : '<span class="who You">Ready for your review</span>';
         if (isFeedback && !note && !live) note = 'Comes after the steps above.';
@@ -611,7 +682,7 @@
       const cancelBtn = (isDone || (mine && sent)) ? '' : '<button type="button" class="btn ' + (isVoid ? '' : 'ghost-red') + (mine ? '' : ' sm') + '" data-act="void" data-p="' + pk + '" data-j="' + j + '">' + (isVoid ? 'Restore' : 'Cancel') + '</button>';
       const doneLook = isDone || (mine && sent);
       const yourTurn = mine && !isVoid && !isDone && !sent && (j === nextIdx || isNow);
-      return '<div class="step' + (isVoid ? ' void' : '') + (working ? ' active' : '') + (yourTurn ? ' yourturn' : '') + '"' + (working || yourTurn ? ' id="current-step"' : '') + '><span class="mark sm ' + (isVoid ? 'void' : doneLook ? 'done' : isNow ? 'now' : '') + '">' + (isVoid ? '–' : doneLook ? '✓' : isNow ? '!' : '') + '</span>' +
+      return '<div class="step' + (isVoid ? ' void' : '') + (working ? ' active' : '') + (yourTurn ? ' yourturn' : '') + '"' + (working || yourTurn ? ' id="current-step"' : '') + '><span class="mark sm ' + (isVoid ? 'void' : doneLook ? 'done' : isNow ? 'now' : '') + '">' + (isVoid ? '–' : doneLook ? '✓' : isNow ? (working ? '<span class="pulse"></span>' : '!') : '') + '</span>' +
         '<div class="body"><div class="txt">' + esc(s.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(s.who) + '">' + esc(s.who) + '</span>' + howtoLink(s, pk) + aboutLink(s, key) +
         (!mine && !isVoid ? '<button type="button" class="linkbtn" data-act="openNote" data-p="' + pk + '" data-j="' + j + '">' + (isDone ? 'Something\'s wrong?' : 'Add a note for Claude Code') + '</button>' : '') + '</div>' + aboutBox(s, key) + stepVideoLinks(s, p) + stepTip(s) +
         (note ? '<div class="note' + (note === flow ? ' flow' : '') + '">' + esc(note) + '</div>' : '') +
@@ -625,7 +696,7 @@
     const vids = p.videos.slice(0, 12).map(function (v) { return '<a href="' + esc(v.url) + '" target="_blank" rel="noopener">' + esc(v.title) + '</a>'; }).join('');
     return '<section class="panel hl" id="steps"><div class="row between"><div style="display:flex;flex-direction:column;gap:4px"><span class="kicker">Phase ' + pk + ' · ' + (ps === 'done' ? 'Done' : ps === 'now' ? 'Current' : 'Not started') + '</span><h2 style="font-size:22px">' + esc(p.name) + '</h2></div>' +
       '<div class="row"><button type="button" class="btn" data-act="fullInstr" data-p="' + pk + '">Full instructions</button><a class="btn" href="#phases">All phases</a></div></div>' +
-      '<span class="mute small">' + doneN + ' of ' + steps.length + ' steps done' + (st && st.phases && st.phases[pk] && st.phases[pk].steps ? ' · steps from Claude Code' : ' · short version of the playbook') + '</span>' + (CB.PHASE_NOTES[pk] ? '<div class="tip">' + esc(CB.PHASE_NOTES[pk]) + '</div>' : '') + (CB.OPTIONAL_PHASES[pk] ? '<div class="tip">' + esc(CB.OPTIONAL_PHASES[pk]) + '. On one computer you can skip it; your course is already done.</div>' : '') + modeCard(pk) + rows +
+      '<span class="mute small">' + doneN + ' of ' + steps.length + ' steps done' + (st && st.phases && st.phases[pk] && st.phases[pk].steps ? ' · steps from Claude Code' : ' · short version of the playbook') + '</span>' + backgroundLine(st, pk) + (CB.PHASE_NOTES[pk] ? '<div class="tip">' + esc(CB.PHASE_NOTES[pk]) + '</div>' : '') + (CB.OPTIONAL_PHASES[pk] ? '<div class="tip">' + esc(CB.OPTIONAL_PHASES[pk]) + '. On one computer you can skip it; your course is already done.</div>' : '') + modeCard(pk) + rows +
       (vids ? '<div class="kicker">Videos for this phase</div><div class="videos">' + vids + (p.videos.length > 12 ? '<a href="#" data-act="fullInstr" data-p="' + pk + '">All ' + p.videos.length + ' videos</a>' : '') + '</div>' : '') +
       '<p class="mute small" style="margin:0">Claude Code works through its steps by itself; you only act where a step or the red banner asks you. Start it now and Cancel write to Claude Code\'s inbox. When Claude Code needs your OK for an export, build, Arborist or GSPro, the red banner at the top shows an Approve button. Passwords and purchases always stay in Claude Code\'s own chat.</p></section>';
   }
@@ -677,7 +748,25 @@
   function messagePanel() {
     return '<section class="panel"><h2>Message Claude Code</h2>' +
       '<label class="field" style="flex:none"><span>Answer a question or tell it what to do. It goes to Claude Code\'s inbox.</span><textarea id="msgBox" rows="3" placeholder="e.g. Yes, use the lake photos from hole 7 for the reeds."></textarea></label>' +
-      '<div class="row"><button type="button" class="btn primary" data-act="sendMsg">Send</button></div></section>';
+      '<div class="row"><button type="button" class="btn primary" data-act="sendMsg">Send</button></div>' + receiptLine() + '</section>';
+  }
+  // 1.1.9: shows whether Claude Code has picked up the last thing you sent (from anywhere in the app)
+  function inboxSeen(n) {
+    const st = S.status;
+    if (st && st.inbox_seen != null && +st.inbox_seen >= n) return true;
+    const re = new RegExp('inbox\\s*#?\\s*' + n + '\\b', 'i');
+    return (S.outbox || []).some(function (o) { return re.test(o.title || '') || re.test(o.body || ''); });
+  }
+  function receiptLine() {
+    const c = S.current;
+    if (!c || c.demo) return '';
+    const L = ls.get('lastSent_' + c.id, null);
+    if (!L || !L.n) return '';
+    const what = L.title === 'MESSAGE' ? 'Your message' : 'Your answer';
+    const min = Math.floor((Date.now() - L.at) / 60000);
+    if (inboxSeen(L.n)) return '<div class="receipt ok">✓ Claude Code got it. ' + what + ' (inbox ' + L.n + ') was picked up.</div>';
+    if (min >= 3) return '<div class="receipt late">' + what + ' (inbox ' + L.n + ') hasn\'t been picked up yet (' + min + ' min). Claude Code may be in the middle of a long step, or its chat has stopped. Recommended: look at Claude Code\'s window; if it\'s idle, type "check the inbox" there.</div>';
+    return '<div class="receipt"><span class="pulse"></span> Sent (inbox ' + L.n + '). Waiting for Claude Code to pick it up…</div>';
   }
   function checksPanel() {
     const c = (S.status && S.status.checks) || {};
@@ -766,7 +855,8 @@
         const f = await getByRel(cDir, parentForUp, rel);
         if (f) list.push({ file: f, caption: (p && p.caption) || rel.split(/[\\/]/).pop() });
       }
-    } else {
+    }
+    if (!list.length) {
       const n = await notesDir(c);
       const acc = await scanImages(n, 3, [], '');
       acc.sort(function (a, b) { return b.file.lastModified - a.file.lastModified; });
@@ -831,6 +921,7 @@
     const sig = JSON.stringify(want);
     if (sig === loadStepPictures._sig) return;
     loadStepPictures._sig = sig;
+    S.picMissing = [];
     S.stepPicUrls.forEach(function (u) { URL.revokeObjectURL(u); });
     S.stepPicUrls = [];
     S.stepPics = {};
@@ -849,7 +940,11 @@
     }
   }
   function openGallery(list, start) {
-    if (!list || !list.length) { toast('No pictures for this yet. Claude Code adds them to the status file with each review.'); return; }
+    if (!list || !list.length) {
+      const m = S.picMissing || [];
+      toast(m.length ? 'Claude Code listed pictures the app can\'t find (' + m.length + ', e.g. ' + m[0] + '). Tell Claude Code: "The app can\'t open your pictures. Put them inside the course folder and list them in BUILD_STATUS.json with paths relative to the course folder."' : 'No pictures for this yet. Tell Claude Code: "List the review pictures in BUILD_STATUS.json waiting.pictures."');
+      return;
+    }
     S.gallery = { list: list, k: start || 0 };
     showGallery();
     const lb = $('#lightbox');
@@ -914,6 +1009,7 @@
     const cur = (await readText(cDir, 'HELPER_INBOX.md')) || '';
     const n = CB.nextInboxNumber(cur);
     await appendFile(cDir, 'HELPER_INBOX.md', CB.inboxItem(n, title, body));
+    ls.set('lastSent_' + c.id, { n: n, title: title, at: Date.now() });
     fastPoll();
     return n;
   }
@@ -1334,6 +1430,7 @@
         const n = await writeInbox('MESSAGE', 'From my dashboard:\n' + t.value.trim());
         t.value = '';
         toast(S.current.demo ? 'Sample: nothing was sent.' : 'Inbox item ' + n + ' sent to Claude Code.');
+        render();
       } catch (e) { toast('Could not write to the inbox: ' + e.message); }
     },
     openOk: function () { S.okOpen = true; render(); const i = $('#okInput'); if (i) i.focus(); },

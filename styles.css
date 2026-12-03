@@ -155,3 +155,5 @@ ol.howto{margin:0;padding-left:20px;color:var(--soft);line-height:1.7}
 .step.yourturn .note.flow{color:var(--red);font-weight:600}
 .step.active .note.flow{color:var(--green2);font-weight:600}
 .switch{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--soft)}.switch input{width:18px;height:18px;accent-color:var(--green)}
+
+.receipt{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;color:var(--mute,#9aa)}.receipt.ok{color:var(--green2)}.receipt.late{color:#e0b050}
