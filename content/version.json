@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.37",
+  "app_version": "1.1.38",
   "playbook_version": "2026-12-03zf",
   "toolkit_version": "2026-12-03d",
   "released": "2026-12-02",
   "playbook_md5": "9cd1cb6c959f52c8357a98d8906528e5",
   "toolkit_md5": "9d46caf7f94db4ef0bf7acbe1fbebc8b",
   "changes": [
+    "App 1.1.38: Phase 3's step list follows the FairwayMapper flow for new courses, and finished steps listed out of place (like earlier-phase jobs) fold away under 'Finished earlier'.",
     "App 1.1.37 / playbook zf: Claude Code saves every review picture inside the course folder (previews), so the app can always show it without asking for another folder.",
     "App 1.1.36: when Claude Code keeps its pictures in the _ClaudeOutput folder next to your course folder, the app asks once to see that folder (Show the app that folder) and then shows them.",
     "App 1.1.35: Claude Code keeps each step in the phase where it started (no finished Phase 2 jobs repeated in Phase 3) and lists steps in the order the work happens.",

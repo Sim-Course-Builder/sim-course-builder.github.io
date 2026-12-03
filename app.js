@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.37'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.38'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -700,7 +700,7 @@
         return mk !== 'void' && mk !== 'skip' && x.status !== 'skipped' && x.status !== 'done';
       });
     }
-    const rows = steps.map(function (s, j) {
+    const rowsArr = steps.map(function (s, j) {
       const key = pk + '-' + j;
       let m = marks[key];
       if ((m === 'approved' || m === 'answered' || m === 'changes' || m === 'sent' || m === 'told') && marks[key + '#sig'] != null && marks[key + '#sig'] !== stepSig(s)) m = undefined;
@@ -771,7 +771,13 @@
           '<div class="soft small">Claude Code backs up first, works out which later steps have to be redone too (for example retracing means SVG Jobs, the course merge, Unity and the build again), and asks you here before it changes anything. If the redo is your job, like Inkscape, it tells you exactly what to fix.</div>' +
           '<div class="row"><button type="button" class="btn warn" data-act="sendRedo" data-p="' + pk + '" data-j="' + j + '">Send to Claude Code</button><button type="button" class="btn" data-act="closeRedo">Back</button></div>' : '') +
         '</div><div class="acts">' + mainBtn + redoBtn + skipBtn + cancelBtn + '</div></div>';
-    }).join('');
+    });
+    // 1.1.38: finished steps listed after unfinished ones are out of place (often work carried over from an earlier phase): fold them away at the bottom
+    let firstOpen = -1;
+    steps.forEach(function (x, j) { if (firstOpen < 0 && x.status !== 'done' && x.status !== 'skipped') firstOpen = j; });
+    const mainRows = [], foldRows = [];
+    rowsArr.forEach(function (h, j) { if (firstOpen >= 0 && j > firstOpen && steps[j].status === 'done') foldRows.push(h); else mainRows.push(h); });
+    const rows = mainRows.join('') + (foldRows.length ? '<details class="small" id="doneEarlier' + pk + '" style="margin-top:6px"><summary class="mute">Finished earlier (' + foldRows.length + ')</summary>' + foldRows.join('') + '</details>' : '');
     const vids = p.videos.slice(0, 12).map(function (v) { return '<a href="' + esc(v.url) + '" target="_blank" rel="noopener">' + esc(v.title) + '</a>'; }).join('');
     return '<section class="panel hl" id="steps"><div class="row between"><div style="display:flex;flex-direction:column;gap:4px"><span class="kicker">Phase ' + pk + ' · ' + (ps === 'done' ? 'Done' : ps === 'now' ? 'Current' : 'Not started') + '</span><h2 style="font-size:22px">' + esc(p.name) + '</h2></div>' +
       '<div class="row">' + (+pk === 3 ? '<button type="button" class="btn" data-act="viewSvg">View the tracing file</button>' : '') + '<button type="button" class="btn" data-act="fullInstr" data-p="' + pk + '">Full instructions</button><a class="btn" href="#phases">All phases</a></div></div>' +
