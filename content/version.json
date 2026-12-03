@@ -1,9 +1,9 @@
 {
-  "app_version": "1.1.4",
-  "playbook_version": "2026-12-02k",
+  "app_version": "1.1.5",
+  "playbook_version": "2026-12-02l",
   "toolkit_version": "2026-12-02b",
   "released": "2026-12-02",
-  "playbook_md5": "b7d5a8aa576c629bd58cc52e1b37066b",
+  "playbook_md5": "e791e5406c6a44c4c380365fa0f19645",
   "toolkit_md5": "e01f191102d651db99d20ac53e86779c",
   "changes": [
     "Start page: start a new course, pick up a course you started, or improve a finished one; plan and browser requirements; Read this first tips.",
@@ -17,6 +17,8 @@
     "Toolkit 2026-12-02b (public): without the Arborist file tools and the Google Earth capture scripts until OPCD and the Arborist developer OK them; plants are placed in Arborist's own window.",
     "App 1.1.3: a \"Download a desktop shortcut\" button on the Start page (and \"Install the app on this PC\" where the browser offers it), so the app opens from your desktop without the link.",
     "Playbook 2026-12-02k: Claude finds portable tools through your shortcuts, keeps its chat to one line, and stops all other work when a check of your step fails.",
-    "App 1.1.4: your own steps show I did this / ✓ Done (never Approve), the banner turns green with ✓ Sent once you answer, buttons come back when Claude Code reopens a step, Latest reports at the top of the dashboard, no double step numbers; Claude Code keeps its own chat to one line."
+    "App 1.1.4: your own steps show I did this / ✓ Done (never Approve), the banner turns green with ✓ Sent once you answer, buttons come back when Claude Code reopens a step, Latest reports at the top of the dashboard, no double step numbers; Claude Code keeps its own chat to one line.",
+    "App 1.1.5: while Claude Code is on a step, it shows a pulsing Working… button and what it's doing right now.",
+    "Playbook 2026-12-02l: no separate clipping-bug fix step; the Phase 1 check lists anything reused from an older build and asks before carrying on."
   ]
 }
