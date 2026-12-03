@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.45",
+  "app_version": "1.1.46",
   "playbook_version": "2026-12-03zm",
   "toolkit_version": "2026-12-03d",
   "released": "2026-12-02",
   "playbook_md5": "e95ec439fdde20957177f59905b0674c",
   "toolkit_md5": "9d46caf7f94db4ef0bf7acbe1fbebc8b",
   "changes": [
+    "App 1.1.46: submitting to SVG Jobs (and the Lidar Tool and Beta Release tab) always shows as your step with a how-to, since only you can sign in to the OPCD app; Claude Code gets the file ready first.",
     "App 1.1.45: the step Claude Code is working on shows what it's doing, how long it's been on the step and when it last reported.",
     "App 1.1.44: after 30 quiet minutes the app sends Claude Code an automatic status check; Claude Code runs long jobs in the background so it can always answer.",
     "Playbook zm: all paths connected with no gaps, checked before every review.",

@@ -314,8 +314,34 @@
   function parseStatus(text) {
     try {
       const s = JSON.parse(text);
+      if (s && typeof s === 'object') fixBuilderOnlySteps(s);
       return s && typeof s === 'object' ? s : null;
     } catch (e) { return null; }
+  }
+  // Steps only the builder can do (their own sign-in on a website): always shown as the builder's,
+  // with a short how-to, even if Claude Code labelled them as its own.
+  const BUILDER_ONLY = [
+    { re: /svg\s*jobs/i, not: /check|before|prep|get .*ready|pre-?upload|fix/i, need: /submi|upload|send/i,
+      text: 'Submit the SVG to SVG Jobs and get the .blend back',
+      tip: 'Your job: Claude Code can\'t sign in to the OPCD app. Open OPCD App > Course Workflow > your course > SVG Jobs, upload the file Claude Code got ready (Satellite Imagery layer off), then click I did this. When it finishes, download the result into your Blender folder.' },
+    { re: /lidar tool/i, not: /check/i, need: /submi|upload|send/i },
+    { re: /beta/i, not: /check|zip|prep|fix/i, need: /submi|upload|release tab/i }
+  ];
+  function fixBuilderOnlySteps(st) {
+    if (!st.phases) return;
+    Object.keys(st.phases).forEach(function (k) {
+      const ss = st.phases[k] && st.phases[k].steps;
+      if (!Array.isArray(ss)) return;
+      ss.forEach(function (x) {
+        if (!x || typeof x.text !== 'string' || x.who === 'You') return;
+        const r = BUILDER_ONLY.find(function (b) { return b.re.test(x.text) && b.need.test(x.text) && !b.not.test(x.text); });
+        if (!r) return;
+        x.who = 'You';
+        if (x.status === 'review') x.status = 'now';
+        if (r.tip && x.status !== 'done' && x.status !== 'skipped') x.tip = r.tip;
+        if (!x.videos && /svg\s*jobs/i.test(x.text)) x.videos = ['Submitting Your SVG to SVG Jobs'];
+      });
+    });
   }
   function phaseState(status, num) {
     if (status && status.phases && status.phases[num] && status.phases[num].status) return status.phases[num].status;
