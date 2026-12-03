@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.33'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.34'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -516,7 +516,7 @@
         h += '<section class="banner sent slim" aria-label="Sent"><div class="msg"><div class="soft"><b>✓ Sent' + (S.answeredText ? ': "' + esc(String(S.answeredText).slice(0, 120)) + '"' : '') + '.</b> Claude Code is on it; nothing else to do here.</div></div></section>';
       } else
       h += '<section class="banner' + (answered ? ' sent' : '') + '" aria-label="Waiting for you"><div class="msg"><div class="kicker">' + (answered ? '✓ Sent' : 'Waiting for you') + '</div><div class="title">' + esc(w.title || 'Claude Code needs you') + '</div>' +
-        (answered ? '' : (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') + helperCard(w.helper) + (/^what i fixed/i.test(w.title || '') || w.file || /inkscape|\.svg/i.test((w.title || '') + ' ' + (w.detail || '')) ? inkscapeCheck(w) : '') + (/^what i fixed/i.test(w.title || '') ? '<div class="bgwarn">Check every fix in the pictures. If they\'re all right, click <b>Looks right</b>. If anything else needs changing, put <b>all</b> of it in one answer below (attach marked-up pictures), so Claude Code fixes everything in one go and leaves the fixes you\'ve approved alone.</div>' : '')) +
+        (answered ? '' : (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') + stalePicsNote(w) + helperCard(w.helper) + (/^what i fixed/i.test(w.title || '') || w.file || /inkscape|\.svg/i.test((w.title || '') + ' ' + (w.detail || '')) ? inkscapeCheck(w) : '') + (/^what i fixed/i.test(w.title || '') ? '<div class="bgwarn">Check every fix in the pictures. If they\'re all right, click <b>Looks right</b>. If anything else needs changing, put <b>all</b> of it in one answer below (attach marked-up pictures), so Claude Code fixes everything in one go and leaves the fixes you\'ve approved alone.</div>' : '')) +
         (answered ? '<div class="soft"><b>Sent' + (S.answeredText ? ': "' + esc(String(S.answeredText).slice(0, 120)) + '"' : '') + '.</b> Claude Code picks it up from its inbox within a minute; nothing else to do here.</div>' :
           (opts.length ? '<div class="choices">' + opts.map(function (o, k) {
             return '<button type="button" class="opt' + (o.rec ? ' rec' : '') + '" data-act="answerWait" data-k="' + k + '"><b>' + esc(o.label) + (o.rec ? ' (recommended)' : '') + '</b>' + (o.why ? '<span>' + esc(o.why) + '</span>' : '') + '</button>';
@@ -526,7 +526,7 @@
           '<div class="row"><button type="button" class="btn primary" data-act="answerWaitText">Send answer</button></div>') +
         '</div><div class="row">' +
         ((w.phase != null && w.step != null) || (w.pictures && w.pictures.length) || w.picsHint ? '<button type="button" class="btn" data-act="viewWaitPics">View pictures</button>' : '') +
-        (S.status && +S.status.phase_current === 3 ? '<button type="button" class="btn" data-act="viewSvg" title="Shows the saved tracing file itself">View the tracing file</button>' : '') +
+        (stalePicsNote(w) ? '' : '') + (S.status && +S.status.phase_current === 3 ? '<button type="button" class="btn" data-act="viewSvg" title="Shows the saved tracing file itself">View the tracing file</button>' : '') +
         (!answered && w.title && !opts.length ? '<button type="button" class="btn warn" data-act="approveWait">Approve</button>' : '') +
         (!answered && w.reply && !w.title ? '<button type="button" class="btn ghost-orange" data-act="sendReply">Send this reply</button>' : '') +
         (w.video ? '<a class="btn ghost-orange" href="' + esc(w.video) + '" target="_blank" rel="noopener">Watch the video</a>' : '') + '</div></section>';
@@ -824,6 +824,20 @@
       '<label class="field" style="flex:none"><span>Answer a question or tell it what to do. It goes to Claude Code\'s inbox.</span><textarea id="msgBox" rows="3" placeholder="e.g. Yes, use the lake photos from hole 7 for the reeds."></textarea></label>' +
       attachTray() + '<div class="row"><button type="button" class="btn primary" data-act="sendMsg">Send</button></div>' + receiptLine() + '</section>';
   }
+  // 1.1.34: warn when review pictures are older than the file they show (any phase: SVG, .blend, Unity, GKD)
+  function picsFor(w) {
+    if (!w) return [];
+    return (w.phase != null && w.step != null && S.stepPics[(+w.phase) + '-' + (+w.step - 1)]) || S.stepPics.waiting || [];
+  }
+  function stalePicsNote(w) {
+    const src = S.newestSource;
+    const pics = picsFor(w).filter(function (x) { return x.mtime; });
+    if (!src || !pics.length) return '';
+    const oldest = Math.min.apply(null, pics.map(function (x) { return x.mtime; }));
+    if (oldest >= src.t - 60000) return '';
+    const when = new Date(src.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    return '<div class="bgwarn">⚠ <b>These pictures are older than ' + esc(src.name) + '</b> (saved ' + when + '), so they may not show the latest changes. Don\'t approve from them. <button type="button" class="btn small" data-act="askFreshPics">Ask for fresh pictures</button></div>';
+  }
   // 1.1.33: show the tracing SVG itself (exactly what's saved on disk), not Claude Code's renders
   function joinRel(base, rel) {
     const out = base ? base.split('/').filter(Boolean) : [];
@@ -997,6 +1011,20 @@
         try { const fh = await cDir.getFileHandle(fn); const f = await fh.getFile(); if (f.lastModified > act) act = f.lastModified; } catch (e) {}
       }
       S.lastActivity = act;
+      // 1.1.34: the files Claude Code is working on (svg_file, working_files) and their save times, to catch out-of-date review pictures
+      const wf = [];
+      const st0 = S.status || {};
+      if (st0.svg_file) wf.push(st0.svg_file);
+      if (st0.working_files && typeof st0.working_files === 'object') Object.keys(st0.working_files).forEach(function (k) { if (st0.working_files[k]) wf.push(st0.working_files[k]); });
+      let newest = null;
+      for (const pth of wf) {
+        try {
+          const f = await getByRel0(cDir, null, relFromAbs(cDir, null, String(pth)).replace(/\\/g, '/'));
+          if (f && (!newest || f.lastModified > newest.t)) newest = { t: f.lastModified, name: String(pth).split(/[\\/]/).pop() };
+        } catch (e) {}
+      }
+      if (!newest && +st0.phase_current === 3) { try { const t = await findTracingSvg(cDir); if (t) newest = { t: t.file.lastModified, name: t.rel.split('/').pop() }; } catch (e) {} }
+      S.newestSource = newest;
       const pbt = await readText(cDir, 'COURSE_BUILD_PLAYBOOK.md');
       S.coursePbVersion = pbt ? CB.playbookVersion(pbt) : null;
       await loadPictures(cDir);
@@ -1104,7 +1132,7 @@
         if (!f) continue;
         const u = URL.createObjectURL(f);
         S.stepPicUrls.push(u);
-        list.push({ url: u, caption: (p && p.caption) || rel.split(/[\\/]/).pop() });
+        list.push({ url: u, caption: (p && p.caption) || rel.split(/[\\/]/).pop(), mtime: f.lastModified });
       }
       S.stepPics[key] = list;
     }
@@ -1129,7 +1157,7 @@
     const lb = $('#lightbox');
     lb.querySelector('img').src = it.url;
     lb.querySelector('img').alt = it.caption;
-    $('#lbCap').textContent = (g.k + 1) + ' of ' + g.list.length + ' · ' + it.caption;
+    $('#lbCap').textContent = (g.k + 1) + ' of ' + g.list.length + ' · ' + it.caption + (it.mtime && S.newestSource && it.mtime < S.newestSource.t - 60000 ? '  ⚠ older than ' + S.newestSource.name + ', may be out of date' : '');
     $('#lbPrev').disabled = g.k === 0;
     $('#lbNext').disabled = g.k === g.list.length - 1;
   }
@@ -1620,6 +1648,13 @@
       render();
     },
     viewSvg: function () { viewTracingFile(); },
+    askFreshPics: async function () {
+      const src = S.newestSource;
+      try {
+        const n = await writeInbox('FRESH PICTURES', 'From my dashboard: the review pictures are older than ' + (src ? src.name + ' (saved ' + new Date(src.t).toLocaleString() + ')' : 'the working file') + '. Render every review picture again from the current saved file, with new file names, list them in BUILD_STATUS.json, say which file and save time they come from, and post the review again. Change nothing else.');
+        toast('Sent (inbox ' + n + '): Claude Code will render fresh pictures.');
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+    },
     attachPick: function () { const f = $('#attachFile'); if (f) f.click(); },
     attachDel: function (el) { const a = S.attach || []; const x = a.splice(+el.dataset.k, 1)[0]; if (x) try { URL.revokeObjectURL(x.url); } catch (e) {} render(); },
     copyWakeNow: function () { copy($('#wakeNow').textContent, 'Copied: paste it in Claude Code'); },
