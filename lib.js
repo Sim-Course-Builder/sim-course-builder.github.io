@@ -16,7 +16,7 @@
 
   // ---------- versions ----------
   function playbookVersion(text) {
-    const m = /Version\s+(\d{4}-\d{2}-\d{2}[a-z]?)/.exec(String(text).slice(0, 2000));
+    const m = /Version\s+(\d{4}-\d{2}-\d{2}[a-z]*)/.exec(String(text).slice(0, 2000));
     return m ? m[1] : null;
   }
   // -1 if a<b, 0 equal, 1 if a>b. Null counts as oldest.

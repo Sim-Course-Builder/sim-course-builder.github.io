@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.29",
+  "app_version": "1.1.30",
   "playbook_version": "2026-12-03zd",
   "toolkit_version": "2026-12-03d",
   "released": "2026-12-02",
   "playbook_md5": "ff8e14c0222b923270950c7f26f953f3",
   "toolkit_md5": "9d46caf7f94db4ef0bf7acbe1fbebc8b",
   "changes": [
+    "App 1.1.30: fixed playbook versions with two letters (like 2026-12-03zd) being read as one letter, which stopped course folders getting the newest playbook.",
     "App 1.1.29 / playbook zd: the app reloads itself into a new version (or shows a Reload bar if you're typing); finished tips, warnings and jobs are removed straight away.",
     "App 1.1.28: Claude Code re-checks each step's yellow tip whenever it updates the step and removes tips that are out of date.",
     "App 1.1.27: the app always fetches the newest files instead of a copy your browser kept for up to 10 minutes, so updates show straight away.",
