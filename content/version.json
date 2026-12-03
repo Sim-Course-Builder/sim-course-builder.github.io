@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.24",
+  "app_version": "1.1.25",
   "playbook_version": "2026-12-03zc",
   "toolkit_version": "2026-12-03d",
   "released": "2026-12-02",
   "playbook_md5": "c061717c9939c07d5d0c55408973c4b9",
   "toolkit_md5": "9d46caf7f94db4ef0bf7acbe1fbebc8b",
   "changes": [
+    "App 1.1.25: reviews of the tracing file show how to open it in Inkscape yourself, and an 'I fixed issues and saved it' button that tells Claude Code to re-read the file and keep your changes.",
     "App 1.1.24 / playbook zc: golden rule 46 (fix rounds, approved work locked, messages read together, 5-minute checks, busy-file notes, no edge tracing by Claude) is kept in every course's CLAUDE.md, and new courses get it in their starter rules.",
     "Playbook zb: the deep rough is never pulled back in; it's carried out to nearby roads and boundaries.",
     "Playbook za: pads, plazas and paths follow the satellite picture: merged, connected and gap-free where the paving is solid.",

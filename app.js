@@ -514,7 +514,7 @@
         h += '<section class="banner sent slim" aria-label="Sent"><div class="msg"><div class="soft"><b>✓ Sent' + (S.answeredText ? ': "' + esc(String(S.answeredText).slice(0, 120)) + '"' : '') + '.</b> Claude Code is on it; nothing else to do here.</div></div></section>';
       } else
       h += '<section class="banner' + (answered ? ' sent' : '') + '" aria-label="Waiting for you"><div class="msg"><div class="kicker">' + (answered ? '✓ Sent' : 'Waiting for you') + '</div><div class="title">' + esc(w.title || 'Claude Code needs you') + '</div>' +
-        (answered ? '' : (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') + helperCard(w.helper) + (/^what i fixed/i.test(w.title || '') ? '<div class="bgwarn">Check every fix in the pictures. If they\'re all right, click <b>Looks right</b>. If anything else needs changing, put <b>all</b> of it in one answer below (attach marked-up pictures), so Claude Code fixes everything in one go and leaves the fixes you\'ve approved alone.</div>' : '')) +
+        (answered ? '' : (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') + helperCard(w.helper) + (/^what i fixed/i.test(w.title || '') || w.file || /inkscape|\.svg/i.test((w.title || '') + ' ' + (w.detail || '')) ? inkscapeCheck(w) : '') + (/^what i fixed/i.test(w.title || '') ? '<div class="bgwarn">Check every fix in the pictures. If they\'re all right, click <b>Looks right</b>. If anything else needs changing, put <b>all</b> of it in one answer below (attach marked-up pictures), so Claude Code fixes everything in one go and leaves the fixes you\'ve approved alone.</div>' : '')) +
         (answered ? '<div class="soft"><b>Sent' + (S.answeredText ? ': "' + esc(String(S.answeredText).slice(0, 120)) + '"' : '') + '.</b> Claude Code picks it up from its inbox within a minute; nothing else to do here.</div>' :
           (opts.length ? '<div class="choices">' + opts.map(function (o, k) {
             return '<button type="button" class="opt' + (o.rec ? ' rec' : '') + '" data-act="answerWait" data-k="' + k + '"><b>' + esc(o.label) + (o.rec ? ' (recommended)' : '') + '</b>' + (o.why ? '<span>' + esc(o.why) + '</span>' : '') + '</button>';
@@ -820,6 +820,19 @@
     return '<section class="panel"><h2>Message Claude Code</h2>' +
       '<label class="field" style="flex:none"><span>Answer a question or tell it what to do. It goes to Claude Code\'s inbox.</span><textarea id="msgBox" rows="3" placeholder="e.g. Yes, use the lake photos from hole 7 for the reeds."></textarea></label>' +
       attachTray() + '<div class="row"><button type="button" class="btn primary" data-act="sendMsg">Send</button></div>' + receiptLine() + '</section>';
+  }
+  // 1.1.25: look at the file yourself in Inkscape, and tell Claude Code if you changed it
+  function inkscapeCheck(w) {
+    const st = S.status || {};
+    const c = S.current || {};
+    let f = w.file || st.svg_file || '';
+    if (f && !/^[A-Za-z]:\\/.test(f) && c.folderPath) f = c.folderPath.replace(/\\$/, '') + '\\' + f.replace(/\//g, '\\');
+    return '<details class="small inkcheck" id="inkCheck"><summary><b>Look at it yourself in Inkscape</b> (and fix anything small)</summary><ol class="howto small" style="margin:6px 0">' +
+      '<li>Make sure Claude Code isn\'t editing it (no 🔒 note on this page).</li>' +
+      '<li>Open <b>Inkscape</b>, click <b>File &gt; Open</b> and open ' + (f ? '<code>' + esc(f) + '</code>' : 'the draft SVG in the course folder\'s <b>Inkscape</b> folder (the file ending <code>_osm_draft.svg</code>)') + '.</li>' +
+      '<li>Press <b>Shift+Ctrl+L</b> for the Layers panel and zoom round the course. Turn the Satellite Imagery layer on and off to compare.</li>' +
+      '<li>If you change anything: press <b>Ctrl+S</b> to save, then <b>close Inkscape</b>, then click <b>I fixed issues and saved it</b> below. If you only looked, close without saving.</li></ol>' +
+      '<button type="button" class="btn" data-act="inkFixed">✏️ I fixed issues and saved it</button></details>';
   }
   // 1.1.15: attach or paste pictures to send with the next message or answer
   function attachTray() {
@@ -1532,6 +1545,18 @@
       render();
     },
     copyResume: function () { copy($('#resumeLine').textContent, 'Resume line copied'); },
+    inkFixed: async function () {
+      const w = S.shownWait || (S.status && S.status.waiting) || {};
+      const t = $('#waitAnswer');
+      const extra = t && t.value.trim() ? '\nWhat I changed: ' + t.value.trim() : '';
+      try {
+        const n = await writeInbox('BUILDER EDITED THE SVG', 'From my dashboard: I opened ' + (w.file || (S.status && S.status.svg_file) || 'the draft SVG') + ' in Inkscape, fixed some things myself, saved it and closed Inkscape.' + extra + '\nBack it up, re-read the file before you do anything else, and keep my changes (never overwrite them). Compare with your last version, show me in the app what I changed (before/after close-ups), check it against the playbook rules, then carry on with "' + (w.title || 'the review') + '".');
+        if (t) t.value = '';
+        setAnswered(w, 'I fixed issues in Inkscape and saved it');
+        toast(S.current.demo ? 'Sample: nothing was sent.' : 'Sent (inbox ' + n + '): Claude Code will re-read your file and keep your changes.');
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+      render();
+    },
     attachPick: function () { const f = $('#attachFile'); if (f) f.click(); },
     attachDel: function (el) { const a = S.attach || []; const x = a.splice(+el.dataset.k, 1)[0]; if (x) try { URL.revokeObjectURL(x.url); } catch (e) {} render(); },
     copyWakeNow: function () { copy($('#wakeNow').textContent, 'Copied: paste it in Claude Code'); },
