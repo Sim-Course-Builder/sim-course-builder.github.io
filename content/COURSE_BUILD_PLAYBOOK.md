@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-02s** · Dec 2, 2026
+**Version 2026-12-03t** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -541,7 +541,7 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
          - **Yes:** direct the builder to the tracing part below ("Tracing the course", with its videos) to add only the missing shapes in the draft file, then they click I did this. Claude then adds the Rough and Deep Rough (unless the builder traced those too) and finishes as above. Ask whether the satellite images are sharp enough before they start.
       4. **If they hand trace:** direct them to the tracing part below ("Tracing the course") and the videos, with the sharpness question first. The draft stays as a reference copy only.
       Using the draft is the builder's tracing: update any "tracing is the builder's job" rule in CLAUDE.md to match, and never ask them to confirm it twice.
-      **How Claude finds the rough:** **Surrounding Rough** is the mown grass round the playing shapes. Its outer edge is where mowing stops: in the lidar, vegetation under about 0.15 m and a smooth surface (low point-to-point roughness), checked against the aerial's even colour. **Deep Rough** is the unmown native grass and scrub from that edge out to the course boundary (lidar vegetation about 0.15-1 m, rough surface; tree crowns over 1 m stay trees, not rough). **Gap Fill** covers any slivers left between shapes. Draw each band UNDER the shapes on top, smooth the edges (no pixel stair-steps), and don't cross roads, paths or water.
+      **How Claude finds the rough:** **Surrounding Rough** is the mown grass round the playing shapes. Its outer edge is where mowing stops: in the lidar, vegetation under about 0.15 m and a smooth surface (low point-to-point roughness), checked against the aerial's even colour. **Deep Rough** is the unmown native grass and scrub from that edge outwards (lidar vegetation about 0.15-1 m, rough surface; tree crowns over 1 m stay trees, not rough), and it always reaches **about 30-45 m (100-150 ft) beyond the outer edge of play all the way round the course**, even where that goes past the mapped boundary (stop only at roads, buildings and water). **No gaps anywhere:** every bit of ground inside that outer edge is covered by some shape; **Gap Fill** covers any slivers left between shapes, and Claude checks for uncovered pixels before showing the builder. **Cart paths:** smooth, rounded edges and corners, no hard corners and no zig-zag or stair-step lines (smooth the widened path outlines before saving). Draw each band UNDER the shapes on top, smooth the edges (no pixel stair-steps), and don't cross roads, paths or water.
 
       **Choosing a course to build?** Claude can run the same check on 2-3 candidate courses and rank them by how much of each is usable, so a first build can start on a well-mapped course.
 
@@ -1974,6 +1974,10 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-03t**
+
+- Phase 3 rough: deep rough always reaches about 30-45 m (100-150 ft) beyond the edge of play all round the course, no gaps anywhere, and cart paths get smooth edges with no hard corners or zig-zags.
 
 **2026-12-02s**
 

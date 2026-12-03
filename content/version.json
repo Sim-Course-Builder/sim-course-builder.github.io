@@ -1,11 +1,12 @@
 {
   "app_version": "1.1.16",
-  "playbook_version": "2026-12-02s",
+  "playbook_version": "2026-12-03t",
   "toolkit_version": "2026-12-02c",
   "released": "2026-12-02",
-  "playbook_md5": "47409cc2375573cc4e598499e49757f2",
+  "playbook_md5": "f44166fbe8abdc064a982f09a66b513b",
   "toolkit_md5": "dc36b110d049adfdbff151a9a3133b41",
   "changes": [
+    "Playbook t: deep rough reaches 100-150 ft beyond the edge of play all round, no gaps, smooth cart path edges.",
     "App 1.1.16: Send answer and Approve now always work on the red box, also when Claude Code only put its question in a report.",
     "App 1.1.15: attach or paste pictures (Ctrl+V) with any message or answer, with a how-to for marking them up in Paint. Questions Claude Code writes without a title now still show with their buttons.",
     "App 1.1.14: after Continue building, a 'Waking Claude Code' box says it can take up to 5 minutes and gives a line to paste into Claude Code to wake it now. The Send status line says when Claude Code is on a break. What you type no longer disappears when the app refreshes, and a report that waits for you shows in full with View pictures.",
