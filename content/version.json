@@ -1,11 +1,12 @@
 {
   "app_version": "1.1.40",
-  "playbook_version": "2026-12-03zf",
+  "playbook_version": "2026-12-03zg",
   "toolkit_version": "2026-12-03d",
   "released": "2026-12-02",
-  "playbook_md5": "9cd1cb6c959f52c8357a98d8906528e5",
+  "playbook_md5": "8bf41b5d07cd8042b3b367c197b6632f",
   "toolkit_md5": "9d46caf7f94db4ef0bf7acbe1fbebc8b",
   "changes": [
+    "Playbook zg: when you ask Claude to trace a specific shape it uses a careful method (full-resolution crop, edge from colour inside your marked area, smooth curve, before/after close-up for your OK).",
     "App 1.1.40: on a 'What I fixed' review you can approve and add more changes, or approve and edit the file yourself in Inkscape (Claude Code keeps off it until you say you've saved), without moving to the next step.",
     "App 1.1.39: fixed 'Update stopped … User activation is required': the playbook update backs up inside the course folder when it can't write to the notes folder.",
     "App 1.1.38: Phase 3's step list follows the FairwayMapper flow for new courses, and finished steps listed out of place (like earlier-phase jobs) fold away under 'Finished earlier'.",

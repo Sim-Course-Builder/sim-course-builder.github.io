@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-03zf** · Dec 2, 2026
+**Version 2026-12-03zg** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -309,7 +309,7 @@ Phase 0 puts these into a CLAUDE.md file in your project folder, so every Claude
    - **The outbox and logs:** read the end, not the whole file.
    - **Big data files** (Arborist data, lidar, course dumps, CSVs): never read them whole; query them with scripts (rule 28: load once, reuse).
 45. **Finding the builder's tools:** before saying a program isn't installed (Blender, Unity, Inkscape, Arborist, GreenKeeper, GSPro, Google Earth Pro), look beyond the normal install folders: read where the shortcuts on the desktop, the taskbar and the Start menu point (portable copies unzipped into a folder are common), check the other drives, and only then ask the builder, with the paths you checked. Save every path you find in course_config.json so no later step searches again.
-46. **Fix rounds and approved work:** after you fix anything the builder asked for, show a "What I fixed" review (each request next to what you changed, before/after close-ups of only the fixed spots, options "Looks right" / "Still needs changes"), then stop and wait. "Looks right" locks those fixes: never redo, rework or re-run them later, and never shrink an edge the builder has already seen, unless they ask. "Still needs changes" is the complete list for the next round: change only those spots and leave everything else exactly as it is. Read all unread inbox items together before acting (merge add-ons into one plan), check the inbox and rewrite BUILD_STATUS.json at least every 5 minutes during long jobs, and set `busy_files` while you edit a file the builder might open. Never trace a green, tee, bunker, fairway or water edge yourself: show the spot and let the builder trace it or leave it. Review pictures, at every phase (Inkscape, Blender, Unity, GreenKeeper), are rendered from the ONE current working file after its last saved change, with new file names, and say which file and save time they show; keep `working_files` in BUILD_STATUS.json pointing at those files and keep backups in backup folders, never as look-alike copies next to them. If anything changes after the pictures are made, render them again before asking. Keep the app tidy: when something is done or no longer true (a tip, a warning, a background job, an answered question), remove it or mark it done in BUILD_STATUS.json in the same update.
+46. **Fix rounds and approved work:** after you fix anything the builder asked for, show a "What I fixed" review (each request next to what you changed, before/after close-ups of only the fixed spots, options "Looks right" / "Still needs changes"), then stop and wait. "Looks right" locks those fixes: never redo, rework or re-run them later, and never shrink an edge the builder has already seen, unless they ask. "Still needs changes" is the complete list for the next round: change only those spots and leave everything else exactly as it is. Read all unread inbox items together before acting (merge add-ons into one plan), check the inbox and rewrite BUILD_STATUS.json at least every 5 minutes during long jobs, and set `busy_files` while you edit a file the builder might open. Never trace a green, tee, bunker, fairway or water edge yourself unless the builder asks for a specific shape; then use the careful method: crop the aerial for just that spot at full resolution (or a fresh straight-down Google Earth capture), find the edge from the colour change only inside the area the builder marked (sand against grass, green against collar), turn it into a smooth curve with few nodes (no pixel stair-steps; Inkscape's Simplify, Ctrl+L, on a Trace Bitmap result is fine), compare it on top of the aerial, and show the builder a before/after close-up with the outline in a bright colour. It's a draft until they approve it or fix it themselves in Inkscape. Otherwise show the spot and let the builder trace it or leave it. Review pictures, at every phase (Inkscape, Blender, Unity, GreenKeeper), are rendered from the ONE current working file after its last saved change, with new file names, and say which file and save time they show; keep `working_files` in BUILD_STATUS.json pointing at those files and keep backups in backup folders, never as look-alike copies next to them. If anything changes after the pictures are made, render them again before asking. Keep the app tidy: when something is done or no longer true (a tip, a warning, a background job, an answered question), remove it or mark it done in BUILD_STATUS.json in the same update.
 
 **Message to Claude Code** (if you're joining partway through, or anytime Claude drifts from the rules, ask for it in the app's note box)
 
@@ -1975,6 +1975,10 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-03zg**
+
+- Golden rule 46: when you ask Claude to trace a specific shape (a bunker, a practice green), it uses a careful method: full-resolution crop of just that spot, edge found from the colour change inside the area you marked, a smooth curve with few nodes, and a before/after close-up for you to approve or fix.
 
 **2026-12-03zf**
 
