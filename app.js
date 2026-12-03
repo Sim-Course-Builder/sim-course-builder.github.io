@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.31'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.32'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -1028,8 +1028,10 @@
       if (Array.isArray(steps)) steps.forEach(function (x, j) { if (Array.isArray(x.pictures) && x.pictures.length) want[pk + '-' + j] = x.pictures; });
     });
     if (st && st.waiting && Array.isArray(st.waiting.pictures) && st.waiting.pictures.length) want.waiting = st.waiting.pictures;
-    const sig = JSON.stringify(want);
+    // 1.1.32: re-read the pictures whenever Claude Code updates its status, so a picture re-rendered under the same name shows the new version
+    const sig = JSON.stringify(want) + '|' + ((st && st.updated) || '') + '|' + (S.lastActivity || 0);
     if (sig === loadStepPictures._sig) return;
+    findByName._idx = null;
     loadStepPictures._sig = sig;
     S.picMissing = [];
     S.stepPicUrls.forEach(function (u) { URL.revokeObjectURL(u); });
