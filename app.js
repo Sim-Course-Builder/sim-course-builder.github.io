@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.55'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.56'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -776,6 +776,7 @@
         mine ? '<button type="button" class="btn ' + (sent ? 'done' : 'ghost-orange') + '" data-act="did" data-p="' + pk + '" data-j="' + j + '">' + (sent ? '✓ Done' : 'I did this') + '</button>' :
         working ? '<button type="button" class="btn sm working" disabled><span class="pulse"></span>' + (s.background ? 'In the background…' : 'Working…') + '</button>' :
         '<button type="button" class="btn sm' + (sent ? ' done' : '') + '" data-act="send" data-p="' + pk + '" data-j="' + j + '" title="Only needed to skip ahead, redo something, or nudge Claude Code">' + (sent ? 'Sent' : 'Start it now') + '</button>';
+      const rejBtn = (mine && !isVoid && /svg\s*jobs|lidar tool/i.test(s.text || '') && !isDone) ? '<button type="button" class="btn ghost-red" data-act="openReject" data-p="' + pk + '" data-j="' + j + '" title="SVG Jobs (or the Lidar Tool) sent back an error">⚠ It found an error</button>' : '';
       const skipBtn = (s.optional && !isDone && !isVoid && !sent) ? '<button type="button" class="btn sm" data-act="skip" data-p="' + pk + '" data-j="' + j + '">' + esc(s.skipLabel || 'Skip: not on my course') + '</button>' : '';
       const redoBtn = isDone ? (S.redoSent[key] ? '<button type="button" class="btn sm done" disabled>Redo requested</button>' : '<button type="button" class="btn sm" data-act="openRedo" data-p="' + pk + '" data-j="' + j + '" title="Go back and redo this step; Claude Code works out what else has to be redone after it">Redo this step</button>') : '';
       const cancelBtn = (isDone || (mine && sent)) ? '' : '<button type="button" class="btn ' + (isVoid ? '' : 'ghost-red') + (mine ? '' : ' sm') + '" data-act="void" data-p="' + pk + '" data-j="' + j + '">' + (isVoid ? 'Restore' : 'Cancel') + '</button>';
@@ -790,7 +791,7 @@
         (S.redoOpen === key ? '<label class="field" style="flex:none"><span>What needs redoing, and why?</span><textarea id="redo-' + key + '" rows="3" placeholder="e.g. Beta testers say the bunker on hole 6 is the wrong shape; I need to retrace it in Inkscape"></textarea></label>' +
           '<div class="soft small">Claude Code backs up first, works out which later steps have to be redone too (for example retracing means SVG Jobs, the course merge, Unity and the build again), and asks you here before it changes anything. If the redo is your job, like Inkscape, it tells you exactly what to fix.</div>' +
           '<div class="row"><button type="button" class="btn warn" data-act="sendRedo" data-p="' + pk + '" data-j="' + j + '">Send to Claude Code</button><button type="button" class="btn" data-act="closeRedo">Back</button></div>' : '') +
-        '</div><div class="acts">' + mainBtn + redoBtn + skipBtn + cancelBtn + '</div></div>';
+        '</div><div class="acts">' + mainBtn + rejBtn + redoBtn + skipBtn + cancelBtn + '</div></div>' + (S.rejectOpen === key ? rejectForm(s, pk, j) : '');
     });
     // 1.1.38: finished steps listed after unfinished ones are out of place (often work carried over from an earlier phase): fold them away at the bottom
     let firstOpen = -1;
@@ -978,6 +979,18 @@
       (editing ? '<div class="bgwarn">✏️ <b>You\'re editing the file.</b> Open it in Inkscape (steps under "Look at it yourself in Inkscape"), make your changes, press <b>Ctrl+S</b>, <b>close Inkscape</b>, then click: <button type="button" class="btn small" data-act="inkFixed">I fixed issues and saved it</button></div>' : '');
   }
   // 1.1.25: look at the file yourself in Inkscape, and tell Claude Code if you changed it
+  // 1.1.56: SVG Jobs / Lidar Tool sent back an error: Claude Code takes the report from Downloads and fixes it by script
+  function rejectForm(s, pk, j) {
+    const svc = /lidar/i.test(s.text || '') ? 'the Lidar Tool' : 'SVG Jobs';
+    return '<div class="panel small" style="margin:6px 0 10px">' +
+      '<b>' + esc(svc) + ' found an error</b><ol class="howto small" style="margin:6px 0">' +
+      '<li>Download the report from the link in the message (Discord or the OPCD app). It goes to your <b>Downloads</b> folder; don\'t rename it.</li>' +
+      '<li>Paste the message here (optional, but it helps), or attach a screenshot of it.</li>' +
+      '<li>Click <b>Send to Claude Code</b>. It takes the newest report from Downloads, fixes the file by script, makes a new upload copy and shows you What I fixed.</li></ol>' +
+      '<label class="field" style="flex:none"><textarea id="rejText" rows="3" placeholder="Paste the error message here, e.g. One or more shapes pinch to a neck too narrow..."></textarea></label>' +
+      attachTray() +
+      '<div class="row"><button type="button" class="btn primary" data-act="sendReject" data-p="' + pk + '" data-j="' + j + '">Send to Claude Code</button><button type="button" class="btn" data-act="closeReject">Close</button></div></div>';
+  }
   // 1.1.54: which program a review is about: open_in first, then the file type, then the title (never words further down the text)
   function reviewProgram(w) {
     if (w.open_in && w.open_in.app) return w.open_in.app;
@@ -1890,6 +1903,21 @@
         await writeInbox('DISMISS ' + (g.id != null ? g.id : '') + ' - ' + String(g.text || '').slice(0, 60), 'From my dashboard: don\'t follow this helper suggestion: "' + (g.text || '') + '". Set its status to dismissed in helper_suggestions.');
         S.dismissed = S.dismissed || {}; S.dismissed[key] = true; render();
       } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+    },
+    openReject: function (el) { S.rejectOpen = el.dataset.p + '-' + el.dataset.j; render(); },
+    closeReject: function () { S.rejectOpen = null; render(); },
+    sendReject: async function (el) {
+      const pk = +el.dataset.p, j = +el.dataset.j;
+      const st = S.status || {};
+      const ss = st.phases && st.phases[pk] && st.phases[pk].steps;
+      const s = (ss && ss[j]) || {};
+      const svc = /lidar/i.test(s.text || '') ? 'the OPCD Lidar Tool' : 'SVG Jobs';
+      const t = ($('#rejText') && $('#rejText').value || '').trim();
+      try {
+        await writeInbox(svc === 'SVG Jobs' ? 'SVG JOBS REJECTED' : 'LIDAR TOOL ERROR', 'From my dashboard: ' + svc + ' sent back an error for step "' + (s.text || '') + '".' + (t ? '\nTheir message:\n' + t : '') + '\nI downloaded the report into my Downloads folder (%USERPROFILE%\\Downloads). Do this by script (golden rules 47 and 48): 1) find the newest report there from the last few hours (.txt, .csv, .json or .zip, e.g. narrow_neck_shapes.txt), copy it into the course folder under svgjobs_reports\\ with the date in the name, and read it; if there is none, tell me in the app. 2) Back up, then fix exactly the shapes it lists without moving traced edges anywhere else (playbook F, resubmission). 3) Find out why your own check missed it, fix the check, prove it now flags every shape in the report, and save it in scripts\\proven. 4) Remake the _nosat upload copy, re-check, and show me What I fixed with before/after close-ups and the new file path for my resubmission. Then set this step back to now for me.');
+        S.rejectOpen = null; toast('Sent: Claude Code will take the report from your Downloads folder and fix it.');
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+      render();
     },
     autoRecToggle: async function (el) {
       const on = !!el.checked;
