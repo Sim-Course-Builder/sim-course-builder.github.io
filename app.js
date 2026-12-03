@@ -826,6 +826,8 @@
     const min = Math.floor((Date.now() - L.at) / 60000);
     if (!inboxSeen(L.n) && S.status && S.status.state === 'paused') return '<div class="receipt late">' + (ls.get('resumeAt:' + (c.id || '-'), 0) > L.at - 600000 ? 'Claude Code is waking up (up to 5 minutes); it reads this as soon as it starts again.' : 'Claude Code is on a break, so it won\'t read this until you click <b>Continue building</b> at the top of the page.') + '</div>';
     if (inboxSeen(L.n)) return '<div class="receipt ok">✓ Claude Code got it. ' + what + ' (inbox ' + L.n + ') was picked up.</div>';
+    const busy = S.status && S.status.state !== 'waiting' && S.status.state !== 'idle' && S.status.state !== 'paused';
+    if (busy && min < 30) return '<div class="receipt"><span class="pulse"></span> Sent (inbox ' + L.n + '). Claude Code is working and will read your message when it finishes what it\'s doing.</div>';
     if (min >= 3) return '<div class="receipt late">' + what + ' (inbox ' + L.n + ') hasn\'t been picked up yet (' + min + ' min). Claude Code may be in the middle of a long step, or its chat has stopped. Recommended: look at Claude Code\'s window; if it\'s idle, type "check the inbox" there.</div>';
     return '<div class="receipt"><span class="pulse"></span> Sent (inbox ' + L.n + '). Waiting for Claude Code to pick it up…</div>';
   }
