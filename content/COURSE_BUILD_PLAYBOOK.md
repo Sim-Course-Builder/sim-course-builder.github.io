@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-03zu** · Dec 2, 2026
+**Version 2026-12-03zv** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -624,7 +624,9 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
     ```
 
     **Before every SVG Jobs upload, Claude also checks these.** They cost another builder four rejected submissions and one hole that silently lost its green, tees and bunker:
-    - **Narrow necks:** a blended shape is rejected if the part left visible, after the shapes above it are cut away, pinches below about 0.24 m. Check shapes that pinch themselves too.
+    - **Narrow necks:** a blended shape is rejected if the part left visible, after the shapes above it are cut away, pinches below about 0.24 m. Check shapes that pinch themselves too. **How to check it (by script, every shape, on the exact `_nosat` file you'll upload):** convert each path to a polygon in metres (flattening curves finely, about 0.05 m), subtract every shape drawn above it, then shrink the visible part inward by 0.15 m (half of 0.3 m, a safety margin over 0.24) and grow it back by 0.15 m: if the piece splits into more parts, loses a part, or a part disappears, there's a neck; report where (hole, layer, shape id, the spot in metres and on a marked-up picture). Test the shapes Claude generated too (rough, deep rough, gap fill, roads, paths, pads): they're where necks usually come from. Before trusting the check, prove it works: it must flag a test shape with a 0.2 m neck and pass one with a 0.4 m neck, and after any SVG Jobs rejection it must flag every shape in that report.
+    - **Don't make necks in the first place:** when Claude builds or edits shapes by script, keep every part at least 0.3 m wide after the shapes above are cut away: clean each generated shape with a 0.15 m shrink-and-grow (opening) before saving, merge pieces of the same layer that touch or nearly touch, and where a band has to run thinner than 0.3 m (between two shapes, at a path crossing), end it or split it there instead of leaving a sliver. A thin, winding lake or stream is drawn as a Creek.
+    - **Every rejection makes the check better:** save each SVG Jobs report in `svgjobs_reports\` and add its failing case (the shape outline, cropped, with what was wrong) to `scripts\proven\svgjobs_cases\`; the pre-upload check runs against all saved cases each time, so the same kind of error never gets through twice.
     - **Hidden shapes:** SVG Jobs silently drops any shape that is 95 % or more covered by shapes drawn later. Fix by changing the stacking order only.
     - **Thin bits:** no sliver that disappears when the outline is shrunk by 0.15 m (pieces over 0.02 m²).
     - **Only what changed:** compare the shape ids with the last accepted upload and change only the shapes that must change. Never redraw a whole accepted blended shape to move one corner; the new curves pinch somewhere else.
