@@ -1,11 +1,12 @@
 {
   "app_version": "1.1.42",
-  "playbook_version": "2026-12-03zi",
+  "playbook_version": "2026-12-03zj",
   "toolkit_version": "2026-12-03d",
   "released": "2026-12-02",
-  "playbook_md5": "ecfa3dc54aac2d16832eebe95e9a7728",
+  "playbook_md5": "21abacfb6ce3da1d2d82a1f254dcf865",
   "toolkit_md5": "9d46caf7f94db4ef0bf7acbe1fbebc8b",
   "changes": [
+    "Playbook zj: no separate CHECK shapes list; clearly-off map shapes are just survey items, asked once and never repeated.",
     "App 1.1.42 / playbook zi: Phase 3 fast path: the FairwayMapper draft plus a survey of everything missing against the satellite imagery, all questions on one screen, the file finished in one pass, one review.",
     "App 1.1.41: on a 'What I fixed' review the Looks right button says it finishes the step and names the next one.",
     "Playbook zh: for a shape you only described, Claude shows where it thinks it is before tracing it.",
