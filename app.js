@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.44'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.45'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -759,7 +759,7 @@
       }
       let flow = '';
       const working = !mine && !isVoid && !isDone && isNow && !(st && st.state === 'paused');
-      if (working) { flow = (s.background ? 'In the background: ' : 'Working: ') + (s.doing ? s.doing : 'Claude Code is on this now.'); note = ''; }
+      if (working) { flow = (s.background ? 'In the background: ' : 'Working: ') + (s.doing ? s.doing : 'Claude Code is on this now.') + stepTimer(s, key); note = ''; }
       else if (!mine && !isVoid && !isDone && !sent) {
         if (isNow) flow = 'Claude Code is working on this now.';
         else if (j === nextIdx) flow = 'Up next · Claude Code starts this automatically.';
@@ -942,6 +942,16 @@
           return '<label class="qopt"><input type="radio" name="q' + i + '" value="' + k + '"' + (rec ? ' checked' : '') + '> ' + esc(lab) + (rec ? ' <span class="mute small">(recommended)</span>' : '') + '</label>';
         }).join('') + '</div>' + (pic ? '<button type="button" class="qpic" data-act="qPic" data-i="' + i + '" title="Click to see it bigger"><img src="' + pic.url + '" alt="Picture for item ' + (i + 1) + '"></button>' : (q.picture ? '<span class="mute small">Picture not found: ' + esc(q.picture) + '</span>' : '')) + '</div></fieldset>';
     }).join('') + '<div class="row"><button type="button" class="btn primary" data-act="sendQuestions">Send all answers</button><span class="mute small">Recommended answers are already ticked; change any you like. Add notes in the box below.</span></div></div>';
+  }
+  // 1.1.45: how long Claude Code has been on a step, and when it last reported
+  function stepTimer(s, key) {
+    const st = S.status || {};
+    const tk = 'stepStart:' + ((S.current && S.current.id) || '-') + ':' + key + ':' + (s.text || '');
+    let t0 = s.started ? Date.parse(s.started) : 0;
+    if (!t0) { t0 = ls.get(tk, 0); if (!t0) { t0 = Date.now(); ls.set(tk, t0); } }
+    const mins = function (ms) { const m = Math.max(0, Math.round(ms / 60000)); return m < 1 ? 'under a minute' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+    const lastAct = Math.max(S.lastActivity || 0, st.updated ? Date.parse(st.updated) || 0 : 0);
+    return ' · on this step ' + mins(Date.now() - t0) + (lastAct ? ' · last update ' + (Date.now() - lastAct < 60000 ? 'just now' : mins(Date.now() - lastAct) + ' ago') : '');
   }
   function nextStepName(w) {
     const st = S.status || {};
