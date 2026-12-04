@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.84'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.85'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -1009,7 +1009,7 @@
         q.options.map(function (o, k) {
           const lab = typeof o === 'string' ? o : (o.label || o.text || '');
           const rec = typeof o === 'object' && o && o.recommended;
-          return '<label class="qopt"><input type="radio" name="q' + i + '" value="' + k + '"' + (rec ? ' checked' : '') + '> ' + esc(lab) + (rec ? ' <span class="mute small">(recommended)</span>' : '') + '</label>';
+          return '<label class="qopt"><input type="radio" name="q' + i + '" value="' + k + '"' + (rec ? ' checked' : '') + '> ' + esc(lab) + (rec && !/recommended/i.test(lab) ? ' <span class="mute small">(recommended)</span>' : '') + '</label>';
         }).join('') + '</div>' + (pic ? '<button type="button" class="qpic" data-act="qPic" data-i="' + i + '" title="Click to see it bigger"><img src="' + pic.url + '" alt="Picture for item ' + (i + 1) + '"></button>' : (q.picture ? '<span class="mute small">Picture not found: ' + esc(q.picture) + '</span>' : '')) + '</div></fieldset>';
     }).join('') + '<div class="row"><button type="button" class="btn primary" data-act="sendQuestions">Send all answers</button><span class="mute small">Recommended answers are already ticked; change any you like. Add notes in the box below.</span></div></div>';
   }

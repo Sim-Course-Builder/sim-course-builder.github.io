@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.84",
-  "playbook_version": "2026-12-03zzn",
+  "app_version": "1.1.85",
+  "playbook_version": "2026-12-03zzo",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "59299ce26c6bd5d520f220dbb12aee3a",
+  "playbook_md5": "78dff726055985217352c860ac4a5895",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.1.85 / playbook zzo: Claude Code's questions and reviews are written in plain words for a first-time builder (one line on what it needs, about five short points, no jargon, options that say what happens); and '(recommended)' no longer shows twice on a button.",
     "Playbook zzn: fences, railings and every other extra (shelters, restrooms, benches, ball washers, tee markers, poles, gates) get the hero method too; small repeated props are built once and reused.",
     "Playbook zzm: any building with photos (houses included) gets the hero method; buildings without photos are built the normal way, but every house looks different (roof, colours, size, porch, windows), never identical copies.",
     "Playbook zzl: the hero method is now the default for every object Claude builds (clubhouses, starter station, cart barn, bridges, waterfalls, rock walls, houses, signs and all colouring): block-out from cameras fitted to your photos first, textured materials, review rounds, budget by what players see; waterfalls and rockwork use real rock models.",
