@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-03zzr** · Dec 2, 2026
+**Version 2026-12-03zzs** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -1640,6 +1640,7 @@ Phase 9, realism. For each hole, compare fixed views with my photos and list wha
   - **Edges:** rock, trim or plants along every edge the photo shows (lips of each tier, the front, the water's edge); no bare seams where pieces meet the ground or the water.
   - The agent writes a short table in Claude's notes (feature, photo, render, pass or fail) and a 1-5 "looks like the photo at a glance" score. Any fail or a score under 4 goes back to Claude before the builder sees anything; Claude fixes it and the agent re-checks the failed items (the one-review-pass limit doesn't apply to hero detail). The app review says only "detail check passed" plus what the builder should look at.
   - **Time:** hero objects follow their detail-level budget, not the 20-minute step budget. If the check still fails after about an hour, show the builder the progress with the failing items in plain words and ask "keep going" or "good enough".
+- **Photo overlay, for every hero object:** fit the camera to each photo by script from landmarks found in both the photo and the lidar or model (flagstick, bunker and green edges, shorelines, building corners, posts): solve position, angle and lens, then check the fit. The landmarks must land within a few pixels (report the average error); if a photo won't fit well, use the side-by-side for that photo only and say so in the review. Set the photo as that camera's background and, from the same render, make two overlay pictures: the render at about 50% over the photo, and the model's outlines drawn on the photo. Build and adjust against the overlay (rock and tier positions, widths, edges, roof lines) until the outlines sit on the photo, and give the review agent the overlays for the detail-match checklist. Show the builder the overlays next to the side-by-side sheets. Parts the photo can't see still come from the other photos and Google Earth. Save the camera-fit and overlay scripts to the hero kit.
 - **Faster without losing detail:**
   - **Prep every hero object ahead, in parallel:** the look-ahead helpers build each upcoming object (bridges, walls, waterfalls, buildings) on its own scratch file, one helper per object, at most three at once, with fitted cameras, photo-matched sheets and the detail-match checklist already run. The sheets go in `prep_pictures` so the builder can peek early in the app and leave a note; the helper folds the note in before Claude Code reaches the step.
   - **One visit, several objects:** show the builder the block-outs (and later the detail sheets) of several objects together, each with its own Looks good / changes answer.
