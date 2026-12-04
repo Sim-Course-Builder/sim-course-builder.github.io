@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.77",
-  "playbook_version": "2026-12-03zzh",
+  "app_version": "1.1.78",
+  "playbook_version": "2026-12-03zzi",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "a8f0b5ccfed294262ee728512330818b",
+  "playbook_md5": "548b4eaf5c5697fc7c5c1f8bdc319086",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook zzi: the look-ahead helper first looks up how each upcoming job was done before (saved scripts, and reference_scripts from an earlier build if you copied them in), adapts and tests it, so Claude Code starts each step with a working method.",
     "Playbook zzh: the look-ahead helper works one or two steps ahead: it writes and tests each step's script on a scratch copy and builds standalone pieces (walls, waterfalls, bridges) in their own file, so Claude Code just applies them when it gets there.",
     "App 1.1.76 / playbook zzg: the playbook is split into small files in the course folder (start here + golden rules, one per phase, reference), so Claude Code reads only what it needs; and when nothing needs you, the app says so and shows when Claude Code expects to need you next.",
     "App 1.1.75 / playbook zzf: an 'I'll do this myself' button on every Claude Code step. It's saved in builder_claims.json, which Claude Code must check before starting any step, so it never starts one you've taken; click I did this when you're done and it checks your result.",
