@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-03zzz2** · Dec 2, 2026
+**Version 2026-12-03zzz3** · Dec 2, 2026
 
 > **Read this first**
 >

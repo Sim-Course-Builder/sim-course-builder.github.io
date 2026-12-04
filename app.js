@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.97'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.98'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -927,7 +927,10 @@
   // 1.1.34: warn when review pictures are older than the file they show (any phase: SVG, .blend, Unity, GKD)
   function picsFor(w) {
     if (!w) return [];
-    return (w.phase != null && w.step != null && S.stepPics[(+w.phase) + '-' + (+w.step - 1)]) || S.stepPics.waiting || [];
+    // 1.1.98: the question's own pictures first, then the step's latest work, then the step's list; newest first
+    const k = (w.phase != null && w.step != null) ? (+w.phase) + '-' + (+w.step - 1) : null;
+    const pick = [S.stepPics.waiting, k && S.stepPics['wip-' + k], k && S.stepPics[k]].find(function (l) { return l && l.length; }) || [];
+    return pick.slice().sort(function (a, b) { return (b.mtime || 0) - (a.mtime || 0); });
   }
   function confirmName(n) { toast('That folder is "' + n + '", not "' + S.needNotesFolder + '". Pick the folder named ' + S.needNotesFolder + '.'); return false; }
   function notesFolderNote() {
@@ -1866,10 +1869,10 @@
     zoom: function (el) { openGallery(allPicsList(), +el.dataset.k); },
     peekWip: function (el) { const k = el.dataset.k; openGallery((S.stepPics['wip-' + k] && S.stepPics['wip-' + k].length ? S.stepPics['wip-' + k] : S.stepPics[k]) || [], 0); },
     peekPrep: function (el) { openGallery(S.stepPics['prep-' + el.dataset.k] || [], 0); },
-    viewPics: function (el) { const l = S.stepPics[el.dataset.p + '-' + el.dataset.j]; openGallery(l && l.length ? l : allPicsList(), 0); },
+    viewPics: function (el) { const l = (S.stepPics[el.dataset.p + '-' + el.dataset.j] || []).slice().sort(function (a, b) { return (b.mtime || 0) - (a.mtime || 0); }); openGallery(l.length ? l : allPicsList(), 0); },
     viewWaitPics: function () {
       const w = S.status && S.status.waiting;
-      const l = (w && w.phase != null && S.stepPics[(+w.phase) + '-' + (+w.step - 1)]) || S.stepPics.waiting;
+      const l = picsFor(w);
       openGallery(l && l.length ? l : allPicsList(), 0);
     },
     howto: function (el) {
