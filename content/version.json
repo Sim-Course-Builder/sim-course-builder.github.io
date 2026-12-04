@@ -1,11 +1,12 @@
 {
-  "app_version": "1.2.0",
-  "playbook_version": "2026-12-04b",
+  "app_version": "1.2.1",
+  "playbook_version": "2026-12-04c",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "65b0f6e62b92423d3b02d61fd32ee785",
+  "playbook_md5": "5bce2bc8b765525d839ce686cfee62e7",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook 2026-12-04c (outside review): contradictions fixed (helpers prepare only, shape stage always, one feature at a time, one set of time limits); added which rule wins, three approvals (shape, detail, in game), stop and change method after two rounds without progress, work area, checkpoints and rollback, what to trust when references disagree, camera first, separate parts, proven versus provisional methods; waterfall Step 2 marked provisional and its rules made to follow the photos.",
     "Playbook 2026-12-04b: shape first for every built feature (location and size, plain shapes, photo check, your OK, then detail), with what to get right first for walls, bridges, buildings, stairs, fences and waterfalls; helpers prepare the next features while one is built; every approved method is saved course-neutral and failed ones are removed.",
     "Playbook 2026-12-04a: the waterfall method, version 1.0. Step 1 (proven): trace each fall from the photos and build it as its own blue water shape, pools at the lidar levels, checked with overlays, cut-aways and terrain-hidden views, then approved. Step 2: rock built around the approved water. The old full-width tier method is removed.",
     "App 1.1.98: View pictures on a question shows that question's own pictures first (then the step's latest work), newest first, so old pictures from earlier rounds no longer come up. Claude Code lists only fresh pictures for each review.",
