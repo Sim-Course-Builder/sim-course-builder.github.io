@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.93",
-  "playbook_version": "2026-12-03zzw",
+  "app_version": "1.1.94",
+  "playbook_version": "2026-12-03zzx",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "b753c1418545e11b744136c602612356",
+  "playbook_md5": "b40511a9849703504f1832fde4e3d460",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook zzx: Claude Code reads your messages after every sub-task and at least every 2-3 minutes during long work, runs long jobs in the background so it can, and picks up a new message straight away.",
     "Playbook zzw: flyover videos are watched in the browser, never downloaded; Claude lists the moments that show each hero object so you can screenshot them. Downloading or 3D only for a video you own or have permission to use.",
     "App 1.1.92 / playbook zzv: a Latest pictures button on the step Claude Code is working on shows every overlay and render as it's made (nothing only in Claude Code's chat); the review agent reports the camera fit error and fixes doubled or ghosted edges in the overlays before you see them.",
     "Playbook zzu: your best approved hero object becomes the quality bar the review agent compares against; overlay sheets lit with the photo's sun direction, rocks sunk in and foam modelled in Blender; game-camera views, blending into the ground and final lighting added to the checks when hero objects reach Unity and the game.",
