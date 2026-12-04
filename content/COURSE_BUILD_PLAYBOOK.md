@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-03zzt** · Dec 2, 2026
+**Version 2026-12-03zzu** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -1621,7 +1621,7 @@ Phase 9, realism. For each hole, compare fixed views with my photos and list wha
 - **Ground contact:** every post, column and foot reaches 5-15 cm into the ground (raycast to the terrain); nothing floats.
 - **Install in place** (Unity closed, backed up): Claude replaces the object's existing FBX in the Unity project and keeps its .meta file, so the GUID stays the same and the scene reference, the collider and the position all survive. Keep the object's existing collider type unless the detail-levels rule (box colliders only where a ball can reach, Phase 4) says otherwise. It assigns the new materials by FBX slot name (Unity's slot order can differ from Blender's) and keeps the building's physics material (the timber-type material the other buildings use, such as GSPtimber). It lists any other scene that uses the same FBX.
 - **Check the surroundings:** if the footprint or height changed, Claude checks the new parts against nearby fences, walks, slabs and trees, and checks the ground contact again.
-- **Then:** a fresh review agent checks the install (MD5s, a scene diff that shows only the material slots, the collider, before/after renders from the same cameras). Rebuild, and run the GreenKeeper benchmark with the object in (Phase 10).
+- **Then:** run the Unity and game checks in "When hero objects reach Unity and the game" below (game-camera views, blending into the ground, lighting); a fresh review agent checks the install (MD5s, a scene diff that shows only the material slots, the collider, before/after renders from the same cameras). Rebuild, and run the GreenKeeper benchmark with the object in (Phase 10).
 
 **The hero method is the default for every built object**
 
@@ -1647,6 +1647,9 @@ Phase 9, realism. For each hole, compare fixed views with my photos and list wha
   - **3D from a flyover video (no visit needed):** if the course has a drone flyover video, the builder gives the file or link (Claude Code asks before downloading anything). The look-ahead helper pulls frames around the object and makes a rough reference mesh with a photo-to-3D tool (COLMAP or Meshroom; if neither is installed, ask once with a recommendation, and skip this if the builder says no). It runs in the background, off the main path. Use it for depth, layout and extra camera fits only: never as a texture or a game mesh, since the video belongs to someone else.
   - **Phone scan (optional, needs a visit):** a builder at the course can scan an object with a phone lidar or photo-scanning app and export it as OBJ, FBX or GLB into `reference_scans\`, after asking the course. Claude Code aligns the scan to the lidar and builds on top of it with real rock models and materials. A scan is never put in the game itself: too many triangles and messy close up.
   - Say in the review which of these were used.
+- **The quality bar:** once the builder approves a hero object they're really happy with, its review sheets and overlays are saved as the standard (`reference_quality\`, this course only). The review agent compares every later hero object with that standard as well as with the photos, and fails anything clearly rougher. Until there is one, the detail-match checklist is the bar.
+- **In Blender, before Unity:** light the overlay sheets with a sun from the same direction as in the photo, so shadows and highlights line up for comparison (the final lighting is set later in Unity). Sink rocks and posts into the ground as the photo shows, and model the foam and splash shapes where water lands; no hard line where an object meets the ground or the water.
+- **When hero objects reach Unity and the game** (add these to that stage's checks, so they're never missed): (1) a game-camera check: views from where players stand (the tee, the approach, the green), shown beside the photos before final approval; (2) blend into the ground: terrain paint and grass around the base, darker wet rock near water, game water foam where it lands, moss or dirt in shady cracks; (3) match the final scene lighting and colours to the photos in Unity. Fix there, not by going back to Blender, unless a shape is wrong.
 - **Faster without losing detail:**
   - **Prep every hero object ahead, in parallel:** the look-ahead helpers build each upcoming object (bridges, walls, waterfalls, buildings) on its own scratch file, one helper per object, at most three at once, with fitted cameras, photo-matched sheets and the detail-match checklist already run. The sheets go in `prep_pictures` so the builder can peek early in the app and leave a note; the helper folds the note in before Claude Code reaches the step.
   - **One visit, several objects:** show the builder the block-outs (and later the detail sheets) of several objects together, each with its own Looks good / changes answer.
