@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.86",
-  "playbook_version": "2026-12-03zzp",
+  "app_version": "1.1.87",
+  "playbook_version": "2026-12-03zzq",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "931ef42407a17ac25da5162c0352ac47",
+  "playbook_md5": "65ccead8d118c43d6e760bf5ee6a1841",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook zzq: hero objects must pass a detail-match checklist (variety not repeats, depth and dark recesses, feature counts and positions, sampled colours, rock or trim along every edge, a 1-5 score of 4 or more) by the review agent before the builder sees them; failed items are fixed and re-checked first.",
     "Playbook zzp: every hero object uses your photos, the lidar and Google Earth (top-down laid under the render, 3D view where it helps), the review says which were used, and waterfalls and streams are checked to connect from source to pond with no land gaps.",
     "App 1.1.85 / playbook zzo: Claude Code's questions and reviews are written in plain words for a first-time builder (one line on what it needs, about five short points, no jargon, options that say what happens); and '(recommended)' no longer shows twice on a button.",
     "Playbook zzn: fences, railings and every other extra (shelters, restrooms, benches, ball washers, tee markers, poles, gates) get the hero method too; small repeated props are built once and reused.",
