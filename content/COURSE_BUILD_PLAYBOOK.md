@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-03zzm** · Dec 2, 2026
+**Version 2026-12-03zzn** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -1625,7 +1625,7 @@ Phase 9, realism. For each hole, compare fixed views with my photos and list wha
 
 **The hero method is the default for every built object**
 
-*Use the hero method above (cameras fitted to your photos, renders side by side with them, review rounds by a fresh agent, textured materials tinted to the photos, ground contact, install in place) for every object Claude builds: clubhouses, starter station, cart barn, bridges, waterfalls and cascades, rock walls and bulkheads, houses and other buildings, signs, and the colours and materials of all of them. It gives a far better match, and in testing it was faster than building plainly and fixing afterwards. It's done when each object is built in Phase 4, not saved for Phase 9.*
+*Use the hero method above (cameras fitted to your photos, renders side by side with them, review rounds by a fresh agent, textured materials tinted to the photos, ground contact, install in place) for every object Claude builds: clubhouses, starter station, cart barn, bridges, waterfalls and cascades, rock walls and bulkheads, houses and other buildings, signs, fences and railings, and every other extra (shelters, restrooms, benches, ball washers, tee markers, poles, gates, walls), and the colours and materials of all of them. Small repeated props are built once with the hero method and then reused. It gives a far better match, and in testing it was faster than building plainly and fixing afterwards. It's done when each object is built in Phase 4, not saved for Phase 9.*
 
 - **Budget by what players see** (the Phase 4 detail levels still apply): clubhouse and other close-up buildings up to the hero cap; starter station, cart barn, bridges, waterfalls, walls and on-course signs at course level or a little above; off-course houses at background level with shared materials. Benchmark after each group (Phase 10).
 - **Waterfalls, cascades, rock walls and bulkheads:** build the stone from real rock models (the Unity project's rock assets, such as a Rocks and Boulders folder), placed and scaled to match the photos ledge by ledge; never sculpt natural rock by hand in a script. Water uses proper water, foam and wet-rock materials. Keep the measured parts (footprint, ledge heights, pond levels, lowered ground) from the lidar and imagery.
