@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.91",
-  "playbook_version": "2026-12-03zzu",
+  "app_version": "1.1.92",
+  "playbook_version": "2026-12-03zzv",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "b2e3f55d319b5f0f28f831e0176534ec",
+  "playbook_md5": "262628535547f1ae2c6b8d85905de6d9",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.1.92 / playbook zzv: a Latest pictures button on the step Claude Code is working on shows every overlay and render as it's made (nothing only in Claude Code's chat); the review agent reports the camera fit error and fixes doubled or ghosted edges in the overlays before you see them.",
     "Playbook zzu: your best approved hero object becomes the quality bar the review agent compares against; overlay sheets lit with the photo's sun direction, rocks sunk in and foam modelled in Blender; game-camera views, blending into the ground and final lighting added to the checks when hero objects reach Unity and the game.",
     "Playbook zzt: 3D references for hero objects: a list of missing photo angles first, raw lidar points for heights, an optional rough 3D reference from a flyover video (in the background) and an optional phone scan in reference_scans; all for shape only, never put in the game.",
     "Playbook zzs: photo overlay for every hero object: the camera is fitted to landmarks in each photo (checked within a few pixels), and Claude builds against a 50% overlay and an outline overlay, shown to the review agent and to you beside the side-by-side sheets.",
