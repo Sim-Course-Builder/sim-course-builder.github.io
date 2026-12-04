@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-04a** · Dec 2, 2026
+**Version 2026-12-04b** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -1632,6 +1632,15 @@ Phase 9, realism. For each hole, compare fixed views with my photos and list wha
 
 - **Budget by what players see** (the Phase 4 detail levels still apply): clubhouse and other close-up buildings up to the hero cap; starter station, cart barn, bridges, waterfalls, walls and on-course signs at course level or a little above; off-course houses at background level with shared materials. Benchmark after each group (Phase 10).
 - **Waterfalls and cascades:** follow the waterfall method in the Waterfalls and cascades step (water shapes first, traced fall by fall from the photos and approved, then the rock around them). **Rock walls and bulkheads, and the rock around a waterfall:** build the stone from real rock models (the Unity project's rock assets, such as a Rocks and Boulders folder), placed and scaled to match the photos ledge by ledge; never sculpt natural rock by hand in a script. Water uses proper water, foam and wet-rock materials. Keep the measured parts (footprint, ledge heights, pond levels, lowered ground) from the lidar and imagery.
+- **Shape first, for every built feature:** (1) fix its exact location and size from the aerial and lidar; (2) build simple plain shapes only; (3) compare them with the photos (overlays, outlines, cut-aways); (4) get the builder's OK on the shape; (5) then add detail, materials and finish; (6) final check; (7) once it's approved, save the method that worked into this playbook, course-neutral, and remove what failed. What to get right first, by feature:
+  - **Waterfalls:** each separate fall, the pool levels and the water connecting (see the waterfall method).
+  - **Rock walls and bulkheads:** the wall line, height, curve and slope.
+  - **Bridges:** the deck footprint and height, the supports and the railing shape.
+  - **Buildings:** the footprint, outside dimensions, roof shape and height.
+  - **Stairs:** the width, the rise and run of each step, and how they meet the ground.
+  - **Fences:** the line, height and post spacing.
+- **Prepare ahead, build one at a time:** while one feature is being built, helpers prepare the next ones, each with its own reference package: every library photo of it, its exact location, size, height and direction from the aerial and lidar, fitted cameras, and anything missing. They give the builder one combined list of missing photos. Only one build process changes the master model at a time, and nothing new is built until the current feature is approved.
+- **Proven methods only:** the playbook keeps only methods that have been tested and approved, with no course names, hole numbers, paths or course-specific measurements, so each new course needs less trial and error.
 - **Who builds it:** Claude Code itself, on the top model, builds every hero object, start to finish. Helpers on a faster model never build or detail a hero object; they only do the groundwork (the photo check, finding library photos, lidar heights, measurements, camera fits) so Claude Code starts with everything in hand.
 - **Block-out only when it helps:** for buildings with good photos, skip the plain block-out and build the detail straight away from the fitted cameras (that's faster and looked best in testing). For a waterfall, the approved blue water shapes are the block-out. Use a quick block-out first only for other natural or uncertain shapes (rock walls, a building with few photos), approved by the builder before any detail.
 - **References for every hero object:** the builder's photos for the sides, the lidar for heights, and Google Earth for the layout: the straight-down view laid under the top-down render (footprint, roof, pools), and Google Earth Pro's tilted 3D view where it helps. Say in the review which references were used; if Claude can't capture Google Earth itself, it asks the builder for the exact views to screenshot into reference_photos.

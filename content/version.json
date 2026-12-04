@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.99",
-  "playbook_version": "2026-12-04a",
+  "app_version": "1.2.0",
+  "playbook_version": "2026-12-04b",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "5bff46c77916d7c5aadfb4d0f0837ec0",
+  "playbook_md5": "65b0f6e62b92423d3b02d61fd32ee785",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook 2026-12-04b: shape first for every built feature (location and size, plain shapes, photo check, your OK, then detail), with what to get right first for walls, bridges, buildings, stairs, fences and waterfalls; helpers prepare the next features while one is built; every approved method is saved course-neutral and failed ones are removed.",
     "Playbook 2026-12-04a: the waterfall method, version 1.0. Step 1 (proven): trace each fall from the photos and build it as its own blue water shape, pools at the lidar levels, checked with overlays, cut-aways and terrain-hidden views, then approved. Step 2: rock built around the approved water. The old full-width tier method is removed.",
     "App 1.1.98: View pictures on a question shows that question's own pictures first (then the step's latest work), newest first, so old pictures from earlier rounds no longer come up. Claude Code lists only fresh pictures for each review.",
     "Playbook zzz2: hero objects are built by Claude Code itself on the top model, never by a faster helper (helpers only do the groundwork: photo check, references, heights, camera fits); buildings with good photos skip the plain block-out and go straight to detail, like the clubhouse that worked.",
