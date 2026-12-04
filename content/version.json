@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.81",
-  "playbook_version": "2026-12-03zzk",
+  "app_version": "1.1.82",
+  "playbook_version": "2026-12-03zzl",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "2b2d43cd723e30ca5702d3ffc8a1e8bb",
+  "playbook_md5": "452b12b6e2cb24a9cf8c4f278c6206eb",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook zzl: the hero method is now the default for every object Claude builds (clubhouses, starter station, cart barn, bridges, waterfalls, rock walls, houses, signs and all colouring): block-out from cameras fitted to your photos first, textured materials, review rounds, budget by what players see; waterfalls and rockwork use real rock models.",
     "App 1.1.81: the page scrolls up to a new question or review when it appears (not while you're typing), and steps being prepared ahead by a helper say so ('Being prepared ahead' / 'Prepared ahead and tested').",
     "Playbook zzk: a lighter 'photo-matched' check for the cart barn, starter shack, rock walls, waterfalls and bridges: render beside your photo from a fitted camera, one review round, fixes and a final sheet, with no extra triangles. The full photoreal hero method stays for the clubhouse.",
     "Playbook zzj: about 20 minutes per step; at 30 minutes Claude Code shows you what's done and what's left instead of polishing on; one internal review agent pass, then straight to you; no extra work the step didn't ask for.",

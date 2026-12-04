@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-03zzk** · Dec 2, 2026
+**Version 2026-12-03zzl** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -856,7 +856,7 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
         - Doors are real door units, never the wall colour.
         - Foundations run a few inches below grade.
         - Never use the user's photos as textures. Never invent sign text, logos or yardages.
-        - Objects players notice (cart barn, starter shack, rock walls and bulkheads, waterfalls, bridges) also get the photo-matched check from Phase 9: render beside your photo from a fitted camera, one review round, fixes, final sheet. No extra triangles.
+        - Every object (clubhouses, starter station, cart barn, bridges, waterfalls, rock walls and bulkheads, houses, signs) is built with the hero method from Phase 9 by default: block-out from cameras fitted to the photos first, then detail, textured materials tinted to the photos, review rounds by a fresh agent, budget by detail level. Waterfalls and rockwork use real rock models, never hand-sculpted rocks.
         - Complete unseen sides in the building's own style and label them INFERRED.
       - **Detail levels and performance** (ties to the Phase 10 benchmark):
         - hero: a clubhouse up to about 40,000 triangles and 6-8 materials; props a few hundred to a few thousand triangles;
@@ -1607,9 +1607,9 @@ Phase 9, realism. For each hole, compare fixed views with my photos and list wha
 - **Order for the Arborist file:** if you've saved anything in Arborist since Claude's last write, Claude syncs your edits first. Then `arb-write`, `season_tint.py`, `lake_shore_plants.py`, the checks, and `arb-install` after your OK.
 - **Two gotchas:** after Set Mesh "Replace Materials", re-run **Claude > Water - Course Water Material** (the water planes go back to the stock material); after every Lake Banks Apply or Restore, run Terrain Sync again.
 
-**Photoreal hero objects** (Optional; Claude builds, you review)
+**Photoreal hero objects** (the default method for every built object; Claude builds, you review)
 
-*Only for the one or two objects players see up close, usually the clubhouse. It takes a while, how long depends on how much detail you want, and it takes several review rounds before it's right. Claude asks how detailed you want it and starts with what players see up close.*
+*The method Claude uses for every object it builds (see "The hero method is the default" below for budgets by object). Close-up buildings like the clubhouse get the most detail; Claude starts with what players see up close.*
 
 **How Claude builds it:**
 - **Evidence:** your photos of every side, plus a straight-down Google Earth view of the roof, corrected for lean. Claude fits a camera to each photo, renders the model from those same cameras and shows you sheets with the render beside each photo (and the roof beside Google Earth).
@@ -1623,15 +1623,17 @@ Phase 9, realism. For each hole, compare fixed views with my photos and list wha
 - **Check the surroundings:** if the footprint or height changed, Claude checks the new parts against nearby fences, walks, slabs and trees, and checks the ground contact again.
 - **Then:** a fresh review agent checks the install (MD5s, a scene diff that shows only the material slots, the collider, before/after renders from the same cameras). Rebuild, and run the GreenKeeper benchmark with the object in (Phase 10).
 
-**Photo-matched objects (the lighter version, for everything else players notice)**
+**The hero method is the default for every built object**
 
-*For the cart barn, starter shack, rock walls and bulkheads, waterfalls and cascades, bridges, and any other object with photos, built in Phase 4 at their normal detail level. No extra triangles and no new textures: just checking the shape and colours against the real thing once.*
+*Use the hero method above (cameras fitted to your photos, renders side by side with them, review rounds by a fresh agent, textured materials tinted to the photos, ground contact, install in place) for every object Claude builds: clubhouses, starter station, cart barn, bridges, waterfalls and cascades, rock walls and bulkheads, houses and other buildings, signs, and the colours and materials of all of them. It gives a far better match, and in testing it was faster than building plainly and fixing afterwards. It's done when each object is built in Phase 4, not saved for Phase 9.*
 
-- **When:** as part of building each of these objects in Phase 4 (and for any that are already built, once in this phase), never as a separate long job.
-- **Photo-matched sheets:** Claude fits a camera to one or two of your best photos of the object (more only if a side looks clearly wrong), renders the model from those same cameras and puts render and photo side by side on one sheet, plus a straight-down view against Google Earth for walls, waterfalls and footprints.
-- **One review round:** the fresh review agent compares the sheets with the photos once and lists what's off (height, roof pitch, stone colour, wall line, where water falls, railings). Claude fixes those and shows you the final sheets. Only a second round if you ask for one.
-- **Keep the budget:** stay within the object's detail level (course or background); fix shape and colour, don't add detail players won't see. Rock walls follow the real wall line and height from the photos and lidar; waterfalls drop where the photos show, with the right number of steps.
-- **Same rules as hero objects:** never use your photos as textures, never invent signs or text, unseen sides plain and labelled INFERRED, everything touching the ground (5-15 cm in), backed up first.
+- **Budget by what players see** (the Phase 4 detail levels still apply): clubhouse and other close-up buildings up to the hero cap; starter station, cart barn, bridges, waterfalls, walls and on-course signs at course level or a little above; off-course houses at background level with shared materials. Benchmark after each group (Phase 10).
+- **Waterfalls, cascades, rock walls and bulkheads:** build the stone from real rock models (the Unity project's rock assets, such as a Rocks and Boulders folder), placed and scaled to match the photos ledge by ledge; never sculpt natural rock by hand in a script. Water uses proper water, foam and wet-rock materials. Keep the measured parts (footprint, ledge heights, pond levels, lowered ground) from the lidar and imagery.
+- **Block-out first:** a quick, plain block-out rendered from the fitted cameras, approved by the builder, before any detail. A wrong shape is caught in minutes, not after an hour.
+- **Houses in groups:** fit cameras and review a group of similar houses together (one sheet per group), with shared materials, so many houses don't mean many separate rounds.
+- **Signs:** shape, size and colours from photos; never invent sign text, logos or yardages (leave them blank if unreadable).
+- **Colouring:** every material is tinted to the photos and checked on the side-by-side sheets, for every object, not only buildings.
+- **Same rules as before:** never use the photos themselves as textures, unseen sides plain and labelled INFERRED, everything touching the ground, back up first, and the time budget per step still applies (show the builder progress at 30 minutes).
 
 **Message to Claude Code: photoreal hero object**
 
