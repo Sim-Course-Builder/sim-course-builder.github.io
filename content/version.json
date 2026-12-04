@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.74",
-  "playbook_version": "2026-12-03zze",
+  "app_version": "1.1.75",
+  "playbook_version": "2026-12-03zzf",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "8048e6f62749454c95face519648b63d",
+  "playbook_md5": "cf975476db047dd3d53ba8795c5407a3",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.1.75 / playbook zzf: an 'I'll do this myself' button on every Claude Code step. It's saved in builder_claims.json, which Claude Code must check before starting any step, so it never starts one you've taken; click I did this when you're done and it checks your result.",
     "Playbook zze: helpers run on a faster model (the top model stays for building and the review agent), and review pictures show only what changed at a quick-loading size.",
     "Playbook zzd: background helpers plan the next step and render pictures/run checks while Claude Code builds, and from Phase 4 three helpers plan holes 1-6, 7-12 and 13-18 at once (plans only; Claude Code alone edits the build files).",
     "Playbook zzc: a background helper agent does the admin (README, HANDOFF, saving scripts, notes sync) while Claude Code keeps building; each owns different files so they never clash.",

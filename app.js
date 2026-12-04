@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.74'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.75'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -743,7 +743,8 @@
       const isReview = !isVoid && !isDone && (isFeedback || (s.who !== 'You' && (s.status === 'review' || (w && +w.phase === pk && +w.step === j + 1 && !w.approval && !(Array.isArray(w.options) && w.options.length) && Array.isArray(w.pictures) && w.pictures.length))));
       const approved = m === 'approved' || m === 'answered';
       if (isDone) doneN++;
-      const mine = s.who === 'You';
+      const claimed = !!claimsGet()[key] && s.status !== 'done' && s.status !== 'skipped';
+      const mine = s.who === 'You' || claimed;
       const sent = m === 'sent' || m === 'told';
       let note = '';
       if (m === 'skip') note = s.skipLabel ? 'Skipped.' : 'Skipped: not on your course. Claude Code was told to leave it out.';
@@ -788,7 +789,7 @@
         if (isNow) flow = 'Claude Code is working on this now.';
         else if (j === nextIdx) flow = 'Up next · Claude Code starts this automatically.';
         else flow = 'Claude Code does this after the steps above.';
-      } else if (mine && !isVoid && !isDone && !sent && (j === nextIdx || isNow)) flow = 'Your turn: Claude Code is waiting for you. Do this, then click I did this.';
+      } else if (mine && !isVoid && !isDone && !sent && (j === nextIdx || isNow || claimed)) flow = claimed ? 'You\'re doing this one yourself. Claude Code won\'t start it. Click I did this when you\'re done, and it checks your result.' : 'Your turn: Claude Code is waiting for you. Do this, then click I did this.';
       const waitFix = j === subIdx;
       if (waitFix) { flow = 'Waiting for the fix above. When Claude Code finishes, this step opens again with the new file to upload.'; note = ''; }
       if (flow && !note) note = flow;
@@ -798,6 +799,8 @@
         working ? '<button type="button" class="btn sm working" disabled><span class="pulse"></span>' + (s.background ? 'In the background…' : 'Working…') + '</button>' :
         '<button type="button" class="btn sm' + (sent ? ' done' : '') + '" data-act="send" data-p="' + pk + '" data-j="' + j + '" title="You don\'t need this: Claude Code gets here by itself. Only to jump ahead or nudge it.">' + (sent ? 'Sent' : (steps.some(function (x) { return x && x.status === 'now' && x.who !== 'You'; }) || j !== steps.findIndex(function (x) { return x && x.who !== 'You' && x.status !== 'done' && x.status !== 'skipped'; }) ? 'Skip ahead to this' : 'Start it now')) + '</button>';
       const rejBtn = (mine && !waitFix && !isVoid && /svg\s*jobs|lidar tool/i.test(s.text || '') && !isDone) ? '<button type="button" class="btn ghost-red" data-act="sendReject" data-p="' + pk + '" data-j="' + j + '" title="SVG Jobs (or the Lidar Tool) sent back an error">⚠ It found an error</button>' : '';
+      const claimBtn = (!mine && !isVoid && !isDone && !working && !sent) ? '<button type="button" class="btn sm" data-act="claimMine" data-p="' + pk + '" data-j="' + j + '" title="You do this step yourself; Claude Code won\'t start it">I\'ll do this myself</button>' :
+        (claimed && !sent) ? '<button type="button" class="btn sm" data-act="unclaimMine" data-p="' + pk + '" data-j="' + j + '">Let Claude Code do it</button>' : '';
       const skipBtn = (s.optional && !isDone && !isVoid && !sent) ? '<button type="button" class="btn sm" data-act="skip" data-p="' + pk + '" data-j="' + j + '">' + esc(s.skipLabel || 'Skip: not on my course') + '</button>' : '';
       const redoBtn = isDone ? (S.redoSent[key] ? '<button type="button" class="btn sm done" disabled>Redo requested</button>' : '<button type="button" class="btn sm" data-act="openRedo" data-p="' + pk + '" data-j="' + j + '" title="Go back and redo this step; Claude Code works out what else has to be redone after it">Redo this step</button>') : '';
       const cancelBtn = (isDone || waitFix || (mine && sent)) ? '' : '<button type="button" class="btn ' + (isVoid ? '' : 'ghost-red') + (mine ? '' : ' sm') + '" data-act="void" data-p="' + pk + '" data-j="' + j + '">' + (isVoid ? 'Restore' : 'Cancel') + '</button>';
@@ -812,7 +815,7 @@
         (S.redoOpen === key ? '<label class="field" style="flex:none"><span>What needs redoing, and why?</span><textarea id="redo-' + key + '" rows="3" placeholder="e.g. Beta testers say the bunker on hole 6 is the wrong shape; I need to retrace it in Inkscape"></textarea></label>' +
           '<div class="soft small">Claude Code backs up first, works out which later steps have to be redone too (for example retracing means SVG Jobs, the course merge, Unity and the build again), and asks you here before it changes anything. If the redo is your job, like Inkscape, it tells you exactly what to fix.</div>' +
           '<div class="row"><button type="button" class="btn warn" data-act="sendRedo" data-p="' + pk + '" data-j="' + j + '">Send to Claude Code</button><button type="button" class="btn" data-act="closeRedo">Back</button></div>' : '') +
-        '</div><div class="acts">' + mainBtn + rejBtn + redoBtn + skipBtn + cancelBtn + '</div></div>' + (S.rejectOpen === key ? rejectForm(s, pk, j) : '');
+        '</div><div class="acts">' + mainBtn + rejBtn + claimBtn + redoBtn + skipBtn + cancelBtn + '</div></div>' + (S.rejectOpen === key ? rejectForm(s, pk, j) : '');
     });
     const effSt = steps.map(function (x, j) { return j === subIdx ? 'todo' : x.status; });
     if (fixIdx > subIdx && subIdx >= 0) { const tmp = rowsArr[subIdx]; rowsArr.splice(subIdx, 1); rowsArr.splice(fixIdx, 0, tmp); const t2 = effSt[subIdx]; effSt.splice(subIdx, 1); effSt.splice(fixIdx, 0, t2); }
@@ -1014,6 +1017,30 @@
       (editing ? '<div class="bgwarn">✏️ <b>You\'re editing the file.</b> Open it in Inkscape (steps under "Look at it yourself in Inkscape"), make your changes, press <b>Ctrl+S</b>, <b>close Inkscape</b>, then click: <button type="button" class="btn small" data-act="inkFixed">I fixed issues and saved it</button></div>' : '');
   }
   // 1.1.25: look at the file yourself in Inkscape, and tell Claude Code if you changed it
+  // 1.1.75: "I'll do this myself": the builder claims a Claude Code step; written to builder_claims.json so Claude Code never starts it
+  function claimsKey() { return 'claims_' + ((S.current && S.current.id) || '-'); }
+  function claimsGet() { return ls.get(claimsKey(), {}); }
+  async function claimsWrite(cl) {
+    ls.set(claimsKey(), cl);
+    const c = S.current; if (!c || c.demo) return;
+    const cDir = await courseDir(c, false);
+    const list = Object.keys(cl).map(function (k) { return cl[k]; });
+    await writeFile(cDir, 'builder_claims.json', JSON.stringify({ note: 'Steps the builder is doing themselves. Claude Code: never start these; when one is marked done_by_builder, check the result and mark the step done.', claims: list }, null, 2));
+  }
+  async function claimStep(pk, j, on) {
+    const i = stepInfo(pk, j); if (!i.step) return;
+    const key = pk + '-' + j; const cl = claimsGet();
+    if (on) cl[key] = { phase: pk, step: j + 1, text: i.step.text, claimed: new Date().toISOString(), done_by_builder: false };
+    else delete cl[key];
+    try {
+      await claimsWrite(cl);
+      await writeInbox(on ? 'BUILDER DOING THIS STEP ' + i.label + ' - ' + i.step.text : 'CLAUDE CODE CAN DO THIS STEP AGAIN ' + i.label + ' - ' + i.step.text,
+        on ? 'From my dashboard: I\'m doing this step myself. Don\'t start it, even when you finish your current task (it is in builder_claims.json). Set its who to "You" and status "now" in BUILD_STATUS.json, carry on with any other step that doesn\'t depend on it, and when I send DONE BY ME, check my result and mark it done.'
+           : 'From my dashboard: I changed my mind, you do this step. It is out of builder_claims.json; set its who back to "Claude Code" and do it when its turn comes.');
+      toast(on ? 'Claude Code won\'t start this step. Click I did this when you\'re done.' : 'Claude Code will do this step.');
+    } catch (e) { toast('Could not save: ' + e.message); }
+    render();
+  }
   // 1.1.60: after an SVG Jobs / Lidar rejection, show that Claude Code is fixing it until it posts What I fixed or reopens the step
   function fixKey() { return 'svgFix_' + ((S.current && S.current.id) || '-'); }
   function markFixing(key) {
@@ -1725,7 +1752,9 @@
       if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
     send: function (el) { stepAction('send', +el.dataset.p, +el.dataset.j); },
-    did: function (el) { stepAction('did', +el.dataset.p, +el.dataset.j); },
+    did: function (el) { const pk = +el.dataset.p, j = +el.dataset.j, k = pk + '-' + j, cl = claimsGet(); if (cl[k]) { cl[k].done_by_builder = true; claimsWrite(cl).catch(function () {}); } stepAction('did', pk, j); },
+    claimMine: function (el) { claimStep(+el.dataset.p, +el.dataset.j, true); },
+    unclaimMine: function (el) { claimStep(+el.dataset.p, +el.dataset.j, false); },
     void: function (el) { stepAction('void', +el.dataset.p, +el.dataset.j); },
     setMode: async function (el) {
       const m = el.dataset.m;
