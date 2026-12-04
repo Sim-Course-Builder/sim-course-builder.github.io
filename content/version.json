@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.96",
-  "playbook_version": "2026-12-03zzz",
+  "app_version": "1.1.97",
+  "playbook_version": "2026-12-03zzz2",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "60eb3758b5daaf98fa72c6819b6b1a9c",
+  "playbook_md5": "5c032003049e162fa4ee4719fd5b73ec",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook zzz2: hero objects are built by Claude Code itself on the top model, never by a faster helper (helpers only do the groundwork: photo check, references, heights, camera fits); buildings with good photos skip the plain block-out and go straight to detail, like the clubhouse that worked.",
     "Playbook zzz: the photo check searches your whole photo library first (every hole and _unsorted, including objects in the background of other holes' photos) and asks you only for what's still missing.",
     "Playbook zzy: before any hero object is built, the reviewer checks the photos you have and suggests the 2-3 extra shots that would help most; you choose to add them first or start with what you have. It's done a step or two ahead so it doesn't hold up the build.",
     "Playbook zzx: Claude Code reads your messages after every sub-task and at least every 2-3 minutes during long work, runs long jobs in the background so it can, and picks up a new message straight away.",
