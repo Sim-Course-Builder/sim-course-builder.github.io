@@ -508,7 +508,7 @@
   function stepsFor(status, num, mode) {
     const p = status && status.phases && status.phases[num];
     if (p && Array.isArray(p.steps) && p.steps.length) {
-      return p.steps.map(function (s) { return { who: s.who || C, text: String(s.text || ''), status: s.status || null, videos: Array.isArray(s.videos) ? s.videos : [], pictures: s.pictures, howto: typeof s.howto === 'string' ? s.howto : null, optional: s.optional === true, tip: typeof s.tip === 'string' ? s.tip : null, feedback: s.feedback ? (typeof s.feedback === 'object' ? s.feedback : FB_LOOK) : null, about: typeof s.about === 'string' ? s.about : aboutFor(num, String(s.text || '')), doing: typeof s.doing === 'string' ? s.doing : null }; });
+      return p.steps.map(function (s) { return { who: s.who || C, text: String(s.text || ''), status: s.status || null, prep: s.prep || null, prep_note: s.prep_note || null, videos: Array.isArray(s.videos) ? s.videos : [], pictures: s.pictures, howto: typeof s.howto === 'string' ? s.howto : null, optional: s.optional === true, tip: typeof s.tip === 'string' ? s.tip : null, feedback: s.feedback ? (typeof s.feedback === 'object' ? s.feedback : FB_LOOK) : null, about: typeof s.about === 'string' ? s.about : aboutFor(num, String(s.text || '')), doing: typeof s.doing === 'string' ? s.doing : null }; });
     }
     const alt = mode && MODE_STEPS[mode] && MODE_STEPS[mode][num];
     if (alt) {

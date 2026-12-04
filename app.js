@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.80'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.81'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -329,6 +329,17 @@
       if (el) { el.focus(); try { el.setSelectionRange(selS, selE); } catch (e) {} }
     }
     renderUpdateBanner();
+    // 1.1.81: when a new question or review appears, scroll up to it (not while the builder is typing)
+    try {
+      const st0 = S.status || {}; const w0 = st0.waiting;
+      const sig = S.view === 'dash' && w0 && st0.state === 'waiting' ? String(w0.title || '') + '|' + String(w0.detail || w0.question || '').slice(0, 80) : '';
+      if (sig && sig !== S._lastWaitSig) {
+        const typing = actId && keep[actId];
+        const b = document.querySelector('#view section.banner[aria-label="Waiting for you"]') || document.querySelector('#view section.banner');
+        if (b && !typing) b.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      S._lastWaitSig = sig;
+    } catch (e) {}
   }
 
   // ----- start -----
@@ -804,6 +815,7 @@
       } else if (mine && !isVoid && !isDone && !sent && (j === nextIdx || isNow || claimed)) flow = claimed ? 'You\'re doing this one yourself. Claude Code won\'t start it. Click I did this when you\'re done, and it checks your result.' : 'Your turn: Claude Code is waiting for you. Do this, then click I did this.';
       const waitFix = j === subIdx;
       if (waitFix) { flow = 'Waiting for the fix above. When Claude Code finishes, this step opens again with the new file to upload.'; note = ''; }
+      if (!isDone && !working && !mine && s.prep) flow = (s.prep === 'ready' ? '🛠 Prepared ahead and tested: ' : '🛠 Being prepared ahead by a helper: ') + (s.prep_note || (s.prep === 'ready' ? 'ready for Claude Code to apply.' : 'scripts and pieces on a scratch copy.')) + ' Claude Code applies it when it gets here.';
       if (flow && !note) note = flow;
       const mainBtn = waitFix ? '<button type="button" class="btn" disabled>Waiting for the fix</button>' : isVoid ? '<button type="button" class="btn" disabled>' + (m === 'skip' || s.status === 'skipped' ? 'Skipped' : 'Cancelled') + '</button>' :
         isDone ? '<button type="button" class="btn done" disabled>Done</button>' :
