@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.89",
-  "playbook_version": "2026-12-03zzs",
+  "app_version": "1.1.90",
+  "playbook_version": "2026-12-03zzt",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "0cfb1104f07186cc74b404eaa5db60a4",
+  "playbook_md5": "e8c8168a8b15c71edb86c8f78203fedf",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook zzt: 3D references for hero objects: a list of missing photo angles first, raw lidar points for heights, an optional rough 3D reference from a flyover video (in the background) and an optional phone scan in reference_scans; all for shape only, never put in the game.",
     "Playbook zzs: photo overlay for every hero object: the camera is fitted to landmarks in each photo (checked within a few pixels), and Claude builds against a 50% overlay and an outline overlay, shown to the review agent and to you beside the side-by-side sheets.",
     "App 1.1.88 / playbook zzr: Peek at the prep button shows a helper's pictures before the step starts; hero objects are prepared ahead in parallel with photo-matched sheets and the detail check already run; several objects reviewed in one visit; a reusable hero kit (camera fit, photo-match sheets, colour sampling, varied rock scatter, waterfall tier splitter, edge trim, detail checks) saved in scripts\\proven.",
     "Playbook zzq: hero objects must pass a detail-match checklist (variety not repeats, depth and dark recesses, feature counts and positions, sampled colours, rock or trim along every edge, a 1-5 score of 4 or more) by the review agent before the builder sees them; failed items are fixed and re-checked first.",
