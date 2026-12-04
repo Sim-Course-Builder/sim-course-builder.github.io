@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.95",
-  "playbook_version": "2026-12-03zzy",
+  "app_version": "1.1.96",
+  "playbook_version": "2026-12-03zzz",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "028b284b075ecb9391336b922b555a51",
+  "playbook_md5": "60eb3758b5daaf98fa72c6819b6b1a9c",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook zzz: the photo check searches your whole photo library first (every hole and _unsorted, including objects in the background of other holes' photos) and asks you only for what's still missing.",
     "Playbook zzy: before any hero object is built, the reviewer checks the photos you have and suggests the 2-3 extra shots that would help most; you choose to add them first or start with what you have. It's done a step or two ahead so it doesn't hold up the build.",
     "Playbook zzx: Claude Code reads your messages after every sub-task and at least every 2-3 minutes during long work, runs long jobs in the background so it can, and picks up a new message straight away.",
     "Playbook zzw: flyover videos are watched in the browser, never downloaded; Claude lists the moments that show each hero object so you can screenshot them. Downloading or 3D only for a video you own or have permission to use.",
