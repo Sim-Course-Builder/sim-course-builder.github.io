@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-03zzl** · Dec 2, 2026
+**Version 2026-12-03zzm** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -1630,7 +1630,7 @@ Phase 9, realism. For each hole, compare fixed views with my photos and list wha
 - **Budget by what players see** (the Phase 4 detail levels still apply): clubhouse and other close-up buildings up to the hero cap; starter station, cart barn, bridges, waterfalls, walls and on-course signs at course level or a little above; off-course houses at background level with shared materials. Benchmark after each group (Phase 10).
 - **Waterfalls, cascades, rock walls and bulkheads:** build the stone from real rock models (the Unity project's rock assets, such as a Rocks and Boulders folder), placed and scaled to match the photos ledge by ledge; never sculpt natural rock by hand in a script. Water uses proper water, foam and wet-rock materials. Keep the measured parts (footprint, ledge heights, pond levels, lowered ground) from the lidar and imagery.
 - **Block-out first:** a quick, plain block-out rendered from the fitted cameras, approved by the builder, before any detail. A wrong shape is caught in minutes, not after an hour.
-- **Houses in groups:** fit cameras and review a group of similar houses together (one sheet per group), with shared materials, so many houses don't mean many separate rounds.
+- **Houses and other buildings:** any building the builder has photos of (on the course or beside it, houses included) gets the hero method; fit cameras and review similar ones together (one sheet per group). Buildings with no photos are built the normal way (footprint and height from the imagery, lidar and map data, background detail level, shared materials) but every house looks different: vary the roof shape and pitch, wall and roof colours, size, garage, porch and window layout within what the area's style allows, so there are never rows of identical copies. If the course has no houses, skip them.
 - **Signs:** shape, size and colours from photos; never invent sign text, logos or yardages (leave them blank if unreadable).
 - **Colouring:** every material is tinted to the photos and checked on the side-by-side sheets, for every object, not only buildings.
 - **Same rules as before:** never use the photos themselves as textures, unseen sides plain and labelled INFERRED, everything touching the ground, back up first, and the time budget per step still applies (show the builder progress at 30 minutes).
