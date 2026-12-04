@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.87'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.88'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -823,6 +823,8 @@
         working ? '<button type="button" class="btn sm working" disabled><span class="pulse"></span>' + (s.background ? 'In the background…' : 'Working…') + '</button>' :
         '<button type="button" class="btn sm' + (sent ? ' done' : '') + '" data-act="send" data-p="' + pk + '" data-j="' + j + '" title="You don\'t need this: Claude Code gets here by itself. Only to jump ahead or nudge it.">' + (sent ? 'Sent' : (steps.some(function (x) { return x && x.status === 'now' && x.who !== 'You'; }) || j !== steps.findIndex(function (x) { return x && x.who !== 'You' && x.status !== 'done' && x.status !== 'skipped'; }) ? 'Skip ahead to this' : 'Start it now')) + '</button>';
       const rejBtn = (mine && !waitFix && !isVoid && /svg\s*jobs|lidar tool/i.test(s.text || '') && !isDone) ? '<button type="button" class="btn ghost-red" data-act="sendReject" data-p="' + pk + '" data-j="' + j + '" title="SVG Jobs (or the Lidar Tool) sent back an error">⚠ It found an error</button>' : '';
+      const prepPics = (!isDone && s.prep && S.stepPics['prep-' + key]) || [];
+      const peekBtn = prepPics.length ? '<button type="button" class="btn sm" data-act="peekPrep" data-k="' + key + '" title="Pictures of what a helper prepared ahead. Tell Claude Code early with Add a note if something looks off.">Peek at the prep (' + prepPics.length + ')</button>' : '';
       const claimBtn = (!mine && !isVoid && !isDone && !working && !sent) ? '<button type="button" class="btn sm" data-act="claimMine" data-p="' + pk + '" data-j="' + j + '" title="You do this step yourself; Claude Code won\'t start it">I\'ll do this myself</button>' :
         (claimed && !sent) ? '<button type="button" class="btn sm" data-act="unclaimMine" data-p="' + pk + '" data-j="' + j + '">Let Claude Code do it</button>' : '';
       const skipBtn = (s.optional && !isDone && !isVoid && !sent) ? '<button type="button" class="btn sm" data-act="skip" data-p="' + pk + '" data-j="' + j + '">' + esc(s.skipLabel || 'Skip: not on my course') + '</button>' : '';
@@ -839,7 +841,7 @@
         (S.redoOpen === key ? '<label class="field" style="flex:none"><span>What needs redoing, and why?</span><textarea id="redo-' + key + '" rows="3" placeholder="e.g. Beta testers say the bunker on hole 6 is the wrong shape; I need to retrace it in Inkscape"></textarea></label>' +
           '<div class="soft small">Claude Code backs up first, works out which later steps have to be redone too (for example retracing means SVG Jobs, the course merge, Unity and the build again), and asks you here before it changes anything. If the redo is your job, like Inkscape, it tells you exactly what to fix.</div>' +
           '<div class="row"><button type="button" class="btn warn" data-act="sendRedo" data-p="' + pk + '" data-j="' + j + '">Send to Claude Code</button><button type="button" class="btn" data-act="closeRedo">Back</button></div>' : '') +
-        '</div><div class="acts">' + mainBtn + rejBtn + claimBtn + redoBtn + skipBtn + cancelBtn + '</div></div>' + (S.rejectOpen === key ? rejectForm(s, pk, j) : '');
+        '</div><div class="acts">' + mainBtn + rejBtn + peekBtn + claimBtn + redoBtn + skipBtn + cancelBtn + '</div></div>' + (S.rejectOpen === key ? rejectForm(s, pk, j) : '');
     });
     const effSt = steps.map(function (x, j) { return j === subIdx ? 'todo' : x.status; });
     if (fixIdx > subIdx && subIdx >= 0) { const tmp = rowsArr[subIdx]; rowsArr.splice(subIdx, 1); rowsArr.splice(fixIdx, 0, tmp); const t2 = effSt[subIdx]; effSt.splice(subIdx, 1); effSt.splice(fixIdx, 0, t2); }
@@ -1354,6 +1356,13 @@
     if (st && st.phases) Object.keys(st.phases).forEach(function (pk) {
       const steps = st.phases[pk] && st.phases[pk].steps;
       if (Array.isArray(steps)) steps.forEach(function (x, j) { if (Array.isArray(x.pictures) && x.pictures.length) want[pk + '-' + j] = x.pictures; });
+      // 1.1.88: pictures of work a helper prepared ahead (prep_pictures, or picture paths named in prep_note)
+      if (Array.isArray(steps)) steps.forEach(function (x, j) {
+        if (!x || !x.prep || x.status === 'done') return;
+        let pp = Array.isArray(x.prep_pictures) ? x.prep_pictures.slice() : [];
+        if (!pp.length && typeof x.prep_note === 'string') pp = (x.prep_note.match(/[\w\-.\\\/]+\.(?:png|jpe?g)/gi) || []).map(function (r) { return r.replace(/\\\\/g, '\\'); });
+        if (pp.length) want['prep-' + pk + '-' + j] = pp;
+      });
     });
     if (st && st.waiting && Array.isArray(st.waiting.pictures) && st.waiting.pictures.length) want.waiting = st.waiting.pictures;
     // 1.1.43: each question's own picture (waiting.questions[i].picture)
@@ -1851,6 +1860,7 @@
     },
     moreReports: function () { S.outboxAll = !S.outboxAll; render(); },
     zoom: function (el) { openGallery(allPicsList(), +el.dataset.k); },
+    peekPrep: function (el) { openGallery(S.stepPics['prep-' + el.dataset.k] || [], 0); },
     viewPics: function (el) { const l = S.stepPics[el.dataset.p + '-' + el.dataset.j]; openGallery(l && l.length ? l : allPicsList(), 0); },
     viewWaitPics: function () {
       const w = S.status && S.status.waiting;

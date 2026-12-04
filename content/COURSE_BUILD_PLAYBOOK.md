@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-03zzq** · Dec 2, 2026
+**Version 2026-12-03zzr** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -1640,6 +1640,10 @@ Phase 9, realism. For each hole, compare fixed views with my photos and list wha
   - **Edges:** rock, trim or plants along every edge the photo shows (lips of each tier, the front, the water's edge); no bare seams where pieces meet the ground or the water.
   - The agent writes a short table in Claude's notes (feature, photo, render, pass or fail) and a 1-5 "looks like the photo at a glance" score. Any fail or a score under 4 goes back to Claude before the builder sees anything; Claude fixes it and the agent re-checks the failed items (the one-review-pass limit doesn't apply to hero detail). The app review says only "detail check passed" plus what the builder should look at.
   - **Time:** hero objects follow their detail-level budget, not the 20-minute step budget. If the check still fails after about an hour, show the builder the progress with the failing items in plain words and ask "keep going" or "good enough".
+- **Faster without losing detail:**
+  - **Prep every hero object ahead, in parallel:** the look-ahead helpers build each upcoming object (bridges, walls, waterfalls, buildings) on its own scratch file, one helper per object, at most three at once, with fitted cameras, photo-matched sheets and the detail-match checklist already run. The sheets go in `prep_pictures` so the builder can peek early in the app and leave a note; the helper folds the note in before Claude Code reaches the step.
+  - **One visit, several objects:** show the builder the block-outs (and later the detail sheets) of several objects together, each with its own Looks good / changes answer.
+  - **A hero kit in `scripts\proven`:** save the reusable parts the first time they work, course-neutral, and reuse them every time: fit a camera to a photo, render a photo-match sheet, sample a photo's main colours into material tints, scatter real rock models with variety (seeded random size, turn and tilt, clustered, sunk into the ground), split a waterfall tier into several falls of different widths with set-back and lip rocks, place trim and plants along an edge, and run the detail-match checks (counts, colours, a picture diff). Each object then starts from tested tools, not a blank script.
 - **Houses and other buildings:** any building the builder has photos of (on the course or beside it, houses included) gets the hero method; fit cameras and review similar ones together (one sheet per group). Buildings with no photos are built the normal way (footprint and height from the imagery, lidar and map data, background detail level, shared materials) but every house looks different: vary the roof shape and pitch, wall and roof colours, size, garage, porch and window layout within what the area's style allows, so there are never rows of identical copies. If the course has no houses, skip them.
 - **Signs:** shape, size and colours from photos; never invent sign text, logos or yardages (leave them blank if unreadable).
 - **Colouring:** every material is tinted to the photos and checked on the side-by-side sheets, for every object, not only buildings.

@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.87",
-  "playbook_version": "2026-12-03zzq",
+  "app_version": "1.1.88",
+  "playbook_version": "2026-12-03zzr",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "65ccead8d118c43d6e760bf5ee6a1841",
+  "playbook_md5": "a578fd665dd70d7bcf4b8c04a483475f",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.1.88 / playbook zzr: Peek at the prep button shows a helper's pictures before the step starts; hero objects are prepared ahead in parallel with photo-matched sheets and the detail check already run; several objects reviewed in one visit; a reusable hero kit (camera fit, photo-match sheets, colour sampling, varied rock scatter, waterfall tier splitter, edge trim, detail checks) saved in scripts\\proven.",
     "Playbook zzq: hero objects must pass a detail-match checklist (variety not repeats, depth and dark recesses, feature counts and positions, sampled colours, rock or trim along every edge, a 1-5 score of 4 or more) by the review agent before the builder sees them; failed items are fixed and re-checked first.",
     "Playbook zzp: every hero object uses your photos, the lidar and Google Earth (top-down laid under the render, 3D view where it helps), the review says which were used, and waterfalls and streams are checked to connect from source to pond with no land gaps.",
     "App 1.1.85 / playbook zzo: Claude Code's questions and reviews are written in plain words for a first-time builder (one line on what it needs, about five short points, no jargon, options that say what happens); and '(recommended)' no longer shows twice on a button.",
