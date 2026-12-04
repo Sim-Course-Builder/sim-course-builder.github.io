@@ -590,9 +590,30 @@
     return out.join('\n').replace(/\n{3,}/g, '\n\n');
   }
 
+  // 1.1.76: split the playbook into small files so Claude Code reads only what it needs
+  function splitPlaybook(md) {
+    const ver = playbookVersion(md) || '?';
+    const parts = String(md).split(/^(?=## )/m);
+    const pre = parts.shift() || '';
+    const core = [pre], ref = [], phases = {};
+    parts.forEach(function (p) {
+      const h = p.slice(0, p.indexOf('\n'));
+      const m = /^## Phase (\d+):/.exec(h);
+      if (m) phases[+m[1]] = p;
+      else if (/^## (Before you begin|Troubleshooting|Publishing a new playbook|Credits and resources|What changed in this version)/.test(h)) ref.push(p);
+      else core.push(p);
+    });
+    const head = function (what) { return '<!-- Part of COURSE_BUILD_PLAYBOOK.md version ' + ver + ' (' + what + '). Made by the Course Builder app; don\'t edit: it is rewritten with every playbook update. -->\n\n'; };
+    const out = {};
+    out['00_START_HERE.md'] = head('start here and golden rules') + '# Read this first\n\nRead this file and the file for the phase you are on (phase_NN.md). Open 99_REFERENCE.md or the full COURSE_BUILD_PLAYBOOK.md only to look something up.\n\n' + core.join('');
+    Object.keys(phases).forEach(function (k) { out['phase_' + (k < 10 ? '0' : '') + k + '.md'] = head('Phase ' + k) + phases[k]; });
+    out['99_REFERENCE.md'] = head('reference') + ref.join('');
+    out['README.md'] = head('index') + '# Playbook, split by phase\n\n' + Object.keys(out).filter(function (n) { return n !== 'README.md'; }).map(function (n) { return '- ' + n; }).join('\n') + '\n';
+    return out;
+  }
   const api = {
     esc: esc, slug: slug, safeFolderName: safeFolderName,
-    playbookVersion: playbookVersion, compareVersions: compareVersions,
+    playbookVersion: playbookVersion, compareVersions: compareVersions, splitPlaybook: splitPlaybook,
     inline: inline, renderMarkdown: renderMarkdown,
     splitPhases: splitPhases, videoLinks: videoLinks, installsFromPlaybook: installsFromPlaybook,
     codeBlockAfter: codeBlockAfter, starterMessage: starterMessage, helperMessage: helperMessage, folderBuildMessage: folderBuildMessage,

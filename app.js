@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.1.75'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.1.76'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -148,6 +148,11 @@
       const f = await (await d.getFileHandle(segs[segs.length - 1])).getFile();
       return await f.text();
     } catch (e) { return null; }
+  }
+  async function writeSplitPlaybook(cDir, md) {
+    const files = CB.splitPlaybook(md);
+    for (const n of Object.keys(files)) await writeFile(cDir, 'playbook/' + n, files[n]);
+    return Object.keys(files).length;
   }
   async function writeFile(dir, path, data) {
     const segs = path.split('/');
@@ -529,6 +534,13 @@
         (fromApp && !S.okOpen ? '<button type="button" class="btn warn" data-act="openOk">' + esc(a.button) + '</button>' : '') +
         '</div></section>';
       w = null;
+    }
+    if (!w && st && st.state === 'working') {
+      const nn = st.next_need || null;
+      const mins = nn && isFinite(+nn.in_min) ? Math.max(1, Math.round(+nn.in_min)) : null;
+      h += '<section class="banner sent slim" aria-label="Nothing for you right now"><div class="msg"><div class="soft">☕ <b>Nothing for you right now.</b> ' +
+        (mins ? 'Claude Code expects to need you in about <b>' + (mins >= 90 ? Math.round(mins / 60) + ' hours' : mins + ' min') + '</b>' + (nn.what ? ' (' + esc(nn.what) + ')' : '') + '. ' : '') +
+        'You can walk away: this page shows a red banner when you\'re needed, and small questions go ahead on Claude Code\'s recommendation.</div></div></section>';
     }
     if (w) {
       const opts = waitOptions(w);
@@ -1547,6 +1559,7 @@
       // playbook
       if (await exists(cDir, 'COURSE_BUILD_PLAYBOOK.md')) log(true, 'COURSE_BUILD_PLAYBOOK.md already there (kept; the app offers updates)');
       else { await writeFile(cDir, 'COURSE_BUILD_PLAYBOOK.md', S.pb); log(true, 'Added COURSE_BUILD_PLAYBOOK.md (version ' + (CB.playbookVersion(S.pb) || '?') + ')'); }
+      try { const n = await writeSplitPlaybook(cDir, (await readText(cDir, 'COURSE_BUILD_PLAYBOOK.md')) || S.pb); log(true, 'Added the playbook split by phase (playbook\\, ' + n + ' files)'); } catch (e) { log(false, 'Could not split the playbook: ' + e.message); }
       // toolkit
       if (await exists(cDir, 'OPCD_Claude_Toolkit', 'dir')) log(true, 'OPCD_Claude_Toolkit already there (kept)');
       else {
@@ -1613,6 +1626,11 @@
     const latest = CB.playbookVersion(S.pb) || (S.bundle && S.bundle.playbook_version);
     if (!latest || !S.coursePbVersion) return;
     if (CB.compareVersions(S.coursePbVersion, latest) >= 0) {
+      try {
+        const cDir0 = await courseDir(c, false);
+        const idx = await readText(cDir0, 'playbook/README.md');
+        if (!idx || idx.indexOf(S.coursePbVersion) < 0) { const cur = await readText(cDir0, 'COURSE_BUILD_PLAYBOOK.md'); if (cur) await writeSplitPlaybook(cDir0, cur); }
+      } catch (e) {}
       if (S.pendingUpdate) { S.pendingUpdate = null; renderUpdateBanner(); }
       if (force) toast('Your course already has the newest playbook (' + latest + ').');
       return;
@@ -1672,6 +1690,7 @@
         catch (e) { await writeFile(cDir, name, old); backupAt = name; }
       }
       await writeFile(cDir, 'COURSE_BUILD_PLAYBOOK.md', fresh);
+      try { await writeSplitPlaybook(cDir, fresh); } catch (e) {}
       let tkNote = '';
       const tkCur = (await readText(cDir, 'OPCD_Claude_Toolkit/.toolkit_version').catch(function () { return null; })) || '';
       if (S.bundle && S.bundle.toolkit_version && tkCur.trim() !== String(S.bundle.toolkit_version)) {
@@ -1680,7 +1699,7 @@
       }
       const changes = (S.bundle && S.bundle.changes) || [];
       await writeInbox('PLAYBOOK UPDATED ' + (oldVer || '?') + ' -> ' + newVer,
-        'The Course Builder app replaced COURSE_BUILD_PLAYBOOK.md with version ' + newVer + '.' + (backupAt ? ' The old copy is backed up at ' + backupAt + '.' : '') + tkNote +
+        'The Course Builder app replaced COURSE_BUILD_PLAYBOOK.md with version ' + newVer + ' and rewrote the split copy in playbook\\ (00_START_HERE.md, phase_NN.md, 99_REFERENCE.md): from now on read 00_START_HERE.md plus the phase file you are on, not the whole playbook.' + (backupAt ? ' The old copy is backed up at ' + backupAt + '.' : '') + tkNote +
         '\nFollow the versioning golden rule: add any new or changed golden rules to CLAUDE.md (keep my own rules), and tell me in the outbox what changed for the phase I\'m on.' +
         (changes.length ? '\nWhat changed:\n' + changes.map(function (x) { return '- ' + x; }).join('\n') : ''));
       S.coursePbVersion = newVer;
