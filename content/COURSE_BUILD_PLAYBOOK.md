@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-03zzj** · Dec 2, 2026
+**Version 2026-12-03zzk** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -856,6 +856,7 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
         - Doors are real door units, never the wall colour.
         - Foundations run a few inches below grade.
         - Never use the user's photos as textures. Never invent sign text, logos or yardages.
+        - Objects players notice (cart barn, starter shack, rock walls and bulkheads, waterfalls, bridges) also get the photo-matched check from Phase 9: render beside your photo from a fitted camera, one review round, fixes, final sheet. No extra triangles.
         - Complete unseen sides in the building's own style and label them INFERRED.
       - **Detail levels and performance** (ties to the Phase 10 benchmark):
         - hero: a clubhouse up to about 40,000 triangles and 6-8 materials; props a few hundred to a few thousand triangles;
@@ -1621,6 +1622,16 @@ Phase 9, realism. For each hole, compare fixed views with my photos and list wha
 - **Install in place** (Unity closed, backed up): Claude replaces the object's existing FBX in the Unity project and keeps its .meta file, so the GUID stays the same and the scene reference, the collider and the position all survive. Keep the object's existing collider type unless the detail-levels rule (box colliders only where a ball can reach, Phase 4) says otherwise. It assigns the new materials by FBX slot name (Unity's slot order can differ from Blender's) and keeps the building's physics material (the timber-type material the other buildings use, such as GSPtimber). It lists any other scene that uses the same FBX.
 - **Check the surroundings:** if the footprint or height changed, Claude checks the new parts against nearby fences, walks, slabs and trees, and checks the ground contact again.
 - **Then:** a fresh review agent checks the install (MD5s, a scene diff that shows only the material slots, the collider, before/after renders from the same cameras). Rebuild, and run the GreenKeeper benchmark with the object in (Phase 10).
+
+**Photo-matched objects (the lighter version, for everything else players notice)**
+
+*For the cart barn, starter shack, rock walls and bulkheads, waterfalls and cascades, bridges, and any other object with photos, built in Phase 4 at their normal detail level. No extra triangles and no new textures: just checking the shape and colours against the real thing once.*
+
+- **When:** as part of building each of these objects in Phase 4 (and for any that are already built, once in this phase), never as a separate long job.
+- **Photo-matched sheets:** Claude fits a camera to one or two of your best photos of the object (more only if a side looks clearly wrong), renders the model from those same cameras and puts render and photo side by side on one sheet, plus a straight-down view against Google Earth for walls, waterfalls and footprints.
+- **One review round:** the fresh review agent compares the sheets with the photos once and lists what's off (height, roof pitch, stone colour, wall line, where water falls, railings). Claude fixes those and shows you the final sheets. Only a second round if you ask for one.
+- **Keep the budget:** stay within the object's detail level (course or background); fix shape and colour, don't add detail players won't see. Rock walls follow the real wall line and height from the photos and lidar; waterfalls drop where the photos show, with the right number of steps.
+- **Same rules as hero objects:** never use your photos as textures, never invent signs or text, unseen sides plain and labelled INFERRED, everything touching the ground (5-15 cm in), backed up first.
 
 **Message to Claude Code: photoreal hero object**
 

@@ -1,11 +1,12 @@
 {
-  "app_version": "1.1.79",
-  "playbook_version": "2026-12-03zzj",
+  "app_version": "1.1.80",
+  "playbook_version": "2026-12-03zzk",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "f1dde06abf183b7d0a67c28afc521e1a",
+  "playbook_md5": "2b2d43cd723e30ca5702d3ffc8a1e8bb",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook zzk: a lighter 'photo-matched' check for the cart barn, starter shack, rock walls, waterfalls and bridges: render beside your photo from a fitted camera, one review round, fixes and a final sheet, with no extra triangles. The full photoreal hero method stays for the clubhouse.",
     "Playbook zzj: about 20 minutes per step; at 30 minutes Claude Code shows you what's done and what's left instead of polishing on; one internal review agent pass, then straight to you; no extra work the step didn't ask for.",
     "Playbook zzi: the look-ahead helper first looks up how each upcoming job was done before (saved scripts, and reference_scripts from an earlier build if you copied them in), adapts and tests it, so Claude Code starts each step with a working method.",
     "Playbook zzh: the look-ahead helper works one or two steps ahead: it writes and tests each step's script on a scratch copy and builds standalone pieces (walls, waterfalls, bridges) in their own file, so Claude Code just applies them when it gets there.",
