@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-03zzv** · Dec 2, 2026
+**Version 2026-12-03zzw** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -1644,7 +1644,7 @@ Phase 9, realism. For each hole, compare fixed views with my photos and list wha
 - **3D references, when they're available (methods only, never installed as-is):**
   - **Missing photos list first:** before each hero object, Claude Code lists the 2-3 angles it's missing (for example "the waterfall from the left bank, low"), in plain words, so the builder can take them on a visit or screenshot them from Google Earth. Seconds of work, and it fixes the commonest cause of guessed detail.
   - **Raw lidar points:** use the lidar point cloud itself, not only the ground surface, to measure building and wall heights, rock mounds and tree tops near the object. Aerial lidar is too coarse for small detail, but right for size, height and position.
-  - **3D from a flyover video (no visit needed):** if the course has a drone flyover video, the builder gives the file or link (Claude Code asks before downloading anything). The look-ahead helper pulls frames around the object and makes a rough reference mesh with a photo-to-3D tool (COLMAP or Meshroom; if neither is installed, ask once with a recommendation, and skip this if the builder says no). It runs in the background, off the main path. Use it for depth, layout and extra camera fits only: never as a texture or a game mesh, since the video belongs to someone else.
+  - **Flyover videos (no visit needed):** if the course has a drone flyover video online, Claude Code first watches it in the browser (never downloads it) and tells the builder whether it shows each hero object clearly, with the times (for example "hole 7 waterfall, 1:42-1:55, low and close"). The builder then screenshots those moments into `reference_photos\` for reference. Download a video or turn it into 3D (COLMAP or Meshroom, run by the look-ahead helper in the background) only when the builder owns it or the owner has given permission; ask once before installing anything. Video frames are for shape, depth and extra camera fits only: never a texture or a game mesh.
   - **Phone scan (optional, needs a visit):** a builder at the course can scan an object with a phone lidar or photo-scanning app and export it as OBJ, FBX or GLB into `reference_scans\`, after asking the course. Claude Code aligns the scan to the lidar and builds on top of it with real rock models and materials. A scan is never put in the game itself: too many triangles and messy close up.
   - Say in the review which of these were used.
 - **The quality bar:** once the builder approves a hero object they're really happy with, its review sheets and overlays are saved as the standard (`reference_quality\`, this course only). The review agent compares every later hero object with that standard as well as with the photos, and fails anything clearly rougher. Until there is one, the detail-match checklist is the bar.
