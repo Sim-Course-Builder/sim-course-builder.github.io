@@ -1,11 +1,12 @@
 {
   "app_version": "1.2.2",
-  "playbook_version": "2026-12-05b",
+  "playbook_version": "2026-12-05c",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "3aeb6ce711fbbccc479197e6a43e15de",
+  "playbook_md5": "5dc10c0d003a357068218706245e6826",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook 2026-12-05c: Phase 3 (Inkscape) corrected for the FairwayMapper flow: it's checking and fixing (an hour or two): do the first fix of each kind, script it and batch the rest; change method after two identical failures; log each step's time.",
     "Playbook 2026-12-05b: new golden rule 49 for every phase: learn on a small piece first and get it approved, report at 30 minutes, change method after two rounds with no progress, save what works as scripts and remove what failed, spend effort where it's seen, batch once proven. Phase 3: finish one hole completely and script it before batching the rest.",
     "Playbook 2026-12-05a: walls (provisional): rate each wall by who sees it before stone work; 10 m test section with stones, far version and collider together; flat slab stones laid in rows with a pale cap; far version built from the finished stones (the old one built from the wall shape is removed); collider from the finished stones, measured both ways; curved path-edge cut. The 30-minute report now covers detail stages and hero objects too.",
     "Playbook 2026-12-04e: retaining walls method (provisional): sections marked measured, inferred or hidden; flush-or-raised top decided from the photos at the start; foot read at the wall face; ledge cut back with a before/after height map; face angle from a fitted camera; stone test section, low-poly stone with distance shells and colliders; running triangle total. Scripts are candidates until reused and checked in the game; shared scripts touch only the current feature; named checkpoints only and free disk space checked before large saves.",

@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-05b** · Dec 2, 2026
+**Version 2026-12-05c** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -501,7 +501,7 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
 
 **Who traces depends on the existing map check.** If the course has a good FairwayMapper / OpenStreetMap outline and you like the draft, that outline IS your tracing: Claude finishes the rest by script (see "The FairwayMapper flow") and you only review; no hand tracing, and no second confirmation once you've said so (your answer is the exception to any "tracing is the builder's job" rule in CLAUDE.md, so update that rule). Otherwise the phase is yours: trace by hand in Inkscape, as the OPCD videos show; it gives the accurate result. Claude waits while you trace, then checks your tracing and prepares the file for SVG Jobs when you tell it "tracing done" in the app (it follows the message below).
 
-**Learn on one hole first (golden rule 49):** finish one representative hole completely (every surface, layer order and check), get the builder's OK, and save the steps as scripts. Then run the rest of the holes in batches of about six per review with those scripts. If something is slow or keeps failing on the first hole, fix the method there before rolling out.
+**Learn on the first fix, then batch (golden rule 49):** with a good FairwayMapper / OpenStreetMap outline this phase is mostly checking and fixing, not tracing, and should take an hour or two, not a day. Do the first fix of each kind (the first concrete or cart path added, the first building footprint, the first layer-order or shape fix, the first SVG Jobs run), get the builder's OK, save it as a script, then run the rest of that kind in one batch. When tracing by hand, do one representative hole completely first, then the rest in batches of about six per review. If a step fails twice the same way (an SVG Jobs rerun, a layer-order problem), stop and change the method. Log each step's start and end time, so slow steps show up and can be fixed in the playbook.
 
 **OPCD videos**
 
@@ -2079,10 +2079,14 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 
 ## What changed in this version
 
+**2026-12-05c**
+
+- Phase 3 (Inkscape) line corrected for the FairwayMapper flow: checking and fixing, first fix of each kind then batch, step times logged.
+
 **2026-12-05b**
 
 - New golden rule 49, for every phase: learn on a small piece first and get it approved, report at 30 minutes, change method after two rounds with no progress, save what works as scripts and write down and remove what failed, spend effort where it's seen, and batch once the method is proven.
-- Phase 3 (Inkscape): finish one hole completely and save its steps as scripts before doing the rest in batches.
+- Phase 3 (Inkscape): with a FairwayMapper outline the phase is checking and fixing (an hour or two): do the first fix of each kind, script it, batch the rest; change method after two identical failures; log each step's time.
 
 **2026-12-05a**
 
