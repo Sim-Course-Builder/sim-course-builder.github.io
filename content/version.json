@@ -1,11 +1,12 @@
 {
   "app_version": "1.2.2",
-  "playbook_version": "2026-12-05e",
+  "playbook_version": "2026-12-05f",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "ebaf11f3876a9526dbb826eff738d639",
+  "playbook_md5": "5df87fdd09748a7d1ad58fc342e95387",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook 2026-12-05f: golden rule 50 (automatic quality checker before every review picture with starting limits, saved camera fits and references, regression test scenes, short review packets, approved vs candidate methods kept separate, early Unity tests, builder time measured); the 30-minute report is an automatic progress update; helpers may build tools on scratch copies only; Phase 4 split of the builder's hour and review batching.",
     "Playbook 2026-12-05e: cart paths: never added, extended or connected to tees or greens unless the builder asked or approved, and checked against the approved map before SVG Jobs and the Blender build; paths are flat across (about 2% at most) and smooth along their length, built from a smoothed centre line rather than raw lidar.",
     "Playbook 2026-12-05d: Phase 4 target of about an hour of the builder's time, never at the cost of quality (speed from scripts and batched reviews, never a lower bar); a done list for each built feature; a pre-export checklist so small known issues are never left as \"later\".",
     "Playbook 2026-12-05c: Phase 3 (Inkscape) corrected for the FairwayMapper flow: it's checking and fixing (an hour or two): do the first fix of each kind, script it and batch the rest; change method after two identical failures; log each step's time.",
