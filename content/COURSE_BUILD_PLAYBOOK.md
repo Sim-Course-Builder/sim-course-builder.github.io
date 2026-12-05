@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-04d** · Dec 2, 2026
+**Version 2026-12-04e** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -1644,6 +1644,17 @@ Phase 9, realism. For each hole, compare fixed views with my photos and list wha
 - **Reviewer limits give way to the photos:** if a limit in the builder's or a reviewer's message (for example "blend into the existing slope" or "keep the path untouched") would make the result disagree with the photos, follow the photos and say why in the review.
 - **One or two fixes per round:** send and run small rounds (one or two fixes, then a quick check and pictures), about 15-20 minutes each, instead of long lists in one round.
 - **Known pitfalls (don't repeat):** a waterfall built as full-width stair tiers; hero objects built by a faster helper model; a wall line taken from the lidar's steepest drop instead of the photo; round boulders where the photos show stacked slabs; many small, even slabs that read as a brick wall; terrain blended into a lidar ramp beside a wall; adding rules mid-build without testing them.
+- **Retaining walls method (provisional, until it passes the Unity and GSPro checks):**
+  - **References:** photos, Google Earth 3D and the aerial decide the wall line; the lidar gives heights only. Measure the length on the aerial; earlier notes are often wrong.
+  - **Mark every section** as measured, inferred, estimated or hidden, and build each one as its own named piece. A drop in the lidar is not proof of a wall face. Hidden or unconfirmed sections stay plain, removable provisional pieces with no final stone until a view confirms them.
+  - **Flush or raised, decided at the reference stage:** check whether the wall top is flush with the surface behind it (tee, green surround) or stands above it, from the photos. Lidar rounds the top edge down, so where the photos show the grass flat to the wall, raise the top (and the rough just behind it) to the surface level. Check it with cut-aways and low views across the tee or green.
+  - **Foot at the face:** read the foot from lidar cross-sections right at the face, not 1-3 m out (that includes the slope below). Where the real drop starts outside the photo line, cut the ledge back onto the slope below; don't flatten the slope. Give the builder a before/after height-change map with the edit boundary, and confirm no playing surface or path changed.
+  - **Face angle from a fitted camera:** fit a camera to a landmark (for example the mown pad), mark the visible top and foot of the stone in the photo, and match the face angle to it. Where a path runs at the foot, the stone, the buried footing and the collider must never stick into the path.
+  - **Stone test section first:** build about 10 m in stone and check its look and triangle count before doing the whole wall. Then: one layer of low-poly stones over a dark joint backing, a baked normal map, a lighter cap, a distance shell per about 10 m switched by screen size, and a collider that follows the stone face. Fences are separate objects. Stone size and colour come from each wall's own photos, never copied from another wall.
+  - **Running triangle total:** keep a total for all walls so far, close up and at distance, and benchmark against the target frame rate (scores depend on the target and screen).
+- **Scripts: candidate before proven:** a new script is saved in scripts\candidates first and moves to scripts\proven only after it works unchanged on the next feature and the result passes the Unity and GSPro checks. Fold back only fixes that will be reused; leave one-off look scripts out. Keep every build step in scripts (not hand edits), so a fix found in the game can be re-run on every feature at once.
+- **Shared scripts touch only the current feature:** before a shared script runs, it lists what it will change, and it is limited to the feature being worked on. Approved features (and their textures, distance versions and colliders) are never rebuilt as a side effect.
+- **Disk space:** keep only named checkpoints (shape approved, detail approved, before a big change); move the copies in between to a backup drive. Check free space before every large save and stop if it's low.
 - **Waterfalls and cascades:** follow the waterfall method in the Waterfalls and cascades step (water shapes first, traced fall by fall from the photos and approved, then the rock around them). **Rock walls and bulkheads, and the rock around a waterfall:** build the stone from real rock models (the Unity project's rock assets, such as a Rocks and Boulders folder), placed and scaled to match the photos ledge by ledge; never sculpt natural rock by hand in a script unless the project has no suitable rock models (then ask the builder first). Water uses proper water, foam and wet-rock materials. Keep the measured parts (footprint, ledge heights, pond levels, lowered ground) from the lidar and imagery.
 - **Shape first, for every built feature:** (1) fix its exact location and size from the aerial and lidar; (2) build simple plain shapes only; (3) compare them with the photos (overlays, outlines, cut-aways); (4) get the builder's OK on the shape; (5) then add detail, materials and finish; (6) final check; (7) once it's approved, save the method that worked into this playbook, course-neutral, and remove what failed. What to get right first, by feature:
   - **Waterfalls:** each separate fall, the pool levels and the water connecting (see the waterfall method).
@@ -2059,6 +2070,13 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-04e**
+
+- Retaining walls method (provisional): references and sections marked measured/inferred/estimated/hidden, flush-or-raised top decided at the reference stage, foot read at the face, ledge cut back with a height-change map, face angle from a fitted camera, stone test section, low-poly stone with distance shells and colliders, running triangle total.
+- Scripts go to candidates first and become proven only after reuse and the game checks; every build step stays in scripts so a fix can be re-run everywhere.
+- Shared scripts touch only the current feature, never approved ones.
+- Disk space: named checkpoints only, free space checked before large saves.
 
 **2026-12-03zm**
 

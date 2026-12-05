@@ -1,11 +1,12 @@
 {
   "app_version": "1.2.2",
-  "playbook_version": "2026-12-04d",
+  "playbook_version": "2026-12-04e",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "d3d8102a347750b01e18e60ad63f22c9",
+  "playbook_md5": "007732f70a4e166de1f718636545bf16",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook 2026-12-04e: retaining walls method (provisional): sections marked measured, inferred or hidden; flush-or-raised top decided from the photos at the start; foot read at the wall face; ledge cut back with a before/after height map; face angle from a fitted camera; stone test section, low-poly stone with distance shells and colliders; running triangle total. Scripts are candidates until reused and checked in the game; shared scripts touch only the current feature; named checkpoints only and free disk space checked before large saves.",
     "Playbook 2026-12-04d: built edges (walls, path edges) take their ground shape from the photos and Google Earth 3D, not the lidar ramp; map shapes near a feature are checked against the aerial first; Google Earth 3D angles requested at the start of every built feature; simulator-only checks; photos win over reviewer limits; one or two fixes per round; a short list of known pitfalls not to repeat.",
     "Playbook 2026-12-04c (outside review): contradictions fixed (helpers prepare only, shape stage always, one feature at a time, one set of time limits); added which rule wins, three approvals (shape, detail, in game), stop and change method after two rounds without progress, work area, checkpoints and rollback, what to trust when references disagree, camera first, separate parts, proven versus provisional methods; waterfall Step 2 marked provisional and its rules made to follow the photos.",
     "Playbook 2026-12-04b: shape first for every built feature (location and size, plain shapes, photo check, your OK, then detail), with what to get right first for walls, bridges, buildings, stairs, fences and waterfalls; helpers prepare the next features while one is built; every approved method is saved course-neutral and failed ones are removed.",
