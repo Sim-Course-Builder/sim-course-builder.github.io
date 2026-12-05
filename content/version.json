@@ -1,11 +1,12 @@
 {
   "app_version": "1.2.2",
-  "playbook_version": "2026-12-05d",
+  "playbook_version": "2026-12-05e",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-02",
-  "playbook_md5": "337f7df0b973e51a3b7765d36043c8e4",
+  "playbook_md5": "ebaf11f3876a9526dbb826eff738d639",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook 2026-12-05e: cart paths: never added, extended or connected to tees or greens unless the builder asked or approved, and checked against the approved map before SVG Jobs and the Blender build; paths are flat across (about 2% at most) and smooth along their length, built from a smoothed centre line rather than raw lidar.",
     "Playbook 2026-12-05d: Phase 4 target of about an hour of the builder's time, never at the cost of quality (speed from scripts and batched reviews, never a lower bar); a done list for each built feature; a pre-export checklist so small known issues are never left as \"later\".",
     "Playbook 2026-12-05c: Phase 3 (Inkscape) corrected for the FairwayMapper flow: it's checking and fixing (an hour or two): do the first fix of each kind, script it and batch the rest; change method after two identical failures; log each step's time.",
     "Playbook 2026-12-05b: new golden rule 49 for every phase: learn on a small piece first and get it approved, report at 30 minutes, change method after two rounds with no progress, save what works as scripts and remove what failed, spend effort where it's seen, batch once proven. Phase 3: finish one hole completely and script it before batching the rest.",

@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-05d** · Dec 2, 2026
+**Version 2026-12-05e** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -625,6 +625,8 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
        Never move my traced edges. Draw missing items on the sharpest straight-down imagery: cart paths at their real width, tees as smooth pads. Put every shape you add on a CHECK layer for my review. Save the result as [NAME]_checked.svg (my file stays as it is), run the check again, and show me before/after pictures.
     ```
 
+    **Cart paths: never add what wasn't asked for.** Claude never adds, extends, branches or connects a cart path (including a spur onto a tee, green or pad) unless the builder asked for it or approved it on the CHECK layer. Draw only paths clearly visible on the straight-down imagery, at their real width, and list each added or changed path with a picture for approval. A tee or green that the path runs beside is not connected to it unless the aerial shows a paved link. Before the SVG Jobs upload and again before the Blender build, compare every cart path with the approved map and remove anything not on it.
+
     **Before every SVG Jobs upload, Claude also checks these.** They cost another builder four rejected submissions and one hole that silently lost its green, tees and bunker:
     - **Narrow necks:** a blended shape is rejected if the part left visible, after the shapes above it are cut away, pinches below about 0.24 m. Check shapes that pinch themselves too. **How to check it (by script, every shape, on the exact `_nosat` file you'll upload):** convert each path to a polygon in metres (flattening curves finely, about 0.05 m), subtract every shape drawn above it, then shrink the visible part inward by 0.15 m (half of 0.3 m, a safety margin over 0.24) and grow it back by 0.15 m: if the piece splits into more parts, loses a part, or a part disappears, there's a neck; report where (hole, layer, shape id, the spot in metres and on a marked-up picture). Test the shapes Claude generated too (rough, deep rough, gap fill, roads, paths, pads): they're where necks usually come from. Before trusting the check, prove it works: it must flag a test shape with a 0.2 m neck and pass one with a 0.4 m neck, and after any SVG Jobs rejection it must flag every shape in that report.
     - **Don't make necks in the first place:** when Claude builds or edits shapes by script, keep every part at least 0.3 m wide after the shapes above are cut away: clean each generated shape with a 0.15 m shrink-and-grow (opening) before saving, merge pieces of the same layer that touch or nearly touch, and where a band has to run thinner than 0.3 m (between two shapes, at a path crossing), end it or split it there instead of leaving a sliver. A thin, winding lake or stream is drawn as a Creek.
@@ -873,6 +875,7 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
         - Unseen sides get simple geometry, not none. Share materials across background houses. Use a simpler LOD for repeated objects. Box colliders only where a ball can reach.
         - These are starting points only: check the frame rate in GSPro.
       - **Ground contact:** the lidar ground sits about 0.5-0.6 m above the course surface. Measure that offset and put every building, stair, pier, post and wall on the course surface, never on raw lidar heights. Cut walks or grass down about 5 cm under stair treads so no step is buried.
+      - **Cart paths are flat across and smooth along:** a cart path has no sideways tilt (about 2% at most across its width) and climbs or falls gently and evenly along its length, as on the photos. Raw lidar blurs walls, banks and cut slopes into the path, so build the path surface from a smoothed centre-line profile, flat across, not by draping it on the raw terrain. Check cross-sections every few metres, especially at corners, switchbacks and beside walls, and fix any tilt or sudden slope before the builder sees it. The ground beside the path blends to the path, never the path to the ground.
       - **Flat concrete slabs and pads:** traced from the aerial, about 1.5 cm above the ground in the middle and 4 mm at the edges so no edge thickness shows; a pad that meets a cart path uses the path's own traced edge (no notches or grass between).
       - **Wall and fence ends:** stop exactly at the user's mark and step down into the slope; no square ends.
       - **Whole-course fence finder:** look for fences by eye on close-up aerial tiles about 100 m across (about 12.5 cm per pixel); don't use lidar or automatic line scans for fences. Snap fences beside a path to the TRACED path edge, 0.5 m off it (on the scrub side unless the pictures say otherwise), following every bend and the slope, posts vertical, never on the path; if there's a fence on both sides of a path, build both. Fences along a grass edge go 0.3 m into the deep rough from the traced edge. Label each candidate sure or maybe, and hold and list anything unclear for the user. A double dark line right on a path edge is a fence candidate (two rails), not a curb shadow. A narrow light line hugging a path edge with no dark shadow beside it is a concrete drainage channel, not a fence; rock edging isn't a fence either.
@@ -2082,6 +2085,11 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-05e**
+
+- Cart paths: never add, extend, branch or connect a path (no spurs onto tees or greens) unless the builder asked for it or approved it; every path is compared with the approved map before SVG Jobs and before the Blender build.
+- Cart paths are flat across (about 2% at most) and smooth along their length, built from a smoothed centre-line profile rather than draped on raw lidar; cross-sections are checked at corners and beside walls.
 
 **2026-12-05d**
 
