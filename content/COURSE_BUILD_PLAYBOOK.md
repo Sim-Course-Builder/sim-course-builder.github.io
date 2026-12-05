@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-05c** · Dec 2, 2026
+**Version 2026-12-05d** · Dec 2, 2026
 
 > **Read this first**
 >
@@ -668,6 +668,8 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
 ## Phase 4: Blender course build
 
 **What you'll do:** finish every shape, lake, bunker, building and detail in one Blender file, then export once.
+
+**Target: about an hour of your time in this phase, never at the cost of quality.** Your time is looking and approving; Claude's building time can run for hours while you're away. The speed comes from proven scripts, batched reviews and Claude and the second reviewer catching problems first, never from lowering the bar. Every quality check (photo match, the feature's done list, the detail-match checklist, the reviews) is always done; if a feature needs another round to be right, Claude takes it and tells you why. Batch your reviews at gates: for example all walls' shapes in one review, all walls' stone in one, then bridges, then buildings, about 6-8 reviews of 5-10 minutes each. Claude logs your review time and each feature's rounds, so slow spots show up and the playbook can be fixed.
 
 **Claude does the setup by script (golden rule 47), not you:** the OPCD videos show these steps done by hand; Claude does them by script and you only look at the pictures. (1) **Unity terrain export:** a Unity editor script runs OPCD's own terrain export (call its menu command with `EditorApplication.ExecuteMenuItem`, or its export method, in `-batchmode` with Unity closed), so the OBJ is exactly what the "Exporting Your Unity Terrain(s) (V4)" video produces, into the Blender folder; do the outer terrain the same way. (2) **Import and conform:** Blender runs headless (`blender -b file.blend --python script.py`) with the OPCD add-on enabled; the script calls the OPCD operators themselves (Terrain Manager > Import Terrain OBJ, Add Outerplot Mesh, Conform Meshes > All > Conform to Terrain), with a context override where an operator needs one, checks the result (the mesh is named exactly Terrain, every course mesh got heights, no mesh left flat at 0), hides Terrain afterwards and saves a new version (old one backed up). If an OPCD operator truly can't run headless, open Blender only for that operator, set `using` with the reason, and close it again. Then show the builder top-down and low-angle renders, with `open_in` Blender for a look.
 
@@ -1659,6 +1661,8 @@ Phase 9, realism. For each hole, compare fixed views with my photos and list wha
   - **Far version (distance stand-in) from the finished stones:** a simple grid laid over the finished stone surface, one piece per about 10 m switched by screen size, with colour and bumps baked from the near stones. It must sit in front of the wall everywhere, with the dark backing switched off behind it; check it with the core visible at near, mid and far distances. Never build it from the wall shape plus an offset: on a sloped wall that shows the dark core as a patch at distance. When parenting a new object in a script, set it with the parent-inverse matrix, not a copied world matrix, or it lands at the model origin.
   - **Collider from the finished stones:** a simplified surface following the stones (about every 0.2 m), one collider for all distances, separate from the far version. Each point follows the stones close around it, so there's no blanket offset. Measure it both ways (behind and in front of the visible stone): aim for most points within about 4 cm, and fix the worst spots locally. Where walls meet, use one shared corner collider.
   - **Path edge:** cut the stones and the collider along a surface that follows the curved path edge, close the cut faces, and check triangles as well as points for overlap.
+  - **Done list for a wall** (a wall is only done when every item is ticked): shape approved; stone approved; far version checked with the core visible; collider within target both ways; path and tee clear; corners and joins closed; fence built; pre-export checklist cleared. Other built features get a done list of the same kind (a bridge: deck, rails, supports, far version, collider, path joins; a building: shape, detail-match checklist, far version, collider), written before building starts.
+- **Pre-export checklist, never "later":** every small known issue (a notch, a seam, one collider spot) goes on a pre-export checklist in the notes with its location, and is fixed before the Unity export. It doesn't hold up the next feature, but nothing is left as "later".
   - **Running triangle total:** keep a total for all walls so far, close up and at distance, and benchmark against the target frame rate (scores depend on the target and screen).
 - **Scripts: candidate before proven:** a new script is saved in scripts\candidates first and moves to scripts\proven only after it works unchanged on the next feature and the result passes the Unity and GSPro checks. Fold back only fixes that will be reused; leave one-off look scripts out. Keep every build step in scripts (not hand edits), so a fix found in the game can be re-run on every feature at once.
 - **Shared scripts touch only the current feature:** before a shared script runs, it lists what it will change, and it is limited to the feature being worked on. Approved features (and their textures, distance versions and colliders) are never rebuilt as a side effect.
@@ -2078,6 +2082,12 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-05d**
+
+- Phase 4 target: about an hour of the builder's time, never at the cost of quality; speed from scripts, batched reviews at gates and internal checks; review time and rounds logged.
+- A done list for each built feature (walls in full); a feature is only done when every item is ticked.
+- Pre-export checklist: small known issues are listed with their location and fixed before the Unity export, never left as "later".
 
 **2026-12-05c**
 
