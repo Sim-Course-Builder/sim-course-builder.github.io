@@ -7,10 +7,10 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.2.3'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.2.4'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
-  const QUIET_MIN = 15;
+  const QUIET_MIN = 10;
   const RESUME_LINE = 'We paused the build. Read only what you need: CLAUDE.md, the playbook\'s Version line, golden rules and the section for the phase we\'re on (open other sections only when a step points there), the Current state summary and last entries of HANDOFF.md, HELPER_INBOX.md and the end of HELPER_OUTBOX.md, follow the Course Builder app rules in CLAUDE.md, then carry on from the next step; set BUILD_STATUS.json state back to working and keep your wait loop running.';
   const WAKE_LINE = 'Read only what you need: CLAUDE.md, the playbook\'s Version line, golden rules and the section for the phase we\'re on (open other sections only when a step points there), the Current state summary and last entries of HANDOFF.md, HELPER_INBOX.md and the end of HELPER_OUTBOX.md now, follow the Course Builder app rules in CLAUDE.md, and carry on; keep your wait loop running and keep BUILD_STATUS.json up to date.';
   // Approvals the app may give (never passwords or purchases).
@@ -422,6 +422,7 @@
       '<li>Choose how much Claude asks you: <b>Manual</b> while you\'re learning, <b>Accept edits</b> or <b>Auto</b> for long jobs.</li>' +
       '<li>Copy this Starter message, paste it into Claude Code and send it. Answer its permission pop-ups.</li>' +
       (d.helperChat ? '<li>You chose a separate helper chat in step 2: Claude Code gives you the message for it first. Paste that into a new Claude chat.</li>' : '<li>No helper chat (step 2): Claude Code won\'t ask about one. It checks its own work with review agents.</li>') + '</ol>' +
+      '<p class="small soft" style="margin:0"><b>Tip:</b> grey text in Claude Code\'s chat box is only a suggested reply. Don\'t press Enter on it; answer in this app.</p>' +
       '<pre class="msgbox" id="starterBox">' + esc(starter) + '</pre>' +
       '<div class="row"><button type="button" class="btn primary big" data-act="copyStarter"' + (ready ? '' : ' disabled') + '>Copy Starter message</button>' +
       '<button type="button" class="btn big" data-act="goDash"' + (S.current ? '' : ' disabled') + '>Open my build dashboard</button></div>' +
@@ -496,7 +497,7 @@
       if (u && u.app && !/^script/i.test(u.app)) h += '<div class="bgwarn">🖱 <b>Claude Code is working inside ' + esc(u.app) + '</b>' + (u.why ? ': ' + esc(u.why) : '') + '. Scripts are usually much faster; if this looks avoidable, send: "Do this by script instead (golden rule 47)."</div>';
     }
     // 1.1.44: after 30 quiet minutes while working, send Claude Code one automatic status check (once per quiet spell)
-    if (!c.demo && st && st.state === 'working' && ageMin > 30) {
+    if (!c.demo && st && st.state === 'working' && ageMin > 15) {
       const pk2 = 'statusPing:' + (c.id || '-');
       const last = ls.get(pk2, 0);
       if (last < lastAct) {
@@ -505,7 +506,7 @@
       }
     }
     if ((!c.demo || c.demoStopped) && st && st.state === 'working' && ageMin > QUIET_MIN && ageMin <= STOPPED_MIN) {
-      h += '<div class="bgwarn">Claude Code hasn\'t reported for ' + Math.round(ageMin) + ' minutes' + (ageMin > 30 ? ' (the app has sent it an automatic status check)' : '') + '; it\'s probably in a long step. Glance at its window: a line with <b>…</b> and a running timer means it\'s working, so leave it. Only if that window is idle or closed, use the wake line that appears after ' + STOPPED_MIN + ' minutes.</div>';
+      h += '<div class="bgwarn">Claude Code hasn\'t reported for ' + Math.round(ageMin) + ' minutes' + (ageMin > 15 ? ' (the app has sent it an automatic status check)' : '') + '; it\'s probably in a long step. Glance at its window: a line with <b>…</b> and a running timer means it\'s working, so leave it. Only if that window is idle or closed, use the wake line that appears after ' + STOPPED_MIN + ' minutes.' + (c.demo ? '' : ' <button type="button" class="btn" data-act="nudge">Nudge Claude Code now</button>') + '</div>';
     }
     if ((!c.demo || c.demoStopped) && st && st.state === 'working' && ageMin > STOPPED_MIN) {
       h += '<section class="banner" aria-label="Claude Code looks stopped"><div class="msg"><div class="kicker">Claude Code looks stopped</div>' +
@@ -1786,6 +1787,7 @@
     },
     setup: setup,
     kind: function (el) { S.draft.kind = el.dataset.k; if (S.draft.kind !== 'continue') S.draft.phase = ''; render(); },
+    nudge: function () { writeInbox('STATUS CHECK', 'From my dashboard (Nudge button): no update from you for a while. Right now: update BUILD_STATUS.json (what you are doing, how far, how long left), read every unread inbox item, and if a command is hanging or crawling, stop it, say so and use a faster method (golden rules 62-63). Then carry on and keep the 5-minute heartbeat.').then(function () { toast('Nudge sent to Claude Code.'); }).catch(function () { toast('Couldn\'t send the nudge.'); }); },
     copyStarter: function () { copy($('#starterBox').textContent, 'Starter message copied'); },
     copyReply: function () { copy($('#waitReply').textContent, 'Reply copied'); },
     refresh: function () { refreshDash(); toast('Refreshed.'); },

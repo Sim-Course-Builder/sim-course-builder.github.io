@@ -1,11 +1,12 @@
 {
-  "app_version": "1.2.3",
-  "playbook_version": "2026-12-10b",
+  "app_version": "1.2.4",
+  "playbook_version": "2026-12-10c",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-10",
-  "playbook_md5": "0d9232a0bdc47c907051b3310fa80281",
+  "playbook_md5": "1b5ab5672af641d5de59dc4873baf5d0",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.2.4 and playbook 2026-12-10c: Claude Code fetches only the area it needs (no more huge whole-tile downloads), never goes silent on long jobs (progress in the app at least every 5 minutes), and ignores a stray suggested reply. The dashboard warns after 10 quiet minutes with a Nudge Claude Code button, and sends an automatic status check after 15 minutes.",
     "App 1.2.3 and playbook 2026-12-10b: Claude Code now connects to the dashboard within its first minute (before reading the playbook). The helper chat choice is now a tick box on the Start page (step 2, unticked by default), so Claude Code no longer asks about it. Also removed a duplicated line from the Starter message.",
     "Playbook 2026-12-10a: golden rules 55 (sources weighed by evidence, overlays, source-to-trace and trace-to-built gates), 56 (path-led bridges), 57 (hero features: socket-build-place, optional generated models, massing first, approved asset vs proven method), 58 (shape review then blend sweep and realism), 59 (roles and limits), 60 (runtime verification of water shaders and the GSPro test chain), 61 (feature kits and tool trials).",
     "Playbook 2026-12-06a: golden rules 52 (hero pieces: no hand building, test scene, identity first, shape before detail), 53 (binding gates with severity: scratch, integrated, in-game), 54 (tools before new code: registry, isolated trials, OPCD operator traps, junction checks, failed methods).",

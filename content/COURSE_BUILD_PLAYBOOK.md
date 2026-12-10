@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-10b** · Dec 10, 2026
+**Version 2026-12-10c** · Dec 10, 2026
 
 > **Read this first**
 >
@@ -335,6 +335,12 @@ Phase 0 puts these into a CLAUDE.md file in your project folder, so every Claude
 60. **Runtime verification (every course).** Treat the base project's AA_Scroll shaders, WaterFall prefab and OPCDWater as candidates until verified in the exact Unity 2018.2.8f1 / GSPro pipeline. Use separate lip-fed curtains, pools and foam where appropriate. Don't rely on custom runtime scripts. Check shader inclusion, UV direction, transparency, collisions and performance. Use a separate staging identity and a GreenKeeper copy; batch GSPro tests after feature-level Unity checks. Never overwrite the accepted course.
 
 61. **Feature kits and tool trials (every build).** Minimum input is lidar plus the course map or trace; photos are optional and improve confidence. Claude selects relevant installed tools and established designer methods (ask the GSPro/OPCD community) before inventing code. Install nothing without approval; record dependencies, licences and redistribution rights, and keep optional tools optional. Use native scripts or Geometry Nodes as appropriate. Validate near/far models and collision behaviour in GSPro. Trial external reconstruction tools (local image-to-3D, photogrammetry from video) only in scratch; no external service may be required for toolkit users. Record each method as RESEARCHED, TRIALLED or PROVEN with evidence and scope; don't promote a reported success without the relevant visual and runtime tests.
+
+62. **Fetch only the area you need (every download).** Never download whole lidar or imagery tiles to work on a small area. Ask the data service for just the box you need plus a margin: a 1 m bare-earth DEM from the USGS 3DEP elevation service (its ImageServer "exportImage", clipped to the box, in the project's coordinate system), lidar points read by box from the cloud-hosted EPT/COPC copy, and aerial imagery exported by box. Use whole tiles only if the box request fails, and say so. Before any download, state its size and time in the app; downloads still need the builder's OK.
+
+63. **Never go silent (every long job).** Run anything that takes over about a minute (downloads, builds, renders, batch scripts) in the background with progress output, never as one long foreground command that blocks you. Keep BUILD\_STATUS.json's doing line current with progress (percent, MB, files, time left) at least every 5 minutes, and check HELPER\_INBOX.md between progress checks. If a job hangs or crawls, stop it, say so in the app and switch to a faster method (golden rule 62).
+
+64. **Only real answers count (every question).** Claude Code's chat box can show a grey suggested reply ("I did this", "yes"); a builder may send one by mistake. A builder's step counts as done only from the app (DASHBOARD: DONE BY ME, ANSWER, OK FOR) or from a chat message that names the step. A bare short chat reply that matches no open question: don't act on it; check the real state (for example, is the dialog still open?) and ask in the app which step was meant.
 
 **Message to Claude Code** (if you're joining partway through, or anytime Claude drifts from the rules, ask for it in the app's note box)
 
@@ -2109,6 +2115,12 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-10c**
+- Golden rule 62: fetch only the area you need (DEM, lidar and imagery by box, not whole tiles); state the size first.
+- Golden rule 63: never go silent: long jobs run in the background with progress in the app at least every 5 minutes.
+- Golden rule 64: only real answers count: a stray suggested reply in Claude Code's chat is never treated as the builder's answer.
+- App: quiet warning after 10 minutes with a Nudge Claude Code button; automatic status check after 15 minutes (was 30).
 
 **2026-12-10b**
 - Claude Code connects to the app the moment it gets the Starter message: it writes BUILD\_STATUS.json and starts its inbox wait loop within its first minute, before reading the playbook or writing CLAUDE.md (rule 26, set-up step 8).
