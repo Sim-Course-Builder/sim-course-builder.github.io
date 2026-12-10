@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-10a** · Dec 10, 2026
+**Version 2026-12-10b** · Dec 10, 2026
 
 > **Read this first**
 >
@@ -26,7 +26,7 @@ Install links and steps are in Before you begin below.
 
 This playbook takes you from an empty folder to a realistic GSPro course, with Claude Code doing the heavy lifting where it can. It follows the official OPCD None to Done (V4) course and adds proven methods, so your first attempt at each step is the right one.
 
-**About the "Message to Claude Code" boxes:** you never paste these into Claude Code yourself. Claude Code reads each one from the playbook when it reaches that step and follows it, so nothing needs sending. To run a single step again, use **Redo this step** in the app. Wherever the playbook says "tell Claude", "send Claude", "ask Claude" or "tell your helper", tell Claude Code through the Course Builder app (the answer box, the note box or the step buttons); the app writes it to HELPER\_INBOX.md for Claude Code. "Your helper" means Claude Code and its review agents: a fresh review agent, not the one that did the work, checks every result against your photos and the playbook before you see it. (If you chose to have a separate helper chat, it can do this too.)
+**About the "Message to Claude Code" boxes:** you never paste these into Claude Code yourself. Claude Code reads each one from the playbook when it reaches that step and follows it, so nothing needs sending. To run a single step again, use **Redo this step** in the app. Wherever the playbook says "tell Claude", "send Claude", "ask Claude" or "tell your helper", tell Claude Code through the Course Builder app (the answer box, the note box or the step buttons); the app writes it to HELPER\_INBOX.md for Claude Code. "Your helper" means Claude Code and its review agents: a fresh review agent, not the one that did the work, checks every result against your photos and the playbook before you see it. (If you ticked the separate helper chat on the app's Start page, it can do this too.)
 
 **Who it's for:** anyone who wants to build a GSPro course, including people who have never built one and have little or no game-making experience. You don't need to know Blender or Unity: you follow the OPCD videos for the hands-on steps, and Claude Code does the technical work. Experienced builders can use it to hand repetitive work to Claude.
 
@@ -143,7 +143,7 @@ You'll install Arborist, follow "First time in Arborist" in Phase 6, make your T
    **Starter message to Claude Code**
 
    The app's Starter message replaces the starter messages earlier versions of this playbook had. It has Claude Code read this playbook and the golden rules, ask for its permissions, keep BUILD\_STATUS.json up to date and run its inbox wait loop (golden rules 24 and 36).
-8. **Claude:** asks for its permissions (answer the pop-ups) and asks *"Do you want a separate helper chat as well? Recommend: no."* Then it builds the course folders (inbox item 1) and goes straight on to Phase 0. From there it works through the phases itself, reading each phase's "Message to Claude Code", asks you in the app before it moves into each new phase (with its recommendation), and keeps the app's dashboard up to date.
+8. **Claude:** connects to the app within its first minute (the dashboard shows it working straight away), then asks for its permissions (answer the pop-ups). It doesn't ask about a helper chat: you chose that on the app's Start page (step 2, unticked by default), and the Starter message tells Claude Code. Then it builds the course folders (inbox item 1) and goes straight on to Phase 0. From there it works through the phases itself, reading each phase's "Message to Claude Code", asks you in the app before it moves into each new phase (with its recommendation), and keeps the app's dashboard up to date.
 
    > **How you work with Claude Code (read this)**
    >
@@ -151,7 +151,7 @@ You'll install Arborist, follow "First time in Arborist" in Phase 6, make your T
    > - Claude Code checks the inbox every few seconds while it waits, and between steps while it works, so your answers and notes reach it without typing in its chat.
    > - Go to Claude Code's own window only when the app tells you to: permission pop-ups, passwords and purchases. Your OKs for the FBX export, Unity imports and builds, Arborist and GSPro come from the app (**Approve**, then type OK), unless you switch that off in the app's Settings and type them in Claude Code's chat.
    > - If Claude Code shows as working with no update for 20 minutes, the app gives you a wake line to paste into Claude Code's chat.
-9. **Optional: a separate helper chat.** You don't need one: Claude Code checks its own work with review agents. Only if you answered yes to Claude Code's question does it give you the helper starter message below, filled in. The helper chat needs the **Claude desktop app linked to this computer** so it can read and write your course folder: in Claude, make a **Project** named after your course, add the playbook to its files, then start a chat there and send the helper starter message. Optional and faster, for the helper chat only: add the helper skill from `OPCD_Claude_Toolkit\helper_chat_skill\SKILL.md` in Claude's Skills settings; then it's ready at the top of every new chat. The helper chat reads Claude Code's reports in HELPER\_OUTBOX.md, compares renders with your photos and writes requests to HELPER\_INBOX.md; the app's dashboard keeps working alongside it.
+9. **Optional: a separate helper chat.** You don't need one: Claude Code checks its own work with review agents. Only if you ticked **I also want a separate helper chat** on the app's Start page does Claude Code give you the helper starter message below, filled in. The helper chat needs the **Claude desktop app linked to this computer** so it can read and write your course folder: in Claude, make a **Project** named after your course, add the playbook to its files, then start a chat there and send the helper starter message. Optional and faster, for the helper chat only: add the helper skill from `OPCD_Claude_Toolkit\helper_chat_skill\SKILL.md` in Claude's Skills settings; then it's ready at the top of every new chat. The helper chat reads Claude Code's reports in HELPER\_OUTBOX.md, compares renders with your photos and writes requests to HELPER\_INBOX.md; the app's dashboard keeps working alongside it.
 
    **Starter message for your helper chat**
 
@@ -260,7 +260,8 @@ Phase 0 puts these into a CLAUDE.md file in your project folder, so every Claude
    - Also write every result, question and review image path to `HELPER_OUTBOX.md`, say which playbook step you're on in every entry, and on long runs write a one-line progress note at least every 20 minutes.
    - Every question carries a recommended answer and a one-line reason ("Recommend: X, because ..."), asked through the app (rule 36).
    - A `DASHBOARD:` item (or an item from the user's helper chat, if they chose one) counts as the user's OK for any Blender, Inkscape and file work (builds, removals, new paths and so on). Each piece still goes through a copy, the checks, a review agent, a backup, a line in HANDOFF.md and a ROLLBACK.md row. Keep every backup.
-   - **Optional helper chat:** right after the permissions, ask "Do you want a separate helper chat as well? Recommend: no." Only on yes, give the helper starter message (Set up Claude Code, step 9) filled in, and handle its inbox items the same way.
+   - **Connect first:** as soon as the Starter message arrives, write BUILD\_STATUS.json (state working, a doing line) and start the HELPER\_INBOX.md wait loop, before reading the playbook or writing CLAUDE.md, so the dashboard shows you working within a minute. Keep it updated through every set-up step.
+   - **Optional helper chat:** the builder chooses this on the app's Start page, and the Starter message says which. Never ask about it. Only if the Starter message says the builder chose one, give the helper starter message (Set up Claude Code, step 9) filled in, and handle its inbox items the same way. Without the app (no Starter message choice), the default is no helper chat.
 25. **Make waiting obvious.** When you stop for the user, set `waiting` in BUILD\_STATUS.json (title, detail, the options with your recommended one marked, and the exact reply needed) and write the same to the outbox under "WAITING FOR USER". If the user must act in your own window, also end your reply with one line on its own, `WAITING FOR YOU - reply: "<the exact short reply>"`. When you stop with nothing to do, say "IDLE - nothing needed from you" in both places. While waiting, keep reading the inbox; an inbox item can replace the step being waited on. **Mirror the chat to the outbox:** anything you write in your own chat (a question, WAITING FOR YOU, IDLE, a report) also goes in the outbox and BUILD\_STATUS.json at the same moment.
 26. **Never go idle while the build is active.** Once your reply ends, nothing wakes you until the user pastes the wake line in your chat.
    - Run a wait loop in the shell: a small background command that checks `HELPER_INBOX.md` every 5 s (size or modified time) and returns the moment it changes, for up to about 45 minutes per loop. Then read the new item and carry on. While you're busy on a long task, check the inbox between steps too, so an answer never sits for minutes.
@@ -2108,6 +2109,10 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-10b**
+- Claude Code connects to the app the moment it gets the Starter message: it writes BUILD\_STATUS.json and starts its inbox wait loop within its first minute, before reading the playbook or writing CLAUDE.md (rule 26, set-up step 8).
+- Helper chat choice moved into the Course Builder app: a tick box on the Start page (step 2, unticked by default). Claude Code no longer asks "Do you want a separate helper chat?"; the Starter message tells it the builder's choice (rule 26, set-up steps 8 and 9).
 
 **2026-12-10a**
 - Golden rule 55: sources weighed by evidence (aerial, map, trace, lidar); public georeferenced imagery; overlays for spatial checks; photo identity; separate source-to-trace and trace-to-built gates.

@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.2.2'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.2.3'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 15;
@@ -71,7 +71,7 @@
     installs: [],
     courses: [],
     current: null,          // course object
-    draft: { name: '', city: '', folderPath: '', pickedName: '', kind: 'new', phase: '' },
+    draft: { name: '', city: '', folderPath: '', pickedName: '', kind: 'new', phase: '', helperChat: false },
     pickedHandle: null,
     setupLog: [],
     setupDone: false,
@@ -350,7 +350,7 @@
     const folderPath = d.folderPath || ('C:\\OPCD Projects\\' + folderName);
     const kind = d.kind || 'new';
     const phObj = S.phases.find(function (x) { return String(x.num) === String(d.phase); });
-    const v = { course: d.name.trim() || '[COURSE]', city: d.city.trim() || '[CITY, STATE/COUNTRY]', folder: folderPath, kind: kind, phase: kind === 'continue' ? (d.phase || '') : '', phaseName: phObj ? phObj.name : '' };
+    const v = { course: d.name.trim() || '[COURSE]', city: d.city.trim() || '[CITY, STATE/COUNTRY]', folder: folderPath, kind: kind, phase: kind === 'continue' ? (d.phase || '') : '', phaseName: phObj ? phObj.name : '', helper: !!d.helperChat };
     const ready = d.name.trim() && d.city.trim();
     const done = S.installs.filter(function (x, i) { return ticks[i]; }).length;
     const starter = CB.starterMessage(S.pb, v);
@@ -400,7 +400,8 @@
       '<label class="field"><span>City, state or country</span><input type="text" data-bind="city" value="' + esc(d.city) + '" placeholder="e.g. Austin, TX" autocomplete="off"></label></div>' +
       '<label class="field"><span>Full path of the course folder (as File Explorer shows it)</span><input type="text" data-bind="folderPath" value="' + esc(folderPath) + '"></label>' +
       '<p class="mute small" style="margin:0">Keep it on the PC\'s internal drive. You don\'t need to make any folders yourself: step 3 shows how. To use a folder that already exists: open it in File Explorer, click the address bar at the top, press Ctrl+C and paste it here.</p>' +
-      '<p class="soft small" style="margin:0">Before you start, check the <a href="' + OPCD_IN_PROGRESS + '" target="_blank" rel="noopener">Course In Progress List</a> that nobody else is already building this course, and add yours to it. OPCD\'s full video list is the <a href="' + OPCD_NONE_TO_DONE + '" target="_blank" rel="noopener">None To Done checklist</a>; the playbook follows it.</p></section>';
+      '<p class="soft small" style="margin:0">Before you start, check the <a href="' + OPCD_IN_PROGRESS + '" target="_blank" rel="noopener">Course In Progress List</a> that nobody else is already building this course, and add yours to it. OPCD\'s full video list is the <a href="' + OPCD_NONE_TO_DONE + '" target="_blank" rel="noopener">None To Done checklist</a>; the playbook follows it.</p>' +
+      '<label class="check" style="max-width:760px"><input type="checkbox" data-act="helperChat"' + (d.helperChat ? ' checked' : '') + '><span class="n"><b>I also want a separate helper chat</b> (optional, not needed). Claude Code already checks its own work with review agents and talks to you through this app. Tick this only if you want a second Claude chat as well; Claude Code then gives you the message for it.</span></label></section>';
     // 3 setup
     h += '<section class="panel"><h2>3 · Set up the course folder</h2>' +
       (kind !== 'new' ? '<p class="soft" style="margin:0"><b>Your course folder already exists:</b> in the folder window, go to it (for example <b>C:\\OPCD Projects\\' + esc(folderName) + '</b>), click it once and click <b>Select Folder</b>. The app adds the playbook, the toolkit, the inbox and outbox and the dashboard status file next to your files. It never deletes, moves or replaces anything.</p>' : '') +
@@ -420,7 +421,7 @@
       '<li>Open the Claude app (from your desktop or taskbar), click <b>Code</b>, choose <b>Local</b>, then <b>Open folder…</b> and pick your course folder (' + esc(folderPath) + ').</li>' +
       '<li>Choose how much Claude asks you: <b>Manual</b> while you\'re learning, <b>Accept edits</b> or <b>Auto</b> for long jobs.</li>' +
       '<li>Copy this Starter message, paste it into Claude Code and send it. Answer its permission pop-ups.</li>' +
-      '<li>Claude Code asks whether you want a separate helper chat too. You don\'t need one: Claude Code checks its own work with review agents. Say yes only if you want a second chat; it then gives you the message for it.</li></ol>' +
+      (d.helperChat ? '<li>You chose a separate helper chat in step 2: Claude Code gives you the message for it first. Paste that into a new Claude chat.</li>' : '<li>No helper chat (step 2): Claude Code won\'t ask about one. It checks its own work with review agents.</li>') + '</ol>' +
       '<pre class="msgbox" id="starterBox">' + esc(starter) + '</pre>' +
       '<div class="row"><button type="button" class="btn primary big" data-act="copyStarter"' + (ready ? '' : ' disabled') + '>Copy Starter message</button>' +
       '<button type="button" class="btn big" data-act="goDash"' + (S.current ? '' : ' disabled') + '>Open my build dashboard</button></div>' +
@@ -1582,7 +1583,7 @@
       const cDir = await courseDir(course, true);
       log(true, mode === 'course' ? 'Using the course folder you picked: ' + picked.name : 'Course folder ready: ' + picked.name + '\\' + folderName);
       const phObj = S.phases.find(function (x) { return String(x.num) === String(d.phase); });
-      const v = { course: name, city: city, folder: course.folderPath, kind: kind, phase: kind === 'continue' ? (d.phase || '') : '', phaseName: phObj ? phObj.name : '' };
+      const v = { course: name, city: city, folder: course.folderPath, kind: kind, phase: kind === 'continue' ? (d.phase || '') : '', phaseName: phObj ? phObj.name : '', helper: !!d.helperChat };
       const task = CB.startTask(v);
       // playbook
       if (await exists(cDir, 'COURSE_BUILD_PLAYBOOK.md')) log(true, 'COURSE_BUILD_PLAYBOOK.md already there (kept; the app offers updates)');
@@ -2148,6 +2149,7 @@
     } else if (el.dataset.act === 'mode') actions.mode(el);
     else if (el.dataset.act === 'appApprovals') actions.appApprovals(el);
     else if (el.dataset.act === 'helperToggle') actions.helperToggle(el);
+    else if (el.dataset.act === 'helperChat') { S.draft.helperChat = el.checked; render(); }
     else if (el.dataset.act === 'autoUpdate') { actions.mode({ value: el.checked ? 'auto' : 'ask' }); render(); }
     else if (el.id === 'attachFile') { addPictures(Array.from(el.files || [])); el.value = ''; }
   });
