@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-10c** · Dec 10, 2026
+**Version 2026-12-10d** · Dec 10, 2026
 
 > **Read this first**
 >
@@ -502,6 +502,9 @@ Phase 1 done: I've finished OPCD sections I and II and installed the base Unity 
    - **Two different lidars - your OPCD terrain is never replaced.** The OPCD web app's terrain in Unity stays exactly as imported; Claude only reads it for ground heights. The extra USGS point clouds are downloaded separately (into `Terrain\usgs`) and only used to measure trees, scrub and understory; their maps live in Claude's notes folder, never in Unity.
 4. **Claude (toolkit setup, if you have the OPCD\_Claude\_Toolkit folder):** sets up the toolkit's Python environment, fills in `course_config.json` (with `"build_mode": "new"`) (terrain size, imagery offset, lidar tiles, Course Build / GSPro / Arborist / GreenKeeper folders) and builds the tree maps with the toolkit's prep scripts. Claude tells you the download size and waits for your OK before downloading, then gives a status every 10 minutes. The download runs in the background while you carry on. At the start of the Arborist phase Claude checks that the lidar finished and the tree maps are built, and builds any that are missing before placing trees.
 
+5. **Claude (scale and lineup check, by script):** right after the import, check the inner and outer terrain sizes and positions against the OPCD download, check the outer terrain lines up with the inner one, and check the imagery against the hillshade on 3-4 crisp features (bunkers, path corners). Report the offsets in the app; fix nothing in the OPCD terrain.
+6. **Claude (terrain hint map for tracing):** from the lidar ground, make a colour hint map of what the aerial hides: flat plateaus (tees and greens), benches along slopes (cart paths), channels (creeks, ditches, dry washes), and on designed or fantasy courses, where the ground is flat enough for tees and greens and how steep the rest is (a routing map). Export it as a PNG aligned to the terrain, import it into the Inkscape file's imagery layer (X/Y 0,0, mm, width and height = terrain size) and tell the builder it's there. This is OPCD's "reverse splining" with the Overhead Image Creator, done from the lidar instead of by hand-painting. If the builder prefers OPCD's way: add plain colour textures to the inner terrain and paint the features, drag the OverheadImageCreator prefab into the scene, set position Y = 1000, X and Z = half the terrain size and the camera Size = half the terrain size, use Save render texture to file (OverheadImageCreator.png; check File Explorer if Unity hasn't refreshed), import it the same way, then **disable the Overhead Image Creator** (it ruins performance if left on).
+
 When the terrain is imported and lined up, tell Claude Code in the app ("terrain imported"). It then follows this message:
 
 **Message to Claude Code**
@@ -515,6 +518,8 @@ Phase 2. I've imported the OPCD web app's terrain and imagery Unity package and 
 3b. If the OPCD_Claude_Toolkit folder is next to the playbook, use it from now on (its README): set up its Python environment, fill in course_config.json, and use its prep scripts for the lidar tiles (only the tiles that cover the course; state the size and WAIT for my OK before downloading, then give a status every 10 minutes; the download runs in the background while I carry on with the steps that don't need it), the canopy maps (build_chm.py), the OPCD terrain grid (load_terrain_obj.py) and the understory map (build_understory.py). Don't write new code for anything the toolkit already does; tell me if a toolkit command fails.
 4. Research the native plant communities around [COURSE LOCATION] (species, typical heights and colours) and add them to HANDOFF.md.
 5. Make PALETTE_SHEET.png from my SUNNY frames only (not sunset, overcast or backlit): turf, sand, trees, brush, dry grass, reeds, water, sky.
+6. Check the terrain by script: inner and outer sizes and positions against the OPCD download, the outer lined up with the inner, and the imagery against the hillshade on 3-4 crisp features. Report offsets; change nothing in the OPCD terrain.
+7. Make the terrain hint map from the lidar ground (flat plateaus, path benches, channels; on a designed course also flat-enough zones and slope) as a PNG aligned to the terrain, and add it to the Inkscape file's imagery layer (X/Y 0,0, mm, size = terrain size). Don't leave an Overhead Image Creator enabled in the scene.
 Stop at the Phase 2 checkpoint and show me the palette sheet and what you found for tree data.
 When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task. Then wait until I tell you "tracing done".
 ```
@@ -526,6 +531,12 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
 ## Phase 3: Inkscape splining (OPCD section IV)
 
 **What you'll do:** trace the whole course and get a clean .blend back from SVG Jobs.
+
+**Two-hole pilot (recommended for a first course, a new course type, or a designed course):** as OPCD advises, trace two holes first and take them all the way through SVG Jobs, Blender, Unity, GreenKeeper and a quick GSPro test before tracing the rest. Problems in the pipeline then show up after a few hours, not days. Claude asks in the app at the start of this phase whether to run the pilot (recommended: yes for a first or designed course; no when the course has a good FairwayMapper / OpenStreetMap outline and you've built courses before).
+
+**Fixing part of a traced shape (Inkscape boolean operations, OPCD advanced topic):** never retrace a long shape to fix one stretch. Claude does it by script on the SVG (the same operations as Inkscape's Path menu): (1) draw a cutter straight across the shape at each end of the bad stretch, (2) Division (the top object cuts the one below; the cutter disappears), (3) delete the bad middle piece, (4) trace or generate just that stretch, overlapping the ends slightly, (5) Union it back (the result keeps the bottom shape's name, fill and stroke). Then clean every join: remove doubled or very close nodes, make the join nodes smooth (rounded) and check there are no spikes or sharp kinks, because those break SVG Jobs. Other operations: Difference (cut a hole), Intersection (keep the overlap), Exclusion (remove the overlap), Cut Path. Loops in cart paths are fine with the current processing, so don't cut paths apart just to remove a loop.
+
+**Tracing what the aerial hides:** use the hillshade and the terrain hint map (Phase 2 step 6) as extra imagery layers in Inkscape. Flat tee plateaus, path benches and creek channels show in the ground shape even under trees and shadows.
 
 **Who traces depends on the existing map check.** If the course has a good FairwayMapper / OpenStreetMap outline and you like the draft, that outline IS your tracing: Claude finishes the rest by script (see "The FairwayMapper flow") and you only review; no hand tracing, and no second confirmation once you've said so (your answer is the exception to any "tracing is the builder's job" rule in CLAUDE.md, so update that rule). Otherwise the phase is yours: trace by hand in Inkscape, as the OPCD videos show; it gives the accurate result. Claude waits while you trace, then checks your tracing and prepares the file for SVG Jobs when you tell it "tracing done" in the app (it follows the message below).
 
@@ -888,6 +899,8 @@ A suggested split of your hour: 10 minutes for the feature list and missing refe
 
       **How Claude builds extras:**
       - **Buildings:** footprint from the lidar roof outline checked against the 10 cm aerial; a face-by-face detail inventory from the photos (walls, roofs, doors and windows, stairs, railings, colours) approved before building; renders from the same angles as the user's photos. Build only details the photos show. When it's unclear which stairs or details the user means, ask for a marked photo.
+      - **Simple buildings (starter huts, sheds, maintenance and service buildings, small houses): try OPCD's House Builder first** (golden rule 54: tools before new code). It's a Blender file of building pieces from the OPCD Downloads drive: 3 x 3 m wall blocks, roofs at 6/8/10/12 pitch with a 0.4 m overhang, matching gutters and downspouts, posts, railings, steps, windows and doors. It was made in Blender 2.9: test it in the course's Blender first and record the result. Method: save a copy (never change the original kit); put the aerial on a plane at true scale; build the roof first, then snap the walls under it (3 m per floor); stretch each wall as one piece in edit mode with the texture-preserving option on (no seams, low triangle count); add a foundation about 3 m into the ground with concrete on its lower part; place window and door cutter blocks at least 2 cm off any seam (windows about 0.5 m above the floor), cut the openings with Blender's built-in Boolean (no add-on needed), delete the leftover faces and snap the window and door models in; join everything and merge by distance. Materials are assigned per face; shutter colours and glass styles change by moving UVs on the 1024 px sheet (shutters in 64 x 256 px cells, glass in 256 px cells). Hero buildings (a clubhouse) keep the kit-and-photos method.
+      - **Every building, export and Unity import checklist:** join and merge by distance; origin at the base, slightly above ground; FBX export with Path mode **Copy**, **Selected Objects** and **Apply Transform**; in Unity tick **Generate Colliders** if it's in play, untick animation, and **extract the materials** into a Materials folder; glass uses the **Legacy Reflective Specular** shader with a reflection cubemap; set the colliders' physics material (for example timber or roof); turn shadows off if overhangs cast odd shadows.
       - **Building rules (any building or object):**
         - Identify each surface from the photos before choosing a material: a surface list (walls, roof, trim, doors, windows, paving) that the user confirms.
         - Walls have thickness, with real recessed windows and doors.
@@ -2029,6 +2042,7 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 
 | What you see | Why | Fix |
 | --- | --- | --- |
+| Frames per second drop badly after tracing work in Unity | The Overhead Image Creator is still enabled in the scene | Disable it (Claude checks this before every performance test and build) |
 | Shots never fire in GSPro (data arrives, the ball never moves) | The GKD has penalty areas but no OB fence | Add an OB fence in GreenKeeper (course outline + 3 m if the real OB isn't marked) |
 | GSPro still shows an old course name or designer after a reinstall | GSPro caches what it read first | Move the course folder out of Courses, start GSPro once, close it, move the folder back. Never edit GSPro.db |
 | Claude Code doesn't pick up your answers or notes | It has stopped (the app shows it working with no update for 20 minutes, or its last outbox entry ends with IDLE or WAITING) | Paste the app's wake line into Claude Code's chat: "Read HELPER_INBOX.md and the end of HELPER_OUTBOX.md now and carry on; keep your wait loop running and keep BUILD_STATUS.json up to date." For a WAITING FOR YOU line, do what the app says. These, the permission pop-ups, passwords and purchases are the only things you type there |
@@ -2115,6 +2129,12 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-10d**
+- Phase 2: scale and lineup check after the terrain import, and a terrain hint map from the lidar for tracing (OPCD's Overhead Image Creator "reverse splining", automated; OPCD's manual steps included).
+- Phase 3: optional two-hole pilot through the whole pipeline before tracing the rest; hillshade and hint map as tracing layers; fixing part of a shape with boolean operations (cut, replace, union, clean the joins).
+- Phase 4: OPCD House Builder recipe for simple buildings, and an export and Unity import checklist for every building (reflective glass, colliders, materials).
+- Troubleshooting: low FPS from an Overhead Image Creator left on.
 
 **2026-12-10c**
 - Golden rule 62: fetch only the area you need (DEM, lidar and imagery by box, not whole tiles); state the size first.
