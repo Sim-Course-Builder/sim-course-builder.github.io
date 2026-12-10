@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-10d** · Dec 10, 2026
+**Version 2026-12-10e** · Dec 10, 2026
 
 > **Read this first**
 >
@@ -531,8 +531,6 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
 ## Phase 3: Inkscape splining (OPCD section IV)
 
 **What you'll do:** trace the whole course and get a clean .blend back from SVG Jobs.
-
-**Two-hole pilot (recommended for a first course, a new course type, or a designed course):** as OPCD advises, trace two holes first and take them all the way through SVG Jobs, Blender, Unity, GreenKeeper and a quick GSPro test before tracing the rest. Problems in the pipeline then show up after a few hours, not days. Claude asks in the app at the start of this phase whether to run the pilot (recommended: yes for a first or designed course; no when the course has a good FairwayMapper / OpenStreetMap outline and you've built courses before).
 
 **Fixing part of a traced shape (Inkscape boolean operations, OPCD advanced topic):** never retrace a long shape to fix one stretch. Claude does it by script on the SVG (the same operations as Inkscape's Path menu): (1) draw a cutter straight across the shape at each end of the bad stretch, (2) Division (the top object cuts the one below; the cutter disappears), (3) delete the bad middle piece, (4) trace or generate just that stretch, overlapping the ends slightly, (5) Union it back (the result keeps the bottom shape's name, fill and stroke). Then clean every join: remove doubled or very close nodes, make the join nodes smooth (rounded) and check there are no spikes or sharp kinks, because those break SVG Jobs. Other operations: Difference (cut a hole), Intersection (keep the overlap), Exclusion (remove the overlap), Cut Path. Loops in cart paths are fine with the current processing, so don't cut paths apart just to remove a loop.
 
@@ -2129,6 +2127,9 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-10e**
+- Phase 3: the two-hole pilot is removed (builder's decision: it slows the build down). Trace and build the whole course as before.
 
 **2026-12-10d**
 - Phase 2: scale and lineup check after the terrain import, and a terrain hint map from the lidar for tracing (OPCD's Overhead Image Creator "reverse splining", automated; OPCD's manual steps included).
