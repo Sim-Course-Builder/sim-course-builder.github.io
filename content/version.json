@@ -1,11 +1,12 @@
 {
   "app_version": "1.2.2",
-  "playbook_version": "2026-12-06a",
+  "playbook_version": "2026-12-10a",
   "toolkit_version": "2026-12-03e",
-  "released": "2026-12-02",
-  "playbook_md5": "ad3370443f6f87b9b3623aedd15f012d",
+  "released": "2026-12-10",
+  "playbook_md5": "70d20b5ba16fd6c05e0802dea51c2c9b",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook 2026-12-10a: golden rules 55 (sources weighed by evidence, overlays, source-to-trace and trace-to-built gates), 56 (path-led bridges), 57 (hero features: socket-build-place, optional generated models, massing first, approved asset vs proven method), 58 (shape review then blend sweep and realism), 59 (roles and limits), 60 (runtime verification of water shaders and the GSPro test chain), 61 (feature kits and tool trials).",
     "Playbook 2026-12-06a: golden rules 52 (hero pieces: no hand building, test scene, identity first, shape before detail), 53 (binding gates with severity: scratch, integrated, in-game), 54 (tools before new code: registry, isolated trials, OPCD operator traps, junction checks, failed methods).",
     "Playbook 2026-12-05g: golden rule 51, the feature recipe (close photos first, start from a base such as OPCD tools or toolkit scripts, each source has one job, one clear ask with a time box and one fix pass, then park; one package per batch).",
     "Playbook 2026-12-05f: golden rule 50 (automatic quality checker before every review picture with starting limits, saved camera fits and references, regression test scenes, short review packets, approved vs candidate methods kept separate, early Unity tests, builder time measured); the 30-minute report is an automatic progress update; helpers may build tools on scratch copies only; Phase 4 split of the builder's hour and review batching.",
