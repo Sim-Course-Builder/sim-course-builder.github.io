@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-10e** · Dec 10, 2026
+**Version 2026-12-10f** · Dec 10, 2026
 
 > **Read this first**
 >
@@ -338,7 +338,7 @@ Phase 0 puts these into a CLAUDE.md file in your project folder, so every Claude
 
 62. **Fetch only the area you need (every download).** Never download whole lidar or imagery tiles to work on a small area. Ask the data service for just the box you need plus a margin: a 1 m bare-earth DEM from the USGS 3DEP elevation service (its ImageServer "exportImage", clipped to the box, in the project's coordinate system), lidar points read by box from the cloud-hosted EPT/COPC copy, and aerial imagery exported by box. Use whole tiles only if the box request fails, and say so. Before any download, state its size and time in the app; downloads still need the builder's OK.
 
-63. **Never go silent (every long job).** Run anything that takes over about a minute (downloads, builds, renders, batch scripts) in the background with progress output, never as one long foreground command that blocks you. Keep BUILD\_STATUS.json's doing line current with progress (percent, MB, files, time left) at least every 5 minutes, and check HELPER\_INBOX.md between progress checks. If a job hangs or crawls, stop it, say so in the app and switch to a faster method (golden rule 62).
+63. **Never go silent (every long job).** Run anything that takes over about a minute (downloads, builds, renders, batch scripts) in the background with progress output, never as one long foreground command that blocks you. Keep BUILD\_STATUS.json's doing line current with progress (percent, MB, files, time left) at least every 5 minutes, and check HELPER\_INBOX.md between progress checks. If a job hangs or crawls, stop it, say so in the app and switch to a faster method (golden rule 62). **Unity batch mode:** Unity can't open a project that's already open in the Unity Editor: a batch run on an open project fails or sits waiting. Before any batch run, check for the project's Temp/UnityLockfile or a running Unity Editor with this project. If the Editor is open, either do the job inside the open Editor (an editor script) or ask in the app to save and close it first; never start a second Unity on the same project. Always run batch mode with -logFile, watch the log, and report progress from it. Set a time limit of twice your estimate: past it, read the log, stop only your own batch process if it's stuck, and report in the app.
 
 64. **Only real answers count (every question).** Claude Code's chat box can show a grey suggested reply ("I did this", "yes"); a builder may send one by mistake. A builder's step counts as done only from the app (DASHBOARD: DONE BY ME, ANSWER, OK FOR) or from a chat message that names the step. A bare short chat reply that matches no open question: don't act on it; check the real state (for example, is the dialog still open?) and ask in the app which step was meant.
 
@@ -2127,6 +2127,9 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-10f**
+- Golden rule 63: Unity batch mode never runs on a project that's open in the Unity Editor (it hangs); always log to a file, report progress, and stop after twice the estimate.
 
 **2026-12-10e**
 - Phase 3: the two-hole pilot is removed (builder's decision: it slows the build down). Trace and build the whole course as before.
