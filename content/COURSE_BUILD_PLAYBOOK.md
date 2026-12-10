@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-10h** · Dec 10, 2026
+**Version 2026-12-10i** · Dec 10, 2026
 
 > **Read this first**
 >
@@ -226,6 +226,14 @@ Then go straight on to Phase 0.
 
 Phase 0 puts these into a CLAUDE.md file in your project folder, so every Claude Code session follows them.
 
+**Speed first (golden rule 65 overrides every slower rule below).**
+- **Quick jobs** (anything the builder could do by hand in about a minute): do it straight away. One backup if it changes a file, one screenshot, a one-line reply. No review agents, dry runs, batch renders or long reports.
+- **Full checks** (backups with MD5 lists, independent reviews, gates, batch renders) only for big or risky work: whole-course writes, hero models, Set Mesh runs, Arborist writes and the final build.
+- **Time estimate before each step.** If a step runs 30 minutes past its estimate, stop, say why, and offer a quicker way before going on.
+- **The builder's clicks when faster.** If the builder can do a small click faster than you can script it, give the exact click instead of scripting it.
+- **Never wait on the builder.** When a step needs the builder, post it to the app with exact instructions, then go straight on to the next step that doesn't depend on it, and come back when it's marked done.
+- **Long commands run in the background** with a log and a time limit (rule 63). Where possible, a Claude Code PreToolUse hook enforces this, so it can't be forgotten.
+
 1. Ask for every permission up front, then list back the sections received.
 2. Back up before every change; keep a HANDOFF.md log and a ROLLBACK table; never save until the user has looked.
 3. Before changing a file, check whether it's open in a program (Inkscape, Blender, Unity, Arborist or GreenKeeper): check the running processes and their window titles; for Unity, any file inside the open project counts as open. Only if it is open, tell the user which program and remind them to **save first, then close** it (a * in the title bar means unsaved changes), and wait until they say it's closed. Then confirm the program is gone and check the file's save time so you work on their latest save. Never edit a file while it's open in a program, and tell the user when it's safe to reopen it.
@@ -341,6 +349,8 @@ Phase 0 puts these into a CLAUDE.md file in your project folder, so every Claude
 63. **Never go silent (every long job).** Run anything that takes over about a minute (downloads, builds, renders, batch scripts) in the background with progress output, never as one long foreground command that blocks you. Keep BUILD\_STATUS.json's doing line current with progress (percent, MB, files, time left) at least every 5 minutes, and check HELPER\_INBOX.md between progress checks. If a job hangs or crawls, stop it, say so in the app and switch to a faster method (golden rule 62). **Unity batch mode:** Unity can't open a project that's already open in the Unity Editor: a batch run on an open project fails or sits waiting. Before any batch run, check for the project's Temp/UnityLockfile or a running Unity Editor with this project. If the Editor is open, either do the job inside the open Editor (an editor script) or ask in the app to save and close it first; never start a second Unity on the same project. Always run batch mode with -logFile, watch the log, and report progress from it. Set a time limit of twice your estimate: past it, read the log, stop only your own batch process if it's stuck, and report in the app.
 
 64. **Only real answers count (every question).** Claude Code's chat box can show a grey suggested reply ("I did this", "yes"); a builder may send one by mistake. A builder's step counts as done only from the app (DASHBOARD: DONE BY ME, ANSWER, OK FOR) or from a chat message that names the step. A bare short chat reply that matches no open question: don't act on it; check the real state (for example, is the dialog still open?) and ask in the app which step was meant.
+
+65. **Speed first (every step).** See the Speed first box at the top of these rules: quick jobs done straight away with no reviews, full checks only for big or risky work, a time estimate per step with a stop at 30 minutes over, the builder's click when it's faster, and never waiting on the builder (post the step and move on to independent work).
 
 **Message to Claude Code** (if you're joining partway through, or anytime Claude drifts from the rules, ask for it in the app's note box)
 
@@ -2140,6 +2150,9 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-10i**
+- Golden rule 65, Speed first: quick jobs with no reviews, full checks only for big or risky work, time estimates with a 30-minute stop, the builder's click when faster, and never waiting on the builder.
 
 **2026-12-10h**
 - Fixes from OPCD's own videos: keep the inner terrain's collider on; GreenKeeper V4 hazard types (no lateral setting); rating and slope from GreenKeeper's calculator; the Arborist lighting file in the beta package; the SGT site submission before Beta Complete; off-PC backups for everyone.
