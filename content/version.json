@@ -1,11 +1,13 @@
 {
   "app_version": "1.2.5",
-  "playbook_version": "2026-12-10f",
+  "playbook_version": "2026-12-10h",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-10",
-  "playbook_md5": "8d5e849974b966f7fae95d299b31fe56",
+  "playbook_md5": "3d1292b1bd3e6a0de33fb6275d7075a7",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook 2026-12-10h: corrections from OPCD's videos (terrain collider, GreenKeeper hazard types, rating and slope, Arborist lighting file, SGT submission, backups).",
+    "Playbook 2026-12-10g: from OPCD's advanced Unity videos: Auto Fence Builder with dry stone wall settings, adding new ground textures to the OPCD shader, a tree LOD check, all eight tee-marker slots, and new pre-build checks.",
     "App 1.2.5 and playbook 2026-12-10f: Claude Code no longer starts Unity batch mode on a project that's open in the Unity Editor (the cause of long stalls); batch runs log progress and stop after twice their estimate.",
     "Playbook 2026-12-10e: the two-hole pilot is removed; the course is traced and built in one go as before.",
     "Playbook 2026-12-10d: automatic scale check and a lidar terrain hint map for tracing (OPCD's Overhead Image Creator idea, automated), an optional two-hole pilot, fixing part of a traced shape with boolean operations, OPCD's House Builder for simple buildings, and an export and Unity import checklist for every building.",

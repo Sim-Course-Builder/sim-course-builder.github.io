@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-10f** · Dec 10, 2026
+**Version 2026-12-10h** · Dec 10, 2026
 
 > **Read this first**
 >
@@ -1029,7 +1029,7 @@ Claude says which step it's on in every report.
       I've exported my course FBX files from Blender into the Unity project's Assets/FBX folder. Back up the Unity scene and project first, then do these OPCD video steps for me:
       1. Import the FBX files with the import settings from "Importing Your FBX Files Into Unity".
       2. Add them to the scene as "Adding Your FBX Files to Your Scene" shows (position and hierarchy).
-      3. Fix z-fighting on the inner terrain: turn its Draw off and its collider off. Keep the Outer terrain GameObject active and drawn: it is the land beyond the course. (Drawing the inner terrain 2 m lower is only a short-term test for gaps. If you try it, turn Draw off again before the final build.)
+      3. Fix z-fighting on the inner terrain: turn its Draw off but **keep its collider on** (the planting tools need it, and Build Course turns it off for the game). Keep the Outer terrain GameObject active and drawn (if it flickers against the outer mesh, turn its Draw off too): it is the land beyond the course. (Drawing the inner terrain 2 m lower is only a short-term test for gaps. If you try it, turn Draw off again before the final build.)
       4. Run the Set Mesh Material tool. Show me the available themes and let me pick one before applying it.
       5. Check physics materials (sand, pinestraw, water and liners) on every bunker and lake.
       6. Make lake bed edges and blend ribbons the rough's grass colour; fairway ribbons rough-to-fairway.
@@ -1285,14 +1285,26 @@ Claude says which step it's on in every report.
     *GSPro uses its standard markers unless you set your own. This is done in the Unity scene, not GreenKeeper: the OPCD **CourseOverrides** object (Tools > Course Overrides Editor) holds one marker per tee slot. Send Claude a photo of the real marker with a tape measure in it. (Claude: at this step, ask the user whether they want custom tee markers. If yes, ask for the photo with a tape measure. If no, skip to Building the Course.)*
 
     ```
-    Custom tee markers. My photo of the real marker is attached (with a tape measure for size). Back up the scene first. Build a low-poly model at real size (a few hundred triangles), with the logo traced from my photo, and make one version per tee set (Black, Blue, White, Silver/Yellow slot, Gold/Red slot) unless the course uses fewer. Set them in the OPCD CourseOverrides object (Tools > Course Overrides Editor), one per tee slot. Show me the model next to my photo and a view from a tee before the build.
+    Custom tee markers. My photo of the real marker is attached (with a tape measure for size). Back up the scene first. Build a low-poly model at real size (a few hundred triangles), with the logo traced from my photo, and make one version per tee set unless the course uses fewer. The editor's slots are Black, Blue, White, Yellow, Green, Red, Junior and Par 3, plus a flag texture (512x512, only the top 512x385 shows: use the template in Resources/Course Overrides), a flagpole texture and a flag wrap colour. Press Update after every change. If you use "Add Tees and Pin example" to preview, press Clear before building: the preview clones are real objects and would ship with the course. Set them in the OPCD CourseOverrides object (Tools > Course Overrides Editor), one per tee slot. Show me the model next to my photo and a view from a tee before the build.
     ```
+  - **Fences and walls with Auto Fence Builder** (Optional; paid Unity asset "Auto Fence and Wall Builder", only if the builder owns it; check it supports Unity 2018 before buying)
+    - Videos: [Intro and Installation](https://youtu.be/WnQFjZCzFvM), [Learning and Exploring](https://youtu.be/AbYoeuP_lvA), [Building a Custom Fence](https://youtu.be/w8xd8vHjOk4)
+    - **Flow:** GameObject > Create Auto Fence Builder; Shift+click in the Scene view to place points (Show Controls to drag them; Ctrl+Shift+click adds or removes a point); pick a preset, then adjust posts, rails and sequences. Commit with **Finish and Start New** into an empty "Raw Fences" object at 0,0,0, then press **Merge Mesh Copy**, **turn the raw fence off** (otherwise it draws twice), **delete the posts the merge adds even when posts are off**, and add a **Mesh Collider** if balls should hit it. Save good settings as a preset for reuse.
+    - **Dry stone wall settings that worked:** design on flat ground first; 7-8 sequence steps (2-3 shows a repeat); posts off; rail size 1 on every axis (no gaps, no stretched texture); lower it with Position Offset Y, never by scaling Y; vary each step by rotation, front-back flip and Mirror Z (never flip it upside down); the last step must join both the step before it and step 1; random small rotations off; about 0.45-0.6 m thick; check at golfer eye height and tint the material to the course's rock.
+    - **Claude's part:** after the builder commits a fence, an editor script can turn off the raw objects, delete stray post children, add Mesh Colliders and swap materials. Before every build, Auto Fence Builder must be unloaded (below).
+  - **New ground textures for the OPCD MAHS shader** (Optional; for looks the base textures don't have, for example red sandstone or desert gravel; at most about 4 added textures, since each one grows the project)
+    - Videos: [Background and Theory](https://youtu.be/bt5Ch7lyXwk), [Quixel Mixer](https://youtu.be/SlG_5571bmM), [Inverting the Roughness Channel](https://youtu.be/H9WJtNtm7as), [Adding Textures to the OPCD Array](https://youtu.be/0a-oLVCQ1xg)
+    - **Make the set** in Quixel Mixer (free with an Epic account; the builder signs in): a 2048 mix, exported with Metalness maps and the Advanced setup: Albedo, Normal, AO, Metalness, Roughness, Displacement renamed to Height, plus a custom **MAHS** map (PNG, RGBA, 8-bit: R = Metalness, G = AO, B = Height, A = Roughness), into `Assets/Resources/OPCD MAHS Resources/Extra Materials/<name>`. Avoid strong repeating features for large open areas. A free CC0 texture set packed into the same channels also works.
+    - **Prepare:** invert the MAHS alpha channel (A = 255 - A; Claude does this by script); set the normal map's Texture Type to Normal map.
+    - **Add to the arrays:** back up both arrays in `Assets/Resources/OPCD MAHS Resources/Arrays` first. In Window > Texture Array Creator, load the detail array at 2048 (pairs: Albedo in the even slot 2k, MAHS in 2k+1) and add the new pair at the end; load the normal array at 1024 and add the normal map in slot k. Always read the current sizes first (in the video: detail 40, normal 20, so the first new pair goes in 40/41 and normal 20).
+    - **Use it:** duplicate an OPCD MAHS material, set the red detail index to the new Albedo slot (2k), turn off the base index layer and the red detail tint, then tune brightness, saturation and colour. Or put it on another channel and vertex-paint it into an existing mesh.
+  - **Tree LOD check** (Claude, by script, for every tree or plant prefab used): report each prefab's LOD0 triangle count. GSPro shows LOD0 a long way out, so over about 8-10k triangles is too heavy: remove LOD0 from the LOD Group **and delete the LOD0 child mesh** (a mesh left outside the group draws twice), recalculate the bands, set the first transition near 95% and apply the prefab. In the video this saved about 11k triangles per tree. [Video](https://youtu.be/D57NF4_ZceQ)
   - **F. Building the Course** (Claude)
     - [Unload/Purge Auto Fence Builder](https://youtu.be/239azMVgIqw) (if installed)
     - [Building Your Course File (11/2025)](https://youtu.be/ZonDhtFhZhI)
 
     ```
-    Back up the scene first. Wait for scripts to finish compiling, unload the Auto Fence Builder if it's installed, and compress the lidar package's 8k images. Then run Build Course and keep a roll-back copy of the first working build. Tell me when it's ready to fly in Unity.
+    Back up the scene first. Wait for scripts to finish compiling, unload the Auto Fence Builder if it's installed (its Inspector > Global > Refresh/Unload > Unload Unused Assets; otherwise every fence model ships in the build, a gigabyte or more), check that no raw Auto Fence Builder fences are still switched on, no Course Overrides preview tees or pins are left and no Overhead Image Creator is enabled, and compress the lidar package's 8k images. Then run Build Course and keep a roll-back copy of the first working build. Tell me when it's ready to fly in Unity.
     ```
 
     Claude builds in batch mode with the Unity window closed. **Build Course settings** (also the steps if the build has to run in the editor):
@@ -1801,7 +1813,7 @@ Optional: Tree Ground Painter. Back up the Unity project first (and the FBX file
     - Put a grass/scrub clear mask over every tee pad: no Arborist grass or plants on a tee.
     - Check: Claude lists every tee's margin to the pad edge, and you check the tee shots in GreenKeeper (Claude guides you). Those show the back tee only, and on some courses no markers at all, so the numbers check covers the rest.
   - **Pins:** 4 per green at about 15 / 50 / 85 % of the depth plus one off-side, 8 m+ apart where the green allows, 3 m+ from the edge and 4 m+ from bunkers, on slopes of 3 % or less.
-  - **Penalty areas:** where the photos show red stakes in the native scrub, mark the canyons bordering play as lateral penalty areas (not the whole deep rough), split so no piece encloses a tee, fairway or green.
+  - **Penalty areas:** where the photos show red stakes in the native scrub, mark the canyons bordering play as penalty areas (not the whole deep rough; GreenKeeper V4 has no lateral setting, the game picks the drop), split so no piece encloses a tee, fairway or green.
   - **Benchmark:** 1920x1080 Ultra (set in the launcher), Arborist ON, loaded from GSPro's Courses folder. Run it twice: a first-run hitch can give one hole a bad minimum. Then record the score with **SAVE > Overwrite Existing**. Afterwards Claude compares the saved .GKD with the backup: only the PerformanceScore should change (plus GreenKeeper's own sub-millimetre rounding). GreenKeeper also regenerates coursedetails.txt, the .csv and the scorecard pictures. Copy them all back to the Course Build. Compare benchmark numbers only between runs on the same PC.
 
   **Message to Claude Code: splash image**
@@ -1832,7 +1844,7 @@ Optional: Tree Ground Painter. Back up the Unity project first (and the FBX file
   - [Hazards](https://youtu.be/qlZqZ_xmcug)
 
     ```
-    Back up the .GKD first. Mark hazards from our Blender outlines: every bunker, lake and stream, plus penalty areas (native or environmental areas) where the real course has them (red or yellow stakes in my photos, local rules). Set lateral or regular water correctly and add drop zones where the real course has them; if I want no drop zones, turn them off AND clear their stored positions (GreenKeeper turns them back on otherwise). Trace the water outlines from the water meshes so they match the real edges. Keep penalty polygons to about 40 or fewer, 60 points or fewer each. List each hazard per hole with its type and size, and flag any tiny or broken ones.
+    Back up the .GKD first. Mark hazards from our Blender outlines: every bunker, lake and stream, plus penalty areas (native or environmental areas) where the real course has them (red or yellow stakes in my photos, local rules). Pick each hazard's type (standard, Free Drop, No As It Lies, Inner OB, Drop Zone, Island Green; V4 has no lateral setting) and add drop zones where the real course has them; if I want no drop zones, turn them off AND clear their stored positions (GreenKeeper turns them back on otherwise). Trace the water outlines from the water meshes so they match the real edges. Keep penalty polygons to about 40 or fewer, 60 points or fewer each. List each hazard per hole with its type and size, and flag any tiny or broken ones.
     ```
   - [Tees and Aim Points](https://youtu.be/3cghWdfkUME)
 
@@ -1847,7 +1859,7 @@ Optional: Tree Ground Painter. Back up the Unity project first (and the FBX file
   - [Scorecards and Ratings/Slopes](https://youtu.be/66ND3TTLAFE)
 
     ```
-    Back up the .GKD first. Fill in the scorecard from the real card ([SCORECARD]): par, handicap and yardage per hole for each tee set, and the course rating and slope for each tee (from the card or the USGA/GHIN listing). Recompute the totals and show me it side by side with the real card.
+    Back up the .GKD first. Fill in the scorecard from the real card ([SCORECARD]): par, handicap and yardage per hole for each tee set, and the course rating and slope for each tee (use GreenKeeper's calculator with the men's BlueGolf ratings; printed cards are often out of date). Recompute the totals and show me it side by side with the real card.
     ```
   - [Finishing Up - Benchmark and Save](https://youtu.be/ZeYi_7KlEQM) (You)
 
@@ -1974,9 +1986,10 @@ Phase 10. Wait for compiling, make sure the lidar images are compressed, back up
   ```
   Run the OPCD Beta Submission Checklist (Phase 11) on [COURSE] before I submit. Back up first and change nothing yet. Check everything you can from the files, the Unity scene, the .GKD and renders from the tees and common viewpoints: billboard and LOD colours, ground under bridges and buildings, plants on cart paths, cart path smoothness, water reflections, tee marker heights, 3D grass, wind consistency, colour saturation, physics vs look, blends, splash and lat/long, OOB vs hazards and water, hazard overlaps, pin slopes and positions, Max Stimp, scorecard and ratings, colliders with no physics material and mesh colliders on leaves. Have a fresh review agent check your renders. Write BETA_CHECKLIST_REPORT.md with pass / fix / for-me-to-check for every item, with pictures, then ask me in the app which fixes to make. List the checks only I can do (tee cameras, Collider Inspector, benchmark) with exact steps.
   ```
-- **Beta package (Claude builds it; you upload).** Zip the installed, benchmarked course folder from GSPro's Courses folder, after checking it matches the Course Build by MD5. Put in only what GSPro uses: [COURSE].gspcrse, [COURSE].GKD, arboristdata.dat, arboristspawnpositions.json, arboristversion.dat, coursedetails.txt, [COURSE].gspcrse.csv, the scorecard and benchmark .jpg files, the splash .jpg and CourseImages\ (TeeShot and Approach). Leave out every backup or test file (.bkp, .before\_\*, \*\_BAK, \*\_ORIGINAL, \*\_CHECK, GSPro play stats). Never zip the Course Build or project folder. Test the zip, unzip it to a temp folder and check it by MD5. Give the user the .GKD path for the form and the zip path. If the checklist wants Approach pictures and there are none, capture them first.
+- **Beta package (Claude builds it; you upload).** Zip the installed, benchmarked course folder from GSPro's Courses folder, after checking it matches the Course Build by MD5. Put in only what GSPro uses: [COURSE].gspcrse, [COURSE].GKD, arboristdata.dat, arboristspawnpositions.json, arboristversion.dat, arboristpostprocessing.dat (if it exists: it controls GSPro's lighting), coursedetails.txt, [COURSE].gspcrse.csv, the scorecard and benchmark .jpg files, the splash .jpg and CourseImages\ (TeeShot and Approach). Leave out every backup or test file (.bkp, .before\_\*, \*\_BAK, \*\_ORIGINAL, \*\_CHECK, GSPro play stats). Never zip the Course Build or project folder. Test the zip, unzip it to a temp folder and check it by MD5. Give the user the .GKD path for the form and the zip path. If the checklist wants Approach pictures and there are none, capture them first.
 - **Submit in the OPCD App** (You). Open the OPCD App > Course Workflow > Beta Release. Answer both Beta Preferences (they're required): where you plan to publish after beta (SGT Public Server, Community Server or Not sure yet) and what kind of testing you want (Full critique, Visual fixes only, Quick sanity check or Own testers). For a first course, "Not sure yet" and "Full critique" are a good choice. Share the beta zip from Google Drive or Dropbox set to "anyone with the link": OneDrive links get refused. Submitting creates your thread in #new-beta-test-forum on the OPCD Discord, named "[Course] (Version 1) by [you]".
 - **Beta testing** (Both). The testers post what they find in your thread. Paste it to Claude Code; it fixes, rebuilds, reinstalls and re-zips the course, then click "Update Beta (re-upload / change URL)" in the Beta Release tab. Repeat until the thread has no open issues.
+- **Submit on the SGT site first** (You). simulatorgolftour.com > Submit a Course Design, with coursedetails.txt, the imperial scorecard .jpg, the splash .jpg, the zip link, and the tips and men's tee ratings. If you use Update Beta later, re-share and re-validate the link even when the same zip is replaced.
 - **Finish** (You). Click "Beta Complete - Released on SGT Public Server" (SGT does its own review, and the course must be bug-free) or "Request Community Server Publish" (a beta admin approves it). Your course is complete. Enjoy!
 
 **Message to Claude Code**
@@ -1993,7 +2006,7 @@ The beta testers posted this in my #new-beta-test-forum thread: [PASTE]. For eac
 
 ## Phase 12: Backups and travel copy
 
-*Optional: only if you work on 2 computers. On one computer, your course is already done.*
+*For everyone: keep versioned backups off the PC (zip archives copied to OneDrive or a USB drive are fine; project files themselves stay off synced folders). The travel copy is only needed if you play on a second computer.*
 
 **Claude:** when Phase 11 is finished, ask in the app "Do you work on 2 computers?" with your recommendation. If the answer is no, record Phase 12 as skipped: the build is complete, and the Finish step in Phase 11 ("Your course is complete. Enjoy!") is the last step. If yes, carry on with this phase; its end is then the last step of the build.
 
@@ -2127,6 +2140,14 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-10h**
+- Fixes from OPCD's own videos: keep the inner terrain's collider on; GreenKeeper V4 hazard types (no lateral setting); rating and slope from GreenKeeper's calculator; the Arborist lighting file in the beta package; the SGT site submission before Beta Complete; off-PC backups for everyone.
+
+**2026-12-10g**
+- Phase 5: Auto Fence Builder (optional) with the flow, the merge clean-up and dry stone wall settings; new ground textures for the OPCD MAHS shader (Quixel Mixer export, channel packing, texture arrays); a tree LOD check by script.
+- Custom tee markers: all eight editor slots, the flag template size, and clearing preview clones.
+- Build Course: new pre-build checks (Auto Fence Builder unloaded, no raw fences on, no preview clones, no Overhead Image Creator).
 
 **2026-12-10f**
 - Golden rule 63: Unity batch mode never runs on a project that's open in the Unity Editor (it hangs); always log to a file, report progress, and stop after twice the estimate.
