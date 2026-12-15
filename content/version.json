@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.8",
+  "app_version": "1.3.9",
   "playbook_version": "2026-12-15b",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
   "playbook_md5": "85d610d2b8c6835492f2ae7a23477a70",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.9: the Tracer's save options and settings are in plain words, each with a line saying what it's for and when you'd use it.",
     "App 1.3.8: the Tracer's Finish box is simpler (one Save and send button; other saves and settings folded away), it warns you when the map square came from a name search instead of your course's lidar square, and changing the square now keeps your shapes on the same ground.",
     "App 1.3.7: the Tracer's tee slope check is less strict (about 4 %, like the build check list), and has Accept all: your tees are kept as drawn, and Claude Code lines them up with their flat pads in the terrain alignment check instead.",
     "App 1.3.6: one-click fixes in the Tracer's checks. Fix all pulls shapes 5 m inside the square and moves bunkers off greens and tees; Delete all removes tiny shapes; Keep all keeps your drafts; Try again re-runs the lidar tee check. Same-surface overlaps say No action needed. Claude Code is told your checks are already fixed, so its finish is one quick pass.",

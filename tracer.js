@@ -891,13 +891,15 @@
       '<div class="row"><button type="button" class="btn primary" data-tr="send">Save and send to Claude Code</button></div>' +
       '<div class="small mute">Saves your tracing into the course folder and tells Claude Code to finish it: it adds the collars, rough and deep rough and joins the shapes.</div>' +
       '<details class="small"><summary>Other ways to save</summary>' +
-      '<div class="row"><button type="button" class="btn small-btn" data-tr="save">Save only (don\'t tell Claude Code yet)</button></div>' +
-      '<div class="row"><button type="button" class="btn small-btn" data-tr="dlSvg">Download the SVG</button><button type="button" class="btn small-btn" data-tr="dlProj">Download a backup of this project</button></div>' +
+      '<div class="tr-opt2"><button type="button" class="btn small-btn" data-tr="save">Save without sending</button><div class="mute">Puts your tracing in the course folder but doesn\'t tell Claude Code yet. Use it if you\'re not finished.</div></div>' +
+      '<div class="tr-opt2"><button type="button" class="btn small-btn" data-tr="dlSvg">Download the drawing</button><div class="mute">A copy of the tracing to open in Inkscape yourself. You don\'t need this normally.</div></div>' +
+      '<div class="tr-opt2"><button type="button" class="btn small-btn" data-tr="dlProj">Download a backup</button><div class="mute">A copy of your work you can open again later or on another PC.</div></div>' +
       '<div class="mute">Your work also saves itself in this browser as you go.</div></details>' +
-      '<details class="small"><summary>Settings (square, colours, cart path width)</summary><div class="soft">Square from ' + esc(s.from || '') + ': SW corner E ' + s.e0 + ' N ' + s.n0 + ', ' + s.size + ' m, EPSG ' + s.epsg + '.</div>' +
-      '<div class="row"><button type="button" class="btn small-btn" data-tr="newSquare">Change the square</button><label class="btn small-btn" title="Only if OPCD changes its colours">Load OPCD colours (.gpl)<input type="file" id="trGpl" accept=".gpl" hidden></label></div>' +
-      '<label class="small">Cart path width <input type="number" id="trPW" value="' + (P().pathWidth || 2.5) + '" step="0.1" min="1" max="6" style="width:64px"> m</label>' +
-      '<div class="mute">Maps: ' + Object.keys(MAPS).map(function (k) { return MAPS[k].note; }).join(' · ') + '. Map shapes and search © OpenStreetMap contributors (ODbL).</div></details></section>';
+      '<details class="small"><summary>Settings (you can usually ignore these)</summary>' +
+      '<div class="tr-opt2"><div><b>Map area:</b> ' + esc((s.from || '').replace(/^search:\s*/i, '').replace(/,\s*\d+$/, '').replace(/^course lidar square$/i, 'your course\'s lidar square')) + ', ' + (s.size / 1000).toFixed(2) + ' km square</div><div class="mute" title="SW corner E ' + s.e0 + ' N ' + s.n0 + ', EPSG ' + s.epsg + '">The square of ground you\'re tracing on.</div><button type="button" class="btn small-btn" data-tr="newSquare">Change the map area</button><div class="mute">Only if the map shows the wrong place.</div></div>' +
+      '<div class="tr-opt2"><label class="small"><b>Cart path width</b> <input type="number" id="trPW" value="' + (P().pathWidth || 2.5) + '" step="0.1" min="1" max="6" style="width:64px"> m</label><div class="mute">How wide new cart paths are drawn (2.5 m is normal).</div></div>' +
+      '<div class="tr-opt2"><label class="btn small-btn">Load OPCD colours<input type="file" id="trGpl" accept=".gpl" hidden></label><div class="mute">Only if OPCD ever changes its surface colours. The right colours are already built in.</div></div>' +
+      '<div class="mute" style="font-size:11px">Map credits: ' + Object.keys(MAPS).map(function (k) { return MAPS[k].note; }).join(' · ') + '. Map shapes and search © OpenStreetMap contributors (ODbL).</div></details></section>';
     h += '<p class="small mute">Keys: V select · P draw · L path · G hero feature · H hand (or hold Space) · 1-9, 0 surface · K keep · N next draft · C sharp point · Del delete · Q next map · E hide map · F fit · Ctrl+Z / Ctrl+Y · Enter finishes a shape.</p>';
     sd.innerHTML = h;
   }
