@@ -450,7 +450,7 @@
   function osmToShapes(js) {
     const s = sq(), out = [];
     const inSq = function (p) { return p[0] > -50 && p[1] > -50 && p[0] < s.size + 50 && p[1] < s.size + 50; };
-    const clamp = function (p) { return [Math.max(5, Math.min(s.size - 5, p[0])), Math.max(5, Math.min(s.size - 5, p[1]))]; };
+    const clamp = function (p) { return [Math.max(6, Math.min(s.size - 6, p[0])), Math.max(6, Math.min(s.size - 6, p[1]))]; };
     const map = function (t) {
       const g = t.golf, ww = t.waterway;
       if (g === 'green') return ['Green', 'area']; if (g === 'fairway') return ['Fairway', 'area']; if (g === 'tee') return ['Tee', 'area'];
@@ -473,8 +473,16 @@
         let kind = m[1];
         if (kind === 'area' && !closed) return;     // an unclosed area outline is unusable
         if (kind === 'path' && closed && m[0] === 'Concrete') kind = 'area';   // a mapped paved area
-        pts = pts.map(clamp);
         const sharp = surf(m[0])[3] === 'sharp';
+        if (kind === 'path') {   // keep only the parts inside the square (6 m in), never slide a line along the edge
+          const inn = function (p) { return p[0] >= 6 && p[1] >= 6 && p[0] <= s.size - 6 && p[1] <= s.size - 6; };
+          let run = [];
+          const flush = function () { if (run.length >= 2) out.push({ id: uid(), surface: m[0], kind: 'path', pts: run, corners: run.map(function () { return false; }), width: m[0] === 'Creek' ? 2 : +(P().pathWidth || 2.5), draft: true, src: 'OpenStreetMap ' + e.type + ' ' + e.id }); run = []; };
+          pts.forEach(function (p) { if (inn(p)) run.push(p); else flush(); });
+          flush();
+          return;
+        }
+        pts = pts.map(clamp);
         out.push({ id: uid(), surface: m[0], kind: kind, pts: pts, corners: pts.map(function () { return kind === 'area' && sharp; }), width: kind === 'path' ? (m[0] === 'Creek' ? 2 : +(P().pathWidth || 2.5)) : undefined, draft: true, src: 'OpenStreetMap ' + e.type + ' ' + e.id + (t.ref ? ' (hole ' + t.ref + ')' : '') });
       });
     });
@@ -486,24 +494,25 @@
     const s = sq(), out = [], shapes = P().shapes;
     const polys = shapes.map(function (sh) { return outline(sh); });
     const drafts = shapes.filter(function (x) { return x.draft; });
-    if (drafts.length) out.push({ lv: 'warn', text: drafts.length + ' shapes are still drafts (dashed): check each against the map, fix it, then Keep. Drafts export like any shape.', id: drafts[0].id });
+    drafts.forEach(function (d) { out.push({ k: 'draft', lv: 'warn', text: 'Draft', id: d.id }); });
+    if (false) out.push({ k: 'draft', lv: 'warn', text: drafts.length + ' shapes are still drafts (dashed): check each against the map, fix it, then Keep. Drafts export like any shape.', id: drafts[0].id });
     shapes.forEach(function (sh, i) {
       const p = polys[i], name = sh.surface + (sh.kind === 'path' ? ' path' : '');
-      if (p.length < 3) { out.push({ lv: 'error', text: name + ' has too few points.', id: sh.id }); return; }
+      if (p.length < 3) { out.push({ k: 'few', lv: 'error', text: name + ' has too few points.', id: sh.id }); return; }
       const a = area(p);
-      if (a < 1) out.push({ lv: 'error', text: name + ' is tiny (' + a.toFixed(2) + ' m²): delete it or make it bigger.', id: sh.id });
+      if (a < 1) out.push({ k: 'tiny', lv: 'error', text: name + ' is tiny (' + a.toFixed(2) + ' m²): delete it or make it bigger.', id: sh.id });
       const b = bbox(p);
-      if (b.x < 0 || b.y < 0 || b.x + b.w > s.size || b.y + b.h > s.size) out.push({ lv: 'error', text: name + ' goes outside the map square: pull it inside.', id: sh.id });
-      else if (b.x < 3 || b.y < 3 || b.x + b.w > s.size - 3 || b.y + b.h > s.size - 3) out.push({ lv: 'warn', text: name + ' is within 3 m of the square\'s edge, which can hang SVG Jobs: keep shapes at least 5 m inside.', id: sh.id });
-      if (sh.kind !== 'path') { const x = selfCross(p); if (x) out.push({ lv: 'error', text: name + ' crosses over itself: drag the points so the edge doesn\'t cross.', id: sh.id, at: x }); }
+      if (b.x < 0 || b.y < 0 || b.x + b.w > s.size || b.y + b.h > s.size) out.push({ k: 'outside', lv: 'error', text: name + ' goes outside the map square: pull it inside.', id: sh.id });
+      else if (b.x < 3 || b.y < 3 || b.x + b.w > s.size - 3 || b.y + b.h > s.size - 3) out.push({ k: 'edge', lv: 'warn', text: name + ' is within 3 m of the square\'s edge, which can hang SVG Jobs: keep shapes at least 5 m inside.', id: sh.id });
+      if (sh.kind !== 'path') { const x = selfCross(p); if (x) out.push({ k: 'cross', lv: 'error', text: name + ' crosses over itself: drag the points so the edge doesn\'t cross.', id: sh.id, at: x }); }
     });
     // same surface touching or overlapping (Claude Code joins these before SVG Jobs)
     for (let i = 0; i < shapes.length; i++) for (let j = i + 1; j < shapes.length; j++) {
-      if (shapes[i].surface !== shapes[j].surface) continue;
+      if (shapes[i].surface !== shapes[j].surface || shapes[i].kind === 'path' || shapes[j].kind === 'path') continue;
       const bi = bbox(polys[i]), bj = bbox(polys[j]);
       if (bi.x > bj.x + bj.w + 0.3 || bj.x > bi.x + bi.w + 0.3 || bi.y > bj.y + bj.h + 0.3 || bj.y > bi.y + bi.h + 0.3) continue;
       const g = polyGap(polys[i], polys[j]);
-      if (g < 0.24) out.push({ lv: 'warn', text: 'Two ' + shapes[i].surface + ' shapes touch or overlap. That\'s fine for paths; Claude Code joins same-colour shapes into one before SVG Jobs.', id: shapes[j].id });
+      if (g < 0.24) out.push({ k: 'same', lv: 'warn', text: 'Two ' + shapes[i].surface + ' shapes touch or overlap. That\'s fine for paths; Claude Code joins same-colour shapes into one before SVG Jobs.', id: shapes[j].id });
     }
     // bunkers must not run into greens or tees
     shapes.forEach(function (b, i) {
@@ -513,10 +522,11 @@
         const bi = bbox(polys[i]), bj = bbox(polys[j]);
         if (bi.x > bj.x + bj.w + 1 || bj.x > bi.x + bi.w + 1 || bi.y > bj.y + bj.h + 1 || bj.y > bi.y + bi.h + 1) return;
         const g = polyGap(polys[i], polys[j]);
-        if (g < 0.5) out.push({ lv: o.surface === 'Green' ? 'error' : 'warn', text: 'A bunker runs into a ' + o.surface.toLowerCase() + ': leave a strip of rough between them (about 0.6 m or more).', id: b.id });
+        if (g < 0.5) out.push({ k: 'bunker' + o.surface, lv: o.surface === 'Green' ? 'error' : 'warn', text: 'A bunker runs into a ' + o.surface.toLowerCase() + ': leave a strip of rough between them (about 0.6 m or more).', id: b.id });
       });
     });
-    T.st.checks = out; T.st.showChecks = true; side();
+    T.st.checks = out; T.st.showChecks = true; T.st.gi = {};
+    const first = groups()[0]; if (first) { T.st.curGroup = first.key; goGroup(first.key); } else side();
     // tees should be flat: look them up in the USGS lidar (US only)
     const tees = shapes.filter(function (x) { return x.surface === 'Tee' && x.kind !== 'path'; });
     if (tees.length) { T.st.teeNote = 'Checking ' + tees.length + ' tee boxes against the lidar…'; side(); await teeCheck(tees); }
@@ -530,8 +540,8 @@
     });
     const geom = { points: pts.map(function (q) { return [s.e0 + q[0], s.n0 + s.size - q[1]]; }), spatialReference: { wkid: s.epsg } };
     try {
-      const url = 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/getSamples?geometryType=esriGeometryMultipoint&returnFirstValueOnly=true&f=json&geometry=' + encodeURIComponent(JSON.stringify(geom));
-      const r = await fetch(url); const js = await r.json();
+      const body = new URLSearchParams({ geometryType: 'esriGeometryMultipoint', returnFirstValueOnly: 'true', f: 'json', geometry: JSON.stringify(geom) });
+      const r = await fetch('https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/getSamples', { method: 'POST', body: body }); const js = await r.json();
       if (!js.samples) throw new Error('no samples');
       const z = []; js.samples.forEach(function (sm) { z[sm.locationId] = parseFloat(sm.value); });
       let flagged = 0;
@@ -540,11 +550,39 @@
         if (idx.length < 4) return;
         const zs = idx.map(function (i) { return z[i]; }), drop = Math.max.apply(null, zs) - Math.min.apply(null, zs);
         let maxSlope = 0; for (let a = 1; a < idx.length; a++) { const d = dist(pts[idx[0]], pts[idx[a]]); if (d > 1) maxSlope = Math.max(maxSlope, Math.abs(z[idx[a]] - z[idx[0]]) / d); }
-        if (maxSlope > 0.02 || drop > 0.3) { flagged++; T.st.checks.push({ lv: 'warn', text: 'Tee box slopes ' + (maxSlope * 100).toFixed(1) + '% (drops ' + drop.toFixed(2) + ' m) on the lidar: real tee pads are flat, so it may be off the pad. Move it onto the flat ground.', id: t.id }); }
+        if (maxSlope > 0.02 || drop > 0.3) { flagged++; T.st.checks.push({ k: 'tee', lv: 'warn', text: 'Tee box slopes ' + (maxSlope * 100).toFixed(1) + '% (drops ' + drop.toFixed(2) + ' m) on the lidar: real tee pads are flat, so it may be off the pad. Move it onto the flat ground.', id: t.id }); }
       });
       T.st.teeNote = tees.length + ' tee boxes checked against the USGS lidar: ' + (flagged ? flagged + ' look off the flat pad.' : 'all flat.');
     } catch (e) { T.st.teeNote = 'Couldn\'t check the tees against the lidar (outside the US, or the USGS server is busy).'; }
     side();
+  }
+
+  const GTEXT = {
+    few: ['shape has too few points', 'shapes have too few points'],
+    tiny: ['shape is tiny (under 1 m²): delete it or make it bigger', 'shapes are tiny (under 1 m²): delete them or make them bigger'],
+    outside: ['shape goes outside the map square: pull it inside', 'shapes go outside the map square: pull them inside'],
+    cross: ['shape crosses over itself: drag its points so the edge doesn\'t cross', 'shapes cross over themselves: drag their points so the edges don\'t cross'],
+    bunkerGreen: ['bunker runs into a green: leave a strip of rough (about 0.6 m) between them', 'bunkers run into greens: leave a strip of rough (about 0.6 m) between them'],
+    bunkerTee: ['bunker runs into a tee: leave a strip of rough between them', 'bunkers run into tees: leave a strip of rough between them'],
+    edge: ['shape is within 3 m of the square\'s edge (that can hang SVG Jobs): keep it at least 5 m inside', 'shapes are within 3 m of the square\'s edge (that can hang SVG Jobs): keep them at least 5 m inside'],
+    draft: ['shape is still a draft (dashed): check it against the map, fix it, then Keep (K)', 'shapes are still drafts (dashed): check each against the map, fix it, then Keep (K)'],
+    same: ['place where two shapes of the same surface touch or overlap (fine: Claude Code joins them before SVG Jobs)', 'places where two shapes of the same surface touch or overlap (fine: Claude Code joins them before SVG Jobs)'],
+    tee: ['tee box slopes on the lidar: real tee pads are flat, so it may be off the pad', 'tee boxes slope on the lidar: real tee pads are flat, so they may be off the pad']
+  };
+  const GORDER = ['outside', 'cross', 'few', 'tiny', 'bunkerGreen', 'tee', 'bunkerTee', 'edge', 'draft', 'same'];
+  function groups() {
+    const g = {};
+    (T.st.checks || []).forEach(function (c) { const k = c.k || 'other'; (g[k] = g[k] || { key: k, lv: c.lv, items: [] }).items.push(c); if (c.lv === 'error') g[k].lv = 'error'; });
+    return Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) { return (a.lv === 'error' ? 0 : 1) - (b.lv === 'error' ? 0 : 1) || GORDER.indexOf(a.key) - GORDER.indexOf(b.key); });
+  }
+  function goGroup(key) {
+    const gr = groups().find(function (x) { return x.key === key; }); if (!gr) return;
+    T.st.gi = T.st.gi || {};
+    // skip items whose shape was deleted since the check
+    let i = T.st.gi[key] == null ? 0 : (T.st.gi[key] + 1) % gr.items.length, n = 0;
+    while (n < gr.items.length && !P().shapes.some(function (s) { return s.id === gr.items[i].id; })) { i = (i + 1) % gr.items.length; n++; }
+    T.st.gi[key] = i;
+    goTo(gr.items[i]);
   }
 
   // ---------------- import / export ----------------
@@ -681,9 +719,14 @@
     const ch = T.st.checks;
     h += '<section class="tr-card"><div class="row between"><h3>Check (SVG Jobs rules)</h3><button type="button" class="btn small-btn" data-tr="check">Check</button></div>';
     if (ch) {
-      const er = ch.filter(function (x) { return x.lv === 'error'; }).length, wa = ch.length - er;
+      const gs = groups(), er = gs.filter(function (x) { return x.lv === 'error'; }).reduce(function (a, x) { return a + x.items.length; }, 0), wa = gs.filter(function (x) { return x.lv !== 'error'; }).reduce(function (a, x) { return a + x.items.length; }, 0);
       h += '<div class="small ' + (er ? 'tr-bad' : 'tr-good') + '">' + (er ? er + ' to fix before SVG Jobs' : 'Ready for SVG Jobs') + (wa ? ' · ' + wa + ' to look at' : '') + ' · ' + P().shapes.length + ' shapes</div>';
-      h += '<div class="tr-checks">' + ch.map(function (x, i) { return '<div class="tr-chk ' + x.lv + '"><span class="small">' + esc(x.text) + '</span>' + (x.id ? '<button type="button" class="btn small-btn" data-tr="go" data-i="' + i + '">Go</button>' : '') + '</div>'; }).join('') + '</div>';
+      h += '<div class="tr-checks">' + groups().map(function (g) {
+        const t = GTEXT[g.key] || [g.items[0].text, g.items[0].text], n = g.items.length, at = T.st.gi && T.st.gi[g.key] != null ? T.st.gi[g.key] + 1 : 0;
+        const txt = g.key in GTEXT ? n + ' ' + t[n === 1 ? 0 : 1] : g.items[0].text + (n > 1 ? ' (' + n + ')' : '');
+        const tip = g.key === 'tee' && n === 1 ? g.items[0].text : '';
+        return '<div class="tr-chk ' + g.lv + (T.st.curGroup === g.key ? ' cur' : '') + '"><span class="small" title="' + esc(tip) + '">' + esc(txt) + '</span><button type="button" class="btn small-btn" data-tr="goG" data-k="' + g.key + '">' + (n > 1 ? (at ? at + ' of ' + n + ' · Next' : 'Go to 1 of ' + n) : 'Go') + '</button></div>';
+      }).join('') + '</div>';
       if (T.st.teeNote) h += '<div class="small soft">' + esc(T.st.teeNote) + '</div>';
     } else h += '<div class="small mute">Finds what SVG Jobs would reject (outside the square, crossed edges, tiny shapes, bunkers into greens) and checks the tees are flat on the lidar.</div>';
     h += '</section>';
@@ -737,6 +780,7 @@
     else if (a === 'delDrafts') { const n = P().shapes.filter(function (x) { return x.draft; }).length; if (confirm('Delete all ' + n + ' drafts?')) { snapshot(); P().shapes = P().shapes.filter(function (x) { return !x.draft; }); T.st.sel = null; save(); draw(); side(); } }
     else if (a === 'check') runChecks();
     else if (a === 'go') goTo(T.st.checks[+b.dataset.i]);
+    else if (a === 'goG') { T.st.curGroup = b.dataset.k; goGroup(b.dataset.k); }
     else if (a === 'send') saveToCourse(true);
     else if (a === 'save') saveToCourse(false);
     else if (a === 'dlSvg') download(fileBase() + '_traced.svg', exportSvg(false), 'image/svg+xml');
