@@ -450,6 +450,12 @@
     }
   };
   const MODE_OPTIONAL = { guided: { 8: [4] } };
+  // 1.3.1: Phase 3 by tracing method (the Phase 3 choice card)
+  const P3_TAIL = [[C, 'Tracing PNG into Unity by script: export it, put it on the terrain, check it lines up (you look at the pictures)', ['Exporting to PNG and Importing Into Unity']], [C, 'Check the SVG before the SVG Jobs upload, then save the upload copy with the satellite off as <name>_nosat.svg'], [Y, 'Submit to SVG Jobs and get the .blend back with no errors', ['Submitting Your SVG to SVG Jobs', 'OPCD Web App SVG Processing', 'Following Your Progress Through SVG Jobs', 'Fixing Pre-Cut Errors']]];
+  MODE_STEPS.tracer = { 3: [[C, 'Get the course square ready for the Tracer (lidar calibration and UTM zone in course_config.json)'], [Y, 'Trace the course in the Tracer tab, then press Save and send to Claude Code'], [C, 'Bring your tracing into the course SVG and finish it: collars, rough, deep rough, roads, pads and paths, joined and checked'], [Y, 'Review the file once (fix anything in the Tracer and send it again)']].concat(P3_TAIL) };
+  MODE_STEPS.mapdraft = { 3: [[C, 'FairwayMapper draft and a survey of everything missing, with pictures'], [Y, 'Check the draft shapes in the Map review tab and send your choices, then answer the Phase 3 questions'], [C, 'Finish the file in one pass: fixes, missing shapes, rough, roads, pads and paths'], [Y, 'Review the file once (tweak it in Inkscape if you like)', ['Inkscape Introduction', 'Drawing Paths Correctly', 'Prepping and Exporting Inkscape']]].concat(P3_TAIL) };
+  MODE_STEPS.inkscape = { 3: [[Y, 'Trace the course in Inkscape with the OPCD palette (greens, fairways, tees, bunkers, water, paths)', ['Inkscape Introduction', 'Drawing Paths Correctly', 'Prepping and Exporting Inkscape']], [C, 'Check your tracing and finish it: collars, rough, deep rough, roads, pads and paths'], [Y, 'Review the file once (tweak it in Inkscape if you like)']].concat(P3_TAIL) };
+
   function autoModeMessage(md) {
     const m = /Message: \*"(Phase 6 and 8 in auto mode:[^"]+)"\*/.exec(String(md));
     return m ? m[1].replace(/\[N-N\]/g, '1-18 (all holes)').replace(/\\_/g, '_') : 'Phase 6 and 8 in auto mode: run the toolkit\'s auto mode for all holes, then show me the review page and tell me when to open Arborist. Don\'t ask me anything before the review.';

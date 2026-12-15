@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.3.0'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.3.1'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 10;
@@ -603,11 +603,17 @@
   function howtoLink(s, pk) {
     return s.howto ? '<button type="button" class="linkbtn" data-act="howto" data-p="' + pk + '" data-m="' + esc(s.howto) + '" data-t="' + esc(s.text) + '">How to do this</button>' : '';
   }
+  function traceMode() {
+    const ch = ls.get('choices:' + (S.current ? S.current.id : '-'), {});
+    return ch.traceMode || (S.status && S.status.trace_mode) || null;
+  }
+  function modeFor(pk) { return +pk === 3 ? traceMode() : treeMode(); }
   function treeMode() {
     const ch = ls.get('choices:' + (S.current ? S.current.id : '-'), {});
     return ch.treeMode || (S.status && S.status.tree_mode) || null;
   }
   function modeCard(pk) {
+    if (pk === 3) return traceCard();
     if (pk !== 6 && pk !== 8) return '';
     const m = treeMode();
     if (m) {
@@ -619,6 +625,29 @@
       '<div class="soft small">This covers Phases 6 and 8. You can change it before planting starts.</div></div>' +
       '<div class="choices"><button type="button" class="opt" data-act="setMode" data-m="auto"><b>Auto (fastest)</b><span>Claude Code plants every tree, the deep rough and the native plants in one pass, picking the Arborist items closest to your photos. You get one review page and one look in Arborist at the end, and can swap anything.</span></button>' +
       '<button type="button" class="opt" data-act="setMode" data-m="guided"><b>Guided (most control)</b><span>You pick one Arborist item per tree kind from a look book, approve the plan for each batch of holes, and Claude Code asks for any photos it needs along the way.</span></button></div></div>';
+  }
+  // 1.3.1: how the course gets traced (Phase 3)
+  const TRACE_MODES = {
+    tracer: ['Tracer in this app (recommended)', 'You draw the greens, fairways, tees, bunkers, water and paths on the aerial in the Tracer tab (map shapes come in as drafts to keep or fix). Claude Code adds the rough, collars and deep rough, joins everything and gets it ready for SVG Jobs.'],
+    mapdraft: ['Map draft from Claude Code', 'Claude Code drafts the course from OpenStreetMap and checks every hole. You check the drafts in the Map review tab (Keep / Needs fixing / Delete), then Claude Code finishes the file.'],
+    inkscape: ['Inkscape (OPCD\'s way)', 'You trace everything by hand in Inkscape with the OPCD palette, as the OPCD videos show. Claude Code checks it and finishes the rough and paths.']
+  };
+  function traceCard() {
+    const m = traceMode();
+    if (m && TRACE_MODES[m]) {
+      return '<div class="choice chosen"><div class="msg"><div class="kicker">How the course gets traced</div><div class="title">' + esc(TRACE_MODES[m][0].replace(' (recommended)', '')) + '</div><div class="soft small">' + esc(TRACE_MODES[m][1]) + '</div></div>' +
+        (m === 'tracer' ? '<button type="button" class="btn sm primary" data-act="openView" data-v="trace">Open the Tracer</button>' : m === 'mapdraft' ? '<button type="button" class="btn sm" data-act="openView" data-v="map">Open Map review</button>' : '') +
+        '<button type="button" class="btn sm" data-act="changeTrace">Change</button></div>';
+    }
+    return '<div class="choice"><div class="msg"><div class="kicker">Choose before Phase 3 starts</div><div class="title">How do you want to trace the course?</div>' +
+      '<div class="soft small">You can change it until tracing starts. Claude Code is told your choice.</div></div>' +
+      '<div class="choices">' + Object.keys(TRACE_MODES).map(function (k) { return '<button type="button" class="opt" data-act="setTrace" data-m="' + k + '"><b>' + esc(TRACE_MODES[k][0]) + '</b><span>' + esc(TRACE_MODES[k][1]) + '</span></button>'; }).join('') + '</div></div>';
+  }
+  function stepOpenBtn(s, mine, isDone) {
+    if (!mine || isDone) return '';
+    if (/tracer tab|in the tracer/i.test(s.text || '')) return '<button type="button" class="btn sm primary" data-act="openView" data-v="trace">Open the Tracer</button>';
+    if (/map review/i.test(s.text || '')) return '<button type="button" class="btn sm" data-act="openView" data-v="map">Open Map review</button>';
+    return '';
   }
   function stepTip(s) {
     return s.tip ? '<div class="tip"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 3.5v4l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>' + esc(s.tip) + '</span></div>' : '';
@@ -651,7 +680,7 @@
     try {
       let pk = w.phase != null ? +w.phase : (S.status && S.status.phase_current != null ? +S.status.phase_current : null);
       if (pk == null || isNaN(pk)) return;
-      const steps = CB.stepsFor(S.status, pk, treeMode());
+      const steps = CB.stepsFor(S.status, pk, modeFor(pk));
       const marks = ls.get(marksKey(), {});
       let j = w.step != null ? +w.step - 1 : -1;
       // 1.1.9: the question was about one of Claude Code's reviews (e.g. the map check): your answer closes that review too
@@ -740,7 +769,7 @@
     const p = S.phases.find(function (x) { return x.num === pk; }) || { num: pk, name: 'Phase ' + pk, videos: [] };
     const ps = CB.phaseState(st, pk);
     const marks = ls.get(marksKey(), {});
-    const steps = CB.stepsFor(st, pk, treeMode());
+    const steps = CB.stepsFor(st, pk, modeFor(pk));
     let doneN = 0;
     // the first unfinished step of the current phase: Claude Code picks it up by itself
     const marks0 = ls.get(marksKey(), {});
@@ -847,7 +876,7 @@
         (S.redoOpen === key ? '<label class="field" style="flex:none"><span>What needs redoing, and why?</span><textarea id="redo-' + key + '" rows="3" placeholder="e.g. Beta testers say the bunker on hole 6 is the wrong shape; I need to retrace it in Inkscape"></textarea></label>' +
           '<div class="soft small">Claude Code backs up first, works out which later steps have to be redone too (for example retracing means SVG Jobs, the course merge, Unity and the build again), and asks you here before it changes anything. If the redo is your job, like Inkscape, it tells you exactly what to fix.</div>' +
           '<div class="row"><button type="button" class="btn warn" data-act="sendRedo" data-p="' + pk + '" data-j="' + j + '">Send to Claude Code</button><button type="button" class="btn" data-act="closeRedo">Back</button></div>' : '') +
-        '</div><div class="acts">' + mainBtn + rejBtn + wipBtn + peekBtn + claimBtn + redoBtn + skipBtn + cancelBtn + '</div></div>' + (S.rejectOpen === key ? rejectForm(s, pk, j) : '');
+        '</div><div class="acts">' + stepOpenBtn(s, mine, isDone) + mainBtn + rejBtn + wipBtn + peekBtn + claimBtn + redoBtn + skipBtn + cancelBtn + '</div></div>' + (S.rejectOpen === key ? rejectForm(s, pk, j) : '');
     });
     const effSt = steps.map(function (x, j) { return j === subIdx ? 'todo' : x.status; });
     if (fixIdx > subIdx && subIdx >= 0) { const tmp = rowsArr[subIdx]; rowsArr.splice(subIdx, 1); rowsArr.splice(fixIdx, 0, tmp); const t2 = effSt[subIdx]; effSt.splice(subIdx, 1); effSt.splice(fixIdx, 0, t2); }
@@ -859,7 +888,7 @@
     // 1.1.67: Claude Code listed only part of the current phase: show the rest from the playbook as "Still to come"
     let comingRows = '';
     if (st && st.phases && st.phases[pk] && Array.isArray(st.phases[pk].steps) && st.phases[pk].steps.length && ps !== 'done') {
-      const defs = CB.stepsFor(null, pk, treeMode());
+      const defs = CB.stepsFor(null, pk, modeFor(pk));
       const STOP = ['your', 'with', 'then', 'after', 'review', 'from', 'that', 'this', 'into', 'only', 'script', 'claude', 'code'];
       const words = function (t) { return String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).map(function (w) { return w.replace(/(es|s)$/, ''); }).filter(function (w) { return w.length > 3 && STOP.indexOf(w) < 0; }); };
       const have = steps.map(function (x) { return words(x.text); });
@@ -1513,7 +1542,7 @@
     }, 3000);
   }
   function stepInfo(pk, j) {
-    const steps = CB.stepsFor(S.status, pk, treeMode());
+    const steps = CB.stepsFor(S.status, pk, modeFor(pk));
     const p = S.phases.find(function (x) { return x.num === pk; });
     return { step: steps[j], label: 'Phase ' + pk + ' step ' + (j + 1), phaseName: p ? p.name : '' };
   }
@@ -1832,6 +1861,29 @@
         ch.treeMode = m; ls.set(key, ch);
         toast(S.current.demo ? 'Sample: nothing was sent.' : 'Choice sent to Claude Code (inbox item ' + n + ').');
       } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+      render();
+    },
+    openView: function (el) { setView(el.dataset.v); },
+    setTrace: async function (el) {
+      const m = el.dataset.m;
+      const key = 'choices:' + (S.current ? S.current.id : '-');
+      const ch = ls.get(key, {});
+      const body = {
+        tracer: 'From my dashboard: I\'ll trace the course myself in the app\'s Tracer tab (playbook Phase 3, "Tracing in the app\'s Tracer"). Make sure course_config.json has utm_epsg and the lidar calibration.json is in place so the Tracer can use the course square; tell me in the app if anything is missing. When I press Save and send, a TRACING FROM THE TRACER item arrives: treat that SVG as my tracing and do the rest of Phase 3. List the Phase 3 steps for this way in BUILD_STATUS.json and set trace_mode to "tracer".',
+        mapdraft: 'From my dashboard: start Phase 3 with the map draft (playbook Phase 3, existing map check and the FairwayMapper flow), and write map_review/MAP_REVIEW.json so I can check the drafts in the app\'s Map review tab. Set trace_mode to "mapdraft" in BUILD_STATUS.json.',
+        inkscape: 'From my dashboard: I\'ll trace the course by hand in Inkscape with the OPCD palette. Wait for my "tracing done", then check it and finish the rough and paths (playbook Phase 3). Set trace_mode to "inkscape" in BUILD_STATUS.json.'
+      }[m];
+      try {
+        const n = await writeInbox('CHOICE: Phase 3 tracing - ' + TRACE_MODES[m][0].replace(' (recommended)', ''), body);
+        ch.traceMode = m; ls.set(key, ch);
+        toast(S.current.demo ? 'Sample: nothing was sent.' : 'Choice sent to Claude Code (inbox item ' + n + ').');
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+      render();
+    },
+    changeTrace: function () {
+      const key = 'choices:' + (S.current ? S.current.id : '-');
+      const ch = ls.get(key, {}); delete ch.traceMode; ls.set(key, ch);
+      if (S.status) S.status.trace_mode = null;
       render();
     },
     changeMode: function () {

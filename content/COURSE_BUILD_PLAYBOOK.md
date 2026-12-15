@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-14b** · Dec 14, 2026
+**Version 2026-12-14c** · Dec 14, 2026
 
 > **Read this first**
 >
@@ -539,7 +539,7 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
 
 **Key rule:** make the palette sheet before any planting or colour work.
 
-## Phase 3: Inkscape splining (OPCD section IV)
+## Phase 3: Tracing the course (OPCD section IV, Inkscape splining)
 
 **What you'll do:** trace the whole course and get a clean .blend back from SVG Jobs.
 
@@ -2156,6 +2156,9 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-14c**
+- Phase 3 is now "Tracing the course" and starts with a choice in the app: the Tracer in the app, a map draft checked in Map review, or Inkscape by hand. Claude Code gets the choice as a CHOICE item, lists the matching Phase 3 steps and sets `trace_mode` in BUILD_STATUS.json.
 
 **2026-12-14b**
 - The app's own Tracer (Phase 3 option): the builder traces on the course's lidar square with the aerial, NAIP and lidar maps and OpenStreetMap drafts; Claude Code takes the TRACING FROM THE TRACER item and does the rest of Phase 3.
