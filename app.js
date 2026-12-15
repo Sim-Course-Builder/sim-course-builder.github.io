@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.3.10'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.3.11'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 10;
@@ -814,9 +814,16 @@
     const fixIdx = steps.findIndex(function (x) { return x && x.who !== 'You' && x.status !== 'done' && x.status !== 'skipped' && /fix what (svg jobs|the lidar)|(svg jobs|lidar tool).*(error|found|reject)|(error|reject).*(svg jobs|lidar tool)/i.test(x.text || ''); });
     const subIdx = fixIdx < 0 ? -1 : steps.findIndex(function (x) { return x && x.who === 'You' && /svg\s*jobs|lidar tool/i.test(x.text || '') && /submi|upload/i.test(x.text || ''); });
     if (fixIdx >= 0 && subIdx >= 0 && marks[pk + '-' + subIdx]) { delete marks[pk + '-' + subIdx]; delete marks[pk + '-' + subIdx + '#sig']; ls.set(marksKey(), marks); }
+    // 1.3.11: just sent a tracing from the Tracer: until Claude Code updates its status, its finishing step is next and the later steps (like the SVG Jobs upload) aren't your turn yet
+    const tSent = +ls.get('traceSent:' + (S.current ? S.current.id : '-'), 0);
+    const tPending = pk === 3 && tSent && (!st || !st.updated || Date.parse(st.updated) < tSent);
+    const finIdx = tPending ? steps.findIndex(function (x) { return x && x.who !== 'You' && /finish|rough|collar|bring .*tracing/i.test(x.text || ''); }) : -1;
+    if (finIdx >= 0) nextIdx = finIdx;
     const rowsArr = steps.map(function (s, j) {
       const key = pk + '-' + j;
       if (j === subIdx) s = Object.assign({}, s, { status: 'todo', tip: '' });
+      if (finIdx >= 0 && j === finIdx) s = Object.assign({}, s, { status: 'now' });
+      else if (finIdx >= 0 && j > finIdx && s.status !== 'skipped') s = Object.assign({}, s, { status: 'todo' });
       let m = marks[key];
       if ((m === 'approved' || m === 'answered' || m === 'changes' || m === 'sent' || m === 'told') && marks[key + '#sig'] != null && marks[key + '#sig'] !== stepSig(s)) m = undefined;
       const isVoid = m === 'void' || m === 'skip' || s.status === 'skipped';
@@ -1278,7 +1285,7 @@
   function viewTrace() { return window.CourseTracer ? window.CourseTracer.html() : '<section class="panel"><p>The tracer could not load. Reload the app.</p></section>'; }
   function mountTrace() {
     if (!window.CourseTracer) return;
-    window.CourseTracer.mount({ S: S, ls: ls, toast: toast, permOf: permOf, courseDir: courseDir, getByRel0: getByRel0, findByName: findByName, relFromAbs: relFromAbs, joinRel: joinRel, writeFile: writeFile, writeInbox: writeInbox });
+    window.CourseTracer.mount({ S: S, ls: ls, toast: toast, permOf: permOf, courseDir: courseDir, getByRel0: getByRel0, findByName: findByName, relFromAbs: relFromAbs, joinRel: joinRel, writeFile: writeFile, writeInbox: async function (t, b) { const n = await writeInbox(t, b); if (/^TRACING FROM THE TRACER/.test(t)) ls.set('traceSent:' + (S.current ? S.current.id : '-'), Date.now()); return n; } });
   }
   function viewMap() { return window.MapReview ? window.MapReview.html() : '<section class="panel"><p>The map review could not load. Reload the app.</p></section>'; }
   function mountMap() {
