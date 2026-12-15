@@ -385,6 +385,8 @@
     const pan = e.button === 1 || e.button === 2 || T.space || T.st.tool === 'hand';
     if (pan) { T.drag = { kind: 'pan', x: e.clientX, y: e.clientY, vb: T.st.vb.slice() }; return; }
     if (e.button !== 0) return;
+    // 1.3.27: a hero feature is one click where it is (a pin). Hold Shift and click along or around it to outline it instead.
+    if (T.st.tool === 'feature' && !e.shiftKey && !(T.st.draft && T.st.draft.pts.length)) { T.st.draft = { surface: 'Feature', kind: 'feature', pts: [m] }; finishDraft(); return; }
     if (T.st.tool === 'draw' || T.st.tool === 'path' || T.st.tool === 'feature') { addDraftPoint(m); return; }
     const ptEl = e.target.closest && e.target.closest('.tr-pt');
     const sh = selShape();
@@ -424,7 +426,7 @@
   }
 
   // ---------------- drawing tools ----------------
-  function setTool(t) { if (T.st.draft && t !== T.st.tool) finishDraft(); T.st.tool = t; T.st.hover = null; drawBar(); status(t === 'draw' ? 'Click around the edge of the ' + T.st.surface.toLowerCase() + '. Enter or double-click finishes, Backspace removes the last point, Esc cancels.' : t === 'path' ? 'Click along the CENTRE of the path. Enter or double-click finishes.' : t === 'feature' ? 'Hero feature (' + T.st.fkind + '): click once and press Enter for a pin, or click along it (bridge, wall) or around it (building) and press Enter.' : 'Click a shape to select it, drag its points, double-click its edge to add a point, C makes a point sharp.'); }
+  function setTool(t) { if (T.st.draft && t !== T.st.tool) finishDraft(); T.st.tool = t; T.st.hover = null; drawBar(); status(t === 'draw' ? 'Click around the edge of the ' + T.st.surface.toLowerCase() + '. Enter or double-click finishes, Backspace removes the last point, Esc cancels.' : t === 'path' ? 'Click along the CENTRE of the path. Enter or double-click finishes.' : t === 'feature' ? 'Hero feature (' + T.st.fkind + '): click on the map where it is. (Optional: hold Shift and click along or around it to outline it, then press Enter.)' : 'Click a shape to select it, drag its points, double-click its edge to add a point, C makes a point sharp.'); }
   function addDraftPoint(m) {
     if (!T.st.draft) T.st.draft = T.st.tool === 'feature' ? { surface: 'Feature', kind: 'feature', pts: [] } : { surface: T.st.surface, kind: T.st.tool === 'path' ? 'path' : 'area', pts: [], width: T.st.tool === 'path' ? (T.st.surface === 'Creek' ? 2 : +(P().pathWidth || 2.5)) : undefined };
     const d = T.st.draft;
@@ -943,7 +945,7 @@
     else if (a === 'delDrafts') { const n = P().shapes.filter(function (x) { return x.draft; }).length; if (confirm('Delete all ' + n + ' drafts?')) { snapshot(); P().shapes = P().shapes.filter(function (x) { return !x.draft; }); T.st.sel = null; save(); draw(); side(); } }
     else if (a === 'check') runChecks();
     else if (a === 'go') goTo(T.st.checks[+b.dataset.i]);
-    else if (a === 'fkind') { T.st.fkind = b.dataset.k; if (T.st.draft) finishDraft(); T.st.tool = 'feature'; T.st.hover = null; drawBar(); side(); status('Hero feature (' + T.st.fkind + '): click once and press Enter for a pin, or click along it (bridge, wall) or around it (building) and press Enter.'); }
+    else if (a === 'fkind') { T.st.fkind = b.dataset.k; if (T.st.draft) finishDraft(); T.st.tool = 'feature'; T.st.hover = null; drawBar(); side(); status('Hero feature (' + T.st.fkind + '): click on the map where it is. (Optional: hold Shift and click along or around it to outline it, then press Enter.)'); }
     else if (a === 'goF') { const f = P().shapes.find(function (x) { return x.id === b.dataset.id; }); if (f) { T.st.sel = f.id; T.st.selPt = -1; zoomTo(f.pts.length > 1 ? bbox(f.pts) : { x: f.pts[0][0] - 20, y: f.pts[0][1] - 20, w: 40, h: 40 }); draw(); side(); } }
     else if (a === 'delPhoto' && sh) { snapshot(); sh.photos.splice(+b.dataset.i, 1); save(); side(); }
     else if (a === 'fixG') { const k = b.dataset.k; if (k === 'draft') { const n = P().shapes.filter(function (x) { return x.draft; }).length; if (!confirm('Keep all ' + n + ' drafts as they are? Only do this once you\'ve looked them over.')) return; } fixGroup(k); }
