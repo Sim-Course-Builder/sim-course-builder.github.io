@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.3.22'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.3.23'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 10;
@@ -844,14 +844,16 @@
       const claimed = !!claimsGet()[key] && s.status !== 'done' && s.status !== 'skipped';
       const mine = s.who === 'You' || claimed;
       const sent = m === 'sent' || m === 'told';
-      const forMe = m === 'forme' && !isDone;
+      const gotIt = marks[key + '#n'] == null ? true : !!(st && st.inbox_seen != null && +st.inbox_seen >= +marks[key + '#n']);
+      // Claude Code is doing its part of the builder's step until it has read the request; then the builder's own part (I did this) opens
+      const forMe = (m === 'forme' || (s.who === 'You' && m === 'sent')) && !isDone && !gotIt;
+      const toldMine = m === 'told';
       let note = '';
       if (m === 'skip') note = s.skipLabel ? 'Skipped.' : 'Skipped: not on your course. Claude Code was told to leave it out.';
       else if (isVoid) note = 'Cancelled. Claude Code was told to skip this step (or stop it if it had started).';
-      const gotIt = marks[key + '#n'] != null && st && st.inbox_seen != null && +st.inbox_seen >= +marks[key + '#n'];
-      if (!isVoid && m === 'sent') note = gotIt ? 'Claude Code got this and is working on it.' : 'Sent to Claude Code\'s inbox. It picks it up within a minute while its wait loop runs.';
+      if (!isVoid && m === 'sent') note = (s.who === 'You' && gotIt) ? 'Claude Code got this. When your part above is done, click I did this.' : gotIt ? 'Claude Code got this and is working on it.' : 'Sent to Claude Code\'s inbox. It picks it up within a minute while its wait loop runs.';
       else if (m === 'told') note = 'Done. Claude Code was told and checks it before moving on.';
-      else if (m === 'forme') note = (gotIt ? '' : 'Sent. ') + 'Claude Code is doing this part for you. This step shows what\'s left for you once it\'s ready.';
+      else if (m === 'forme') note = gotIt ? 'Claude Code got this and is doing its part. When your part above is done, click I did this.' : 'Sent. Claude Code is doing this part for you.';
       if (isReview && m === 'answered') note = 'Answered in the question box. Claude Code is working on your answer; the next step opens when it marks this one done.';
       else if (isReview && approved) note = 'Approved. Claude Code was told to carry on; the next step opens when it marks this one done.';
       else if (isReview && m === 'changes') note = 'Sent to Claude Code. It will make the changes and post a new review.';
@@ -890,7 +892,7 @@
         if (isNow) flow = 'Claude Code is working on this now.';
         else if (j === nextIdx) flow = 'Up next · Claude Code starts this automatically.';
         else flow = 'Claude Code does this after the steps above.';
-      } else if (mine && !isVoid && !isDone && !sent && !forMe && (j === nextIdx || isNow || claimed)) flow = claimed ? 'You\'re doing this one yourself. Claude Code won\'t start it. Click I did this when you\'re done, and it checks your result.' : 'Your turn: Claude Code is waiting for you. Do this, then click I did this.';
+      } else if (mine && !isVoid && !isDone && !toldMine && !forMe && (j === nextIdx || isNow || claimed)) flow = claimed ? 'You\'re doing this one yourself. Claude Code won\'t start it. Click I did this when you\'re done, and it checks your result.' : 'Your turn: Claude Code is waiting for you. Do this, then click I did this.';
       const waitFix = j === subIdx;
       if (waitFix) { flow = 'Waiting for the fix above. When Claude Code finishes, this step opens again with the new file to upload.'; note = ''; }
       if (!isDone && !working && !mine && s.prep) flow = (s.prep === 'ready' ? '🛠 Prepared ahead and tested: ' : '🛠 Being prepared ahead by a helper: ') + (s.prep_note || (s.prep === 'ready' ? 'ready for Claude Code to apply.' : 'scripts and pieces on a scratch copy.')) + ' Claude Code applies it when it gets here.';
@@ -898,7 +900,7 @@
       const mainBtn = waitFix ? '<button type="button" class="btn" disabled>Waiting for the fix</button>' : isVoid ? '<button type="button" class="btn" disabled>' + (m === 'skip' || s.status === 'skipped' ? 'Skipped' : 'Cancelled') + '</button>' :
         isDone ? '<button type="button" class="btn done" disabled>Done</button>' :
         (mine && forMe) ? '<button type="button" class="btn sm working" disabled><span class="pulse"></span>Claude Code is on it…</button>' :
-        mine ? '<button type="button" class="btn ' + (sent ? 'done' : 'ghost-orange') + '" data-act="did" data-p="' + pk + '" data-j="' + j + '">' + (sent ? '✓ Done' : 'I did this') + '</button>' :
+        mine ? '<button type="button" class="btn ' + (toldMine ? 'done' : 'ghost-orange') + '" data-act="did" data-p="' + pk + '" data-j="' + j + '">' + (toldMine ? '✓ Done' : 'I did this') + '</button>' :
         working ? '<button type="button" class="btn sm working" disabled><span class="pulse"></span>' + (s.background ? 'In the background…' : 'Working…') + '</button>' :
         '<button type="button" class="btn sm' + (sent ? ' done' : '') + '" data-act="send" data-p="' + pk + '" data-j="' + j + '" title="You don\'t need this: Claude Code gets here by itself. Only to jump ahead or nudge it.">' + (sent ? 'Sent' : (steps.some(function (x) { return x && x.status === 'now' && x.who !== 'You'; }) || j !== steps.findIndex(function (x) { return x && x.who !== 'You' && x.status !== 'done' && x.status !== 'skipped'; }) ? 'Skip ahead to this' : 'Start it now')) + '</button>';
       const offerTxt = s.offer || s.tip || '';
@@ -915,7 +917,7 @@
       const redoBtn = isDone ? (S.redoSent[key] ? '<button type="button" class="btn sm done" disabled>Redo requested</button>' : '<button type="button" class="btn sm" data-act="openRedo" data-p="' + pk + '" data-j="' + j + '" title="Go back and redo this step; Claude Code works out what else has to be redone after it">Redo this step</button>') : '';
       const cancelBtn = (isDone || waitFix || (mine && sent)) ? '' : '<button type="button" class="btn ' + (isVoid ? '' : 'ghost-red') + (mine ? '' : ' sm') + '" data-act="void" data-p="' + pk + '" data-j="' + j + '">' + (isVoid ? 'Restore' : 'Cancel') + '</button>';
       const doneLook = isDone || (mine && sent);
-      const yourTurn = !waitFix && mine && !isVoid && !isDone && !sent && !forMe && (j === nextIdx || isNow);
+      const yourTurn = !waitFix && mine && !isVoid && !isDone && !toldMine && !forMe && (j === nextIdx || isNow);
       return '<div class="step' + (isVoid ? ' void' : '') + (working ? ' active' : '') + (yourTurn ? ' yourturn' : '') + '"' + (working || yourTurn ? ' id="current-step"' : '') + '><span class="mark sm ' + (isVoid ? 'void' : doneLook ? 'done' : isNow ? 'now' : '') + '">' + (isVoid ? '–' : doneLook ? '✓' : isNow ? (working ? '<span class="pulse"></span>' : '!') : '') + '</span>' +
         '<div class="body"><div class="txt">' + esc(s.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(s.who) + '">' + esc(s.who) + '</span>' + howtoLink(s, pk) + aboutLink(s, key) +
         (!mine && !isVoid ? '<button type="button" class="linkbtn" data-act="openNote" data-p="' + pk + '" data-j="' + j + '">' + (isDone ? 'Something\'s wrong?' : 'Add a note for Claude Code') + '</button>' : '') + '</div>' + aboutBox(s, key) + stepVideoLinks(s, p) + (isDone || m === 'answered' || m === 'approved' ? '' : stepTip(s)) +
