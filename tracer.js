@@ -191,6 +191,24 @@
     if (T.st.proj.square) { setupSvg(); fit(); } else showStart();
     side();
     if (T.st.proj.checkedAt && T.st.proj.square) setTimeout(function () { runChecks(true); }, 0);
+    knownSends(c, cid);
+  }
+  // 1.3.40: remember sends made before this was saved in the project: the app's "tracing sent" mark, or the files in the course folder
+  async function knownSends(c, cid) {
+    const p = T.st.proj; let changed = false;
+    if (!p.sentAt) { const ts = +(T.api.ls && T.api.ls.get('traceSent:' + cid, 0)) || 0; if (ts) { p.sentAt = ts; changed = true; } }
+    const feats = p.shapes.filter(isF);
+    if ((!p.sentAt || (feats.length && !p.featSentAt)) && c && !c.demo && c.handle) {
+      try {
+        if (await T.api.permOf(c.handle, false) === 'granted') {
+          const cDir = await T.api.courseDir(c, false);
+          const has = async function (rel) { try { return !!(await T.api.getByRel0(cDir, null, rel)); } catch (e) { return false; } };
+          if (!p.sentAt && await has('Inkscape/' + fileBase() + '_traced.svg')) { p.sentAt = Date.now(); changed = true; }
+          if (feats.length && !p.featSentAt && await has('tracer/' + fileBase() + '_features.json')) { p.featSentAt = Date.now(); p.featSig = featSig(); changed = true; }
+        }
+      } catch (e) { /* folder not open: leave it */ }
+    }
+    if (changed && T.st.proj === p) { save(true); side(); }
   }
   function build() {
     const r = document.createElement('div');
@@ -950,7 +968,7 @@
       T.st.dirty = false;
       T.st.savedTo = (c.folderPath ? c.folderPath + '\\' : '') + svgRel.replace(/\//g, '\\');
       if (!send) { toast('Saved to ' + T.st.savedTo); side(); return; }
-      T.st.sentAt = Date.now();
+      T.st.sentAt = Date.now(); P().sentAt = T.st.sentAt; save(true);
       const cnt = {}; P().shapes.filter(function (x) { return !isF(x); }).forEach(function (x) { cnt[x.surface] = (cnt[x.surface] || 0) + 1; });
       const ch = T.st.checks || [];
       const n = await api.writeInbox('TRACING FROM THE TRACER', 'From my dashboard: I traced the course in the app\'s Tracer. Shapes (' + P().shapes.filter(function (x) { return !isF(x); }).length + '): ' + Object.keys(cnt).map(function (k) { return k + ' ' + cnt[k]; }).join(', ') + '.\n' +
@@ -991,7 +1009,7 @@
     {
       const shapes = P().shapes.filter(function (x) { return !isF(x); }), drafts = shapes.filter(function (x) { return x.draft; }).length;
       const ch = T.st.checks, errs = ch ? ch.filter(function (c) { return c.lv === 'error'; }).length : -1;
-      const lidarSq = /lidar/i.test(s.from || ''), sent = !!T.st.sentAt;
+      const lidarSq = /lidar/i.test(s.from || ''), sent = !!(T.st.sentAt || P().sentAt);
       const steps = [
         [true, 'Map area set', lidarSq ? 'your course\'s lidar square' : 'from a name search'],
         [shapes.length > 0, 'Starting shapes', 'Pull map shapes (optional), then trace the rest with the surface buttons'],
