@@ -964,7 +964,6 @@
         [shapes.length > 0 && drafts === 0, 'Check and keep the drafts', drafts ? drafts + ' still dashed' : 'all kept'],
         [P().shapes.some(isF), 'Mark hero features (★)', 'bridges, walls, buildings: one click each (optional)'],
         [ch != null && errs === 0, 'Press Check', ch == null ? 'not run yet' : errs ? errs + ' to fix' : 'no problems'],
-        [lidarSq || sent, 'Course square', lidarSq ? 'on your lidar square' : 'optional: Claude Code moves your shapes onto it if you send first'],
         [sent, 'Save and send to Claude Code', sent ? 'sent' : 'last step']
       ];
       const next = steps.findIndex(function (x) { return !x[0]; });
@@ -1017,7 +1016,7 @@
     h += '</section>';
     const notLidar = !/lidar/i.test(s.from || '');
     h += '<section class="tr-card"><h3>Finish</h3>' +
-      (notLidar ? '<div class="small soft">This map area came from a name search. You can still send now: Claude Code moves your shapes onto the course\'s lidar square itself (it gets their real ground positions). If the lidar is already done you can switch first: <button type="button" class="btn small-btn" data-tr="useCourse">Use my course square</button></div>' : '') +
+
       '<div class="row"><button type="button" class="btn primary" data-tr="send">Save and send to Claude Code</button></div>' +
       '<div class="small mute">Saves your tracing into the course folder and tells Claude Code to finish it: it adds the collars, rough and deep rough and joins the shapes.</div>' +
       '<div class="small soft">Saves to: <code>' + esc(((T.api && T.api.S.current && T.api.S.current.folderPath) ? T.api.S.current.folderPath + '\\' : '') + 'Inkscape\\' + fileBase() + '_traced.svg') + '</code>' + (T.st.savedTo ? ' (last saved ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ')' : '') + '</div>' +
