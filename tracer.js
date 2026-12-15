@@ -18,7 +18,11 @@
   // export layer order, bottom to top (playbook layer-order rule)
   const ORDER = ['Deep Rough', 'Rough', 'Semi Rough', 'Pinestraw', 'Custom1', 'Custom2', 'Custom3', 'Custom4', 'Fairway', 'Green', 'Tee', 'Bunker', 'Lake', 'Creek', 'Concrete', 'Hole99'];
   const LAYER_NAME = { 'Rough': 'Surrounding Rough', 'Concrete': 'Cart Paths', 'Lake': 'Water', 'Creek': 'Creek' };
-  const T = { st: null, root: null, api: null, courseId: null };
+  const T = { st: null, root: null, api: null, courseId: null, photoUrls: {} };
+  // hero features: marked while tracing, for the Phase 4 hero builds (never exported to the SVG Jobs file)
+  const FKINDS = [['Bridge', 'line'], ['Wall', 'line'], ['Building', 'area'], ['Waterfall', 'line'], ['Shelter', 'area'], ['Fence', 'line'], ['Sign', 'pin'], ['Other', 'pin']];
+  const FCOL = '#FF9F43';
+  function isF(sh) { return sh && sh.surface === 'Feature'; }
   const P = function () { return T.st.proj; };
 
   // ---------------- small helpers ----------------
@@ -80,8 +84,8 @@
   }
   function pathD(sh) {
     const pts = sh.pts; if (!pts.length) return '';
-    if (pts.length < 3 && sh.kind !== 'path') return 'M' + pts.map(function (p) { return p[0].toFixed(3) + ' ' + p[1].toFixed(3); }).join(' L');
-    const closed = sh.kind !== 'path', ss = segs(pts, sh.corners || [], closed);
+    if (pts.length < 3 && sh.kind === 'area') return 'M' + pts.map(function (p) { return p[0].toFixed(3) + ' ' + p[1].toFixed(3); }).join(' L');
+    const closed = sh.kind === 'area', ss = segs(pts, sh.corners || [], closed);
     let d = 'M' + f(pts[0]);
     ss.forEach(function (s) { d += ' C' + f(s[1]) + ' ' + f(s[2]) + ' ' + f(s[3]); });
     return d + (closed ? ' Z' : '');
@@ -90,7 +94,7 @@
   // flatten to straight steps within tol metres of the curve
   function flatten(sh, tol) {
     tol = tol || 0.02;
-    const pts = sh.pts, closed = sh.kind !== 'path';
+    const pts = sh.pts, closed = sh.kind === 'area';
     if (pts.length < 2) return pts.slice();
     const out = [pts[0].slice()];
     segs(pts, sh.corners || [], closed).forEach(function (s) {
@@ -177,7 +181,7 @@
     if (T.root && T.courseId === cid) { host.appendChild(T.root); return; }
     T.courseId = cid;
     let proj = null; try { proj = JSON.parse(localStorage.getItem(key()) || 'null'); } catch (e) {}
-    T.st = { proj: proj || blankProject(), tool: 'select', surface: 'Green', sel: null, selPt: -1, draft: null, undo: [], redo: [], vb: null, mapOn: true, checks: null, showChecks: false };
+    T.st = { proj: proj || blankProject(), tool: 'select', surface: 'Green', fkind: 'Bridge', sel: null, selPt: -1, draft: null, undo: [], redo: [], vb: null, mapOn: true, checks: null, showChecks: false };
     if (!T.st.proj.name && c && c.name) T.st.proj.name = c.name;
     build(); host.appendChild(T.root);
     if (T.st.proj.square) { setupSvg(); fit(); } else showStart();
@@ -318,6 +322,16 @@
         g.appendChild(e);
       });
     });
+    P().shapes.filter(isF).forEach(function (f) {
+      const sel1 = f.id === sel, lab = (f.name || f.fkind || 'Feature');
+      let e;
+      if (f.kind === 'pin' || f.pts.length < 2) { e = el('circle', { cx: f.pts[0][0], cy: f.pts[0][1], r: pxToM(7), fill: FCOL, stroke: '#fff', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }); }
+      else e = el('path', { d: pathD(f), fill: f.kind === 'area' ? FCOL : 'none', 'fill-opacity': 0.25, stroke: FCOL, 'stroke-width': f.kind === 'area' ? 2 : 4, 'stroke-dasharray': '8 4', 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round' });
+      e.dataset.id = f.id; e.setAttribute('class', 'tr-shape tr-feat' + (sel1 ? ' sel' : ''));
+      g.appendChild(e);
+      const c = f.pts[0], t = el('text', { x: c[0] + pxToM(10), y: c[1] - pxToM(8), 'font-size': pxToM(13), fill: '#fff', stroke: '#000', 'stroke-width': pxToM(3), 'paint-order': 'stroke', 'pointer-events': 'none', 'font-weight': 700 });
+      t.textContent = '★ ' + lab; g.appendChild(t);
+    });
     drawUi();
   }
   function drawUi() {
@@ -335,7 +349,7 @@
     }
     const d = T.st.draft;
     if (d && d.pts.length) {
-      const tmp = { pts: d.pts.concat(T.st.hover ? [T.st.hover] : []), corners: [], kind: d.kind, width: d.width };
+      const tmp = { pts: d.pts.concat(T.st.hover ? [T.st.hover] : []), corners: [], kind: d.kind === 'feature' ? 'line' : d.kind, width: d.width };
       g.appendChild(el('path', { d: pathD(tmp), fill: d.kind === 'path' ? 'none' : colorOf(d.surface), 'fill-opacity': 0.3, stroke: d.kind === 'path' ? colorOf(d.surface) : '#ffffff', 'stroke-width': d.kind === 'path' ? (d.width || 2.5) : 1.5, 'vector-effect': d.kind === 'path' ? '' : 'non-scaling-stroke', 'pointer-events': 'none', 'stroke-opacity': 0.8 }));
       d.pts.forEach(function (p) { g.appendChild(el('circle', { cx: p[0], cy: p[1], r: r * 0.8, class: 'tr-pt draft', 'pointer-events': 'none' })); });
     }
@@ -360,7 +374,7 @@
     const pan = e.button === 1 || e.button === 2 || T.space || T.st.tool === 'hand';
     if (pan) { T.drag = { kind: 'pan', x: e.clientX, y: e.clientY, vb: T.st.vb.slice() }; return; }
     if (e.button !== 0) return;
-    if (T.st.tool === 'draw' || T.st.tool === 'path') { addDraftPoint(m); return; }
+    if (T.st.tool === 'draw' || T.st.tool === 'path' || T.st.tool === 'feature') { addDraftPoint(m); return; }
     const ptEl = e.target.closest && e.target.closest('.tr-pt');
     const sh = selShape();
     if (ptEl && sh && ptEl.dataset.pt != null) { const i = +ptEl.dataset.pt; T.st.selPt = i; snapshot(); T.drag = { kind: 'pt', i: i, moved: false }; drawUi(); return; }
@@ -370,7 +384,7 @@
   }
   function onMove(e) {
     if (!T.svg) return;
-    if ((T.st.tool === 'draw' || T.st.tool === 'path') && T.st.draft) { T.st.hover = toM(e.clientX, e.clientY); drawUi(); }
+    if ((T.st.tool === 'draw' || T.st.tool === 'path' || T.st.tool === 'feature') && T.st.draft) { T.st.hover = toM(e.clientX, e.clientY); drawUi(); }
     const d = T.drag; if (!d) return;
     if (d.kind === 'pan') {
       if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 3) d.moved = true;
@@ -388,10 +402,10 @@
     if ((d.kind === 'pt' || d.kind === 'shape')) { if (d.moved) { T.st.checks = null; save(); side(); } else T.st.undo.pop(); }
   }
   function onDbl(e) {
-    if (T.st.tool === 'draw' || T.st.tool === 'path') { finishDraft(); return; }
+    if (T.st.tool === 'draw' || T.st.tool === 'path' || T.st.tool === 'feature') { finishDraft(); return; }
     const sh = selShape(); if (!sh) return;
     // double-click on the selected outline adds a point there
-    const m = toM(e.clientX, e.clientY), n = sh.pts.length, closed = sh.kind !== 'path';
+    const m = toM(e.clientX, e.clientY), n = sh.pts.length, closed = sh.kind === 'area';
     let best = -1, bd = Infinity;
     for (let i = 0; i < (closed ? n : n - 1); i++) { const v = segDist(m, sh.pts[i], sh.pts[(i + 1) % n]); if (v < bd) { bd = v; best = i; } }
     if (best < 0 || bd > pxToM(25)) return;
@@ -399,9 +413,9 @@
   }
 
   // ---------------- drawing tools ----------------
-  function setTool(t) { if (T.st.draft && t !== T.st.tool) finishDraft(); T.st.tool = t; T.st.hover = null; drawBar(); status(t === 'draw' ? 'Click around the edge of the ' + T.st.surface.toLowerCase() + '. Enter or double-click finishes, Backspace removes the last point, Esc cancels.' : t === 'path' ? 'Click along the CENTRE of the path. Enter or double-click finishes.' : 'Click a shape to select it, drag its points, double-click its edge to add a point, C makes a point sharp.'); }
+  function setTool(t) { if (T.st.draft && t !== T.st.tool) finishDraft(); T.st.tool = t; T.st.hover = null; drawBar(); status(t === 'draw' ? 'Click around the edge of the ' + T.st.surface.toLowerCase() + '. Enter or double-click finishes, Backspace removes the last point, Esc cancels.' : t === 'path' ? 'Click along the CENTRE of the path. Enter or double-click finishes.' : t === 'feature' ? 'Hero feature (' + T.st.fkind + '): click once and press Enter for a pin, or click along it (bridge, wall) or around it (building) and press Enter.' : 'Click a shape to select it, drag its points, double-click its edge to add a point, C makes a point sharp.'); }
   function addDraftPoint(m) {
-    if (!T.st.draft) T.st.draft = { surface: T.st.surface, kind: T.st.tool === 'path' ? 'path' : 'area', pts: [], width: T.st.tool === 'path' ? (T.st.surface === 'Creek' ? 2 : +(P().pathWidth || 2.5)) : undefined };
+    if (!T.st.draft) T.st.draft = T.st.tool === 'feature' ? { surface: 'Feature', kind: 'feature', pts: [] } : { surface: T.st.surface, kind: T.st.tool === 'path' ? 'path' : 'area', pts: [], width: T.st.tool === 'path' ? (T.st.surface === 'Creek' ? 2 : +(P().pathWidth || 2.5)) : undefined };
     const d = T.st.draft;
     // a path started on the end of another path carries it on
     if (d.kind === 'path' && !d.pts.length) {
@@ -415,6 +429,18 @@
     const d = T.st.draft; T.st.draft = null; T.st.hover = null;
     if (!d) { drawUi(); return; }
     if (T.st.extend) { const s = P().shapes.find(function (x) { return x.id === T.st.extend; }); T.st.extend = null; if (s && d.pts.length) { s.pts = s.pts.concat(d.pts); save(); draw(); side(); } return; }
+    if (d.kind === 'feature') {
+      const fk = FKINDS.find(function (x) { return x[0] === T.st.fkind; }) || FKINDS[7];
+      let kind = d.pts.length === 1 ? 'pin' : fk[1] === 'area' && d.pts.length >= 3 ? 'area' : 'line';
+      if (fk[1] === 'pin' && d.pts.length > 1) kind = d.pts.length >= 3 && dist(d.pts[0], d.pts[d.pts.length - 1]) < pxToM(20) ? 'area' : 'line';
+      snapshot();
+      const n = P().shapes.filter(function (x) { return isF(x) && x.fkind === fk[0]; }).length + 1;
+      const f = { id: uid(), surface: 'Feature', kind: kind, fkind: fk[0], name: fk[0] + ' ' + n, notes: '', photos: [], pts: d.pts, corners: d.pts.map(function () { return fk[0] === 'Building' || fk[0] === 'Shelter'; }) };
+      P().shapes.push(f); T.st.sel = f.id; T.st.tool = 'select'; save(); draw(); side(); drawBar();
+      status('Feature added. Name it, add notes and photos in the panel on the left.');
+      setTimeout(function () { const n2 = document.getElementById('trFName'); if (n2) { n2.focus(); n2.select(); } }, 50);
+      return;
+    }
     if ((d.kind === 'path' && d.pts.length < 2) || (d.kind !== 'path' && d.pts.length < 3)) { drawUi(); status('Too few points: that shape was not kept.'); return; }
     snapshot();
     const sharp = surf(d.surface)[3] === 'sharp';
@@ -439,7 +465,7 @@
     if (!made.length) { status('OpenStreetMap has no golf shapes inside this square. Trace it by hand (or with Claude Code\'s help).'); return; }
     snapshot();
     // skip anything already drawn in the same place
-    const have = P().shapes.map(function (x) { return { s: x.surface, c: centroid(outline(x)) }; });
+    const have = P().shapes.filter(function (x) { return !isF(x); }).map(function (x) { return { s: x.surface, c: centroid(outline(x)) }; });
     const keep = made.filter(function (m) { const cc = centroid(m.kind === 'path' ? m.pts : m.pts); return !have.some(function (h) { return h.s === m.surface && dist(h.c, cc) < 3; }); });
     P().shapes = P().shapes.concat(keep);
     T.st.checks = null; save(); draw(); side();
@@ -491,7 +517,7 @@
 
   // ---------------- checks (SVG Jobs rules) ----------------
   async function runChecks() {
-    const s = sq(), out = [], shapes = P().shapes;
+    const s = sq(), out = [], shapes = P().shapes.filter(function (x) { return !isF(x); });
     const polys = shapes.map(function (sh) { return outline(sh); });
     const drafts = shapes.filter(function (x) { return x.draft; });
     drafts.forEach(function (d) { out.push({ k: 'draft', lv: 'warn', text: 'Draft', id: d.id }); });
@@ -585,6 +611,42 @@
     goTo(gr.items[i]);
   }
 
+  function lineLen(sh) { const p = flatten(sh, 0.05); let L = 0; for (let i = 1; i < p.length; i++) L += dist(p[i - 1], p[i]); return L; }
+  async function courseDirOk() {
+    const api = T.api, c = api.S.current;
+    if (!c || c.demo) throw new Error('open your course on the Start page first');
+    if (await api.permOf(c.handle, true) !== 'granted') throw new Error('folder access was not allowed');
+    return api.courseDir(c, false);
+  }
+  async function loadPhoto(rel) {
+    if (T.photoUrls[rel] !== undefined) return;
+    T.photoUrls[rel] = null;
+    try { const f = await T.api.getByRel0(await courseDirOk(), null, rel); if (f) { T.photoUrls[rel] = URL.createObjectURL(f); side(); } } catch (e) {}
+  }
+  async function addPhotos(files) {
+    const sh = selShape(); if (!sh || !isF(sh)) return;
+    try {
+      const cDir = await courseDirOk();
+      sh.photos = sh.photos || [];
+      for (const f of files) {
+        const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const rel = 'tracer/features/' + sh.id + '_' + (sh.photos.length + 1) + '.' + ext;
+        await T.api.writeFile(cDir, rel, f);
+        sh.photos.push(rel); T.photoUrls[rel] = URL.createObjectURL(f);
+      }
+      save(); side(); toast(files.length + ' photo' + (files.length > 1 ? 's' : '') + ' added to ' + (sh.name || 'the feature') + '.');
+    } catch (e) { toast('Could not add photos: ' + e.message); }
+  }
+  function featuresJson() {
+    const s = sq();
+    return { course: P().name || '', square: s, note: 'Hero features marked in the Tracer. x, y in SVG metres (x east, y south from the square\'s north-west corner); e, n in EPSG ' + s.epsg + '; photos relative to the course folder.',
+      features: P().shapes.filter(isF).map(function (f) {
+        const pts = f.pts.map(function (p) { return { x: +p[0].toFixed(2), y: +p[1].toFixed(2), e: +(s.e0 + p[0]).toFixed(2), n: +(s.n0 + s.size - p[1]).toFixed(2) }; });
+        const c = centroid(f.pts), ll = xyToLL(c[0], c[1]);
+        return { id: f.id, kind: f.fkind, name: f.name, notes: f.notes || '', shape: f.kind, points: pts, length_m: f.kind === 'line' ? +lineLen(f).toFixed(1) : undefined, area_m2: f.kind === 'area' ? +area(flatten(f, 0.05)).toFixed(1) : undefined, center_lat_lon: [+ll.lat.toFixed(7), +ll.lon.toFixed(7)], photos: f.photos || [] };
+      }) };
+  }
+
   // ---------------- import / export ----------------
   function nearestSurface(hex) {
     if (!hex) return null; hex = hex.toUpperCase();
@@ -664,15 +726,17 @@
       await api.writeFile(cDir, svgRel, new Blob([exportSvg(false)], { type: 'image/svg+xml' }));
       await api.writeFile(cDir, 'Inkscape/' + fileBase() + '_traced_with_aerial.svg', new Blob([exportSvg(true)], { type: 'image/svg+xml' }));
       await api.writeFile(cDir, 'tracer/' + fileBase() + '_tracer.json', new Blob([JSON.stringify(P())], { type: 'application/json' }));
+      const nf = P().shapes.filter(isF).length;
+      if (nf) await api.writeFile(cDir, 'tracer/' + fileBase() + '_features.json', new Blob([JSON.stringify(featuresJson(), null, 2)], { type: 'application/json' }));
       T.st.dirty = false;
       if (!send) { toast('Saved to your course folder: ' + svgRel); return; }
-      const cnt = {}; P().shapes.forEach(function (x) { cnt[x.surface] = (cnt[x.surface] || 0) + 1; });
+      const cnt = {}; P().shapes.filter(function (x) { return !isF(x); }).forEach(function (x) { cnt[x.surface] = (cnt[x.surface] || 0) + 1; });
       const ch = T.st.checks || [];
-      const n = await api.writeInbox('TRACING FROM THE TRACER', 'From my dashboard: I traced the course in the app\'s Tracer. Shapes (' + P().shapes.length + '): ' + Object.keys(cnt).map(function (k) { return k + ' ' + cnt[k]; }).join(', ') + '.\n' +
+      const n = await api.writeInbox('TRACING FROM THE TRACER', 'From my dashboard: I traced the course in the app\'s Tracer. Shapes (' + P().shapes.filter(function (x) { return !isF(x); }).length + '): ' + Object.keys(cnt).map(function (k) { return k + ' ' + cnt[k]; }).join(', ') + '.\n' +
         'Files: ' + svgRel + ' (OPCD colours, 1 mm = 1 m, square EPSG ' + sq().epsg + ' SW ' + sq().e0 + ', ' + sq().n0 + ', ' + sq().size + ' m; no imagery), Inkscape/' + fileBase() + '_traced_with_aerial.svg (same, with the aerial layer) and tracer/' + fileBase() + '_tracer.json (the editable project).\n' +
         (P().shapes.some(function (x) { return x.draft; }) ? 'Some shapes are still map drafts I have not checked; treat those as drafts.\n' : '') +
         (ch.length ? 'The tracer\'s check found: ' + ch.slice(0, 12).map(function (x) { return x.text; }).join(' | ') + '\n' : '') +
-        'Treat this as my tracing (Phase 3): bring it into the course SVG with the right layer names, add the in-between turf (collars, semi-rough, rough, deep rough, gap fill) by the playbook rules, join same-colour shapes, run the layer-order and SVG Jobs checks, and show me the result before SVG Jobs.');
+        (nf ? 'Hero features I marked (' + nf + '): tracer/' + fileBase() + '_features.json (kind, name, notes, exact position and size, photos in tracer/features). Use them for the Phase 4 hero builds: positions, sizes and photo sets come from there; ask me only for what is missing.\n' : '') + 'Treat this as my tracing (Phase 3): bring it into the course SVG with the right layer names, add the in-between turf (collars, semi-rough, rough, deep rough, gap fill) by the playbook rules, join same-colour shapes, run the layer-order and SVG Jobs checks, and show me the result before SVG Jobs.');
       toast('Saved and sent to Claude Code (inbox item ' + n + ').');
     } catch (e) { toast('Could not save to the course folder: ' + e.message); }
   }
@@ -701,7 +765,15 @@
       '<input id="trName" value="' + esc(P().name || '') + '" placeholder="Course name" class="tr-in">';
     if (!s) { sd.innerHTML = h + '<p class="small soft">Set up the map square on the right to start.</p></section>'; return; }
     h += '<div class="tr-surfs">' + SURF.map(function (x) { return '<button type="button" class="tr-surf' + (T.st.surface === x[0] ? ' on' : '') + '" data-tr="surf" data-s="' + esc(x[0]) + '"><i style="background:' + colorOf(x[0]) + '"></i>' + (x[2] ? '<b>' + x[2] + '</b> ' : '') + esc(x[0]) + ' <span class="mute">' + P().shapes.filter(function (q) { return q.surface === x[0]; }).length + '</span></button>'; }).join('') + '</div></section>';
-    if (sh) {
+    if (sh && isF(sh)) {
+      h += '<section class="tr-card tr-selcard"><div class="row between"><b>★ Hero feature</b><span class="mute small">' + (sh.kind === 'pin' ? 'pin' : sh.kind === 'area' ? Math.round(area(flatten(sh, 0.05))) + ' m²' : Math.round(lineLen(sh)) + ' m long') + '</span></div>' +
+        '<label class="small soft">Kind <select id="trFKind">' + FKINDS.map(function (x) { return '<option' + (x[0] === sh.fkind ? ' selected' : '') + '>' + x[0] + '</option>'; }).join('') + '</select></label>' +
+        '<input id="trFName" class="tr-in" value="' + esc(sh.name || '') + '" placeholder="Name (e.g. Hole 7 stone bridge)">' +
+        '<textarea id="trFNotes" class="tr-in" rows="3" placeholder="What it is and what matters (stone arch, wood rails, about 3 m high, matches the clubhouse...)">' + esc(sh.notes || '') + '</textarea>' +
+        '<div class="tr-photos">' + (sh.photos || []).map(function (r, i) { const u = T.photoUrls[r]; if (!u) loadPhoto(r); return '<span class="tr-ph">' + (u ? '<img src="' + u + '" alt="">' : '<i>…</i>') + '<button type="button" data-tr="delPhoto" data-i="' + i + '" title="Remove">×</button></span>'; }).join('') + '</div>' +
+        '<div class="row"><label class="btn small-btn">Add photos<input type="file" id="trFPhotos" accept="image/*" multiple hidden></label><button type="button" class="btn small-btn" data-tr="del">Delete (Del)</button></div>' +
+        '<div class="small mute">Photos are saved in your course folder (tracer/features). Drag the points to fit it to the aerial.</div></section>';
+    } else if (sh) {
       const a = area(outline(sh));
       h += '<section class="tr-card tr-selcard"><div class="row between"><b>' + esc(sh.surface) + (sh.kind === 'path' ? ' path' : '') + (sh.draft ? ' · <span style="color:var(--gold)">draft</span>' : '') + '</b><span class="mute small">' + a.toFixed(0) + ' m²</span></div>' +
         (sh.src ? '<div class="small mute">From ' + esc(sh.src) + '</div>' : '') +
@@ -711,6 +783,10 @@
         '</div><label class="small soft">Surface <select id="trSurfSel">' + SURF.map(function (x) { return '<option' + (x[0] === sh.surface ? ' selected' : '') + '>' + esc(x[0]) + '</option>'; }).join('') + '</select></label>' +
         '<div class="small mute">Drag a point to move it, drag the shape to move it all, double-click the edge to add a point, Del on a selected point removes it.</div></section>';
     }
+    const feats = P().shapes.filter(isF);
+    h += '<section class="tr-card"><h3>Hero features ' + (feats.length ? '<span class="mute">(' + feats.length + ')</span>' : '') + '</h3><div class="small mute">Mark every bridge, wall, building, waterfall and other built thing you want made well, with photos. Claude Code uses them for the hero builds. They don\'t go into the SVG Jobs file.</div>' +
+      '<div class="tr-fkinds">' + FKINDS.map(function (x) { return '<button type="button" class="tr-surf' + (T.st.tool === 'feature' && T.st.fkind === x[0] ? ' on' : '') + '" data-tr="fkind" data-k="' + x[0] + '"><i style="background:' + FCOL + '"></i>' + x[0] + '</button>'; }).join('') + '</div>' +
+      (feats.length ? '<div class="tr-flist">' + feats.map(function (f) { return '<div class="tr-frow' + (f.id === T.st.sel ? ' on' : '') + '"><span class="small">★ ' + esc(f.name || f.fkind) + ' <span class="mute">' + (f.photos || []).length + ' photo' + ((f.photos || []).length === 1 ? '' : 's') + '</span></span><button type="button" class="btn small-btn" data-tr="goF" data-id="' + f.id + '">Go</button></div>'; }).join('') + '</div>' : '') + '</section>';
     const dr = P().shapes.filter(function (x) { return x.draft; }).length;
     h += '<section class="tr-card"><h3>Starting shapes</h3><div class="row"><button type="button" class="btn small-btn" data-tr="osm" title="Free: the greens, tees, fairways, bunkers, water and paths volunteers mapped on OpenStreetMap">Pull map shapes</button>' +
       (dr ? '<button type="button" class="btn small-btn" data-tr="nextDraft">Next draft (N)</button><button type="button" class="btn small-btn" data-tr="keepAll">Keep all ' + dr + '</button><button type="button" class="btn small-btn" data-tr="delDrafts">Delete all drafts</button>' : '') +
@@ -721,6 +797,7 @@
     if (ch) {
       const gs = groups(), er = gs.filter(function (x) { return x.lv === 'error'; }).reduce(function (a, x) { return a + x.items.length; }, 0), wa = gs.filter(function (x) { return x.lv !== 'error'; }).reduce(function (a, x) { return a + x.items.length; }, 0);
       h += '<div class="small ' + (er ? 'tr-bad' : 'tr-good') + '">' + (er ? er + ' to fix before SVG Jobs' : 'Ready for SVG Jobs') + (wa ? ' · ' + wa + ' to look at' : '') + ' · ' + P().shapes.length + ' shapes</div>';
+      if (!groups().length) h += '<div class="small tr-good">No problems found.</div>';
       h += '<div class="tr-checks">' + groups().map(function (g) {
         const t = GTEXT[g.key] || [g.items[0].text, g.items[0].text], n = g.items.length, at = T.st.gi && T.st.gi[g.key] != null ? T.st.gi[g.key] + 1 : 0;
         const txt = g.key in GTEXT ? n + ' ' + t[n === 1 ? 0 : 1] : g.items[0].text + (n > 1 ? ' (' + n + ')' : '');
@@ -737,7 +814,7 @@
       '<div class="row"><button type="button" class="btn small-btn" data-tr="newSquare">Change the square</button><label class="btn small-btn">Load OPCD_v4.gpl<input type="file" id="trGpl" accept=".gpl" hidden></label></div>' +
       '<label class="small">Cart path width <input type="number" id="trPW" value="' + (P().pathWidth || 2.5) + '" step="0.1" min="1" max="6" style="width:64px"> m</label>' +
       '<div class="mute">Maps: ' + Object.keys(MAPS).map(function (k) { return MAPS[k].note; }).join(' · ') + '. Map shapes and search © OpenStreetMap contributors (ODbL).</div></details></section>';
-    h += '<p class="small mute">Keys: V select · P draw · L path · H hand (or hold Space) · 1-9, 0 surface · K keep · N next draft · C sharp point · Del delete · Q next map · E hide map · F fit · Ctrl+Z / Ctrl+Y · Enter finishes a shape.</p>';
+    h += '<p class="small mute">Keys: V select · P draw · L path · G hero feature · H hand (or hold Space) · 1-9, 0 surface · K keep · N next draft · C sharp point · Del delete · Q next map · E hide map · F fit · Ctrl+Z / Ctrl+Y · Enter finishes a shape.</p>';
     sd.innerHTML = h;
   }
 
@@ -780,6 +857,9 @@
     else if (a === 'delDrafts') { const n = P().shapes.filter(function (x) { return x.draft; }).length; if (confirm('Delete all ' + n + ' drafts?')) { snapshot(); P().shapes = P().shapes.filter(function (x) { return !x.draft; }); T.st.sel = null; save(); draw(); side(); } }
     else if (a === 'check') runChecks();
     else if (a === 'go') goTo(T.st.checks[+b.dataset.i]);
+    else if (a === 'fkind') { T.st.fkind = b.dataset.k; if (T.st.draft) finishDraft(); T.st.tool = 'feature'; T.st.hover = null; drawBar(); side(); status('Hero feature (' + T.st.fkind + '): click once and press Enter for a pin, or click along it (bridge, wall) or around it (building) and press Enter.'); }
+    else if (a === 'goF') { const f = P().shapes.find(function (x) { return x.id === b.dataset.id; }); if (f) { T.st.sel = f.id; T.st.selPt = -1; zoomTo(f.pts.length > 1 ? bbox(f.pts) : { x: f.pts[0][0] - 20, y: f.pts[0][1] - 20, w: 40, h: 40 }); draw(); side(); } }
+    else if (a === 'delPhoto' && sh) { snapshot(); sh.photos.splice(+b.dataset.i, 1); save(); side(); }
     else if (a === 'goG') { T.st.curGroup = b.dataset.k; goGroup(b.dataset.k); }
     else if (a === 'send') saveToCourse(true);
     else if (a === 'save') saveToCourse(false);
@@ -796,6 +876,10 @@
     else if (t.id === 'trImport' && t.files[0]) { await importSvg(t.files[0]); t.value = ''; }
     else if (t.id === 'trGpl' && t.files[0]) { await loadGpl(t.files[0]); }
     else if (t.id === 'trOutl') { T.st.outlines = t.checked; draw(); }
+    else if (t.id === 'trFName') { const sh = selShape(); if (sh) { sh.name = t.value; save(); draw(); side(); } }
+    else if (t.id === 'trFNotes') { const sh = selShape(); if (sh) { sh.notes = t.value; save(); } }
+    else if (t.id === 'trFKind') { const sh = selShape(); if (sh) { sh.fkind = t.value; save(); draw(); side(); } }
+    else if (t.id === 'trFPhotos' && t.files.length) { await addPhotos(Array.from(t.files)); t.value = ''; }
     else if (t.id === 'trW') { const sh = selShape(); if (sh) { snapshot(); sh.width = +t.value || 2.5; save(); draw(); } }
     else if (t.id === 'trPW') { P().pathWidth = +t.value || 2.5; save(); }
     else if (t.id === 'trSurfSel') { const sh = selShape(); if (sh) { snapshot(); sh.surface = t.value; save(); draw(); side(); } }
@@ -803,7 +887,7 @@
   function onKey(e) {
     if (!T.root || !T.root.isConnected || !T.svg) return;
     const tg = e.target;
-    if (tg && /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)) return;
+    if (tg && /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)) { if (e.key === 'Escape' || (e.key === 'Enter' && tg.tagName === 'INPUT')) tg.blur(); return; }
     const k = e.key;
     if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'Z')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if ((e.ctrlKey || e.metaKey) && (k === 'y' || k === 'Y')) { e.preventDefault(); redo(); return; }
@@ -813,6 +897,7 @@
     const lk = k.toLowerCase();
     const sNum = SURF.find(function (s) { return s[2] && s[2] === k; });
     if (sNum) { T.st.surface = sNum[0]; if (T.st.tool === 'select' || T.st.tool === 'hand') setTool('draw'); side(); }
+    else if (lk === 'g') { T.st.fkind = T.st.fkind || 'Bridge'; setTool('feature'); side(); }
     else if (lk === 'v') setTool('select'); else if (lk === 'p') setTool('draw'); else if (lk === 'l') setTool('path'); else if (lk === 'h') setTool('hand');
     else if (k === 'Enter') finishDraft();
     else if (k === 'Escape') { if (T.st.draft) { T.st.draft = null; T.st.extend = null; drawUi(); } else { T.st.sel = null; T.st.selPt = -1; draw(); side(); } }

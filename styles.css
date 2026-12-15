@@ -215,3 +215,11 @@ ol.howto{margin:0;padding-left:20px;color:var(--soft);line-height:1.7}
 .tr-bad{color:var(--red)}.tr-good{color:var(--green2)}
 @media (max-width:900px){.tr{grid-template-columns:1fr;height:auto}.tr-stage{height:70vh}}
 .tr-chk.cur{outline:1px solid #8EC5F2}
+.tr-fkinds{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.tr-flist{display:flex;flex-direction:column;gap:4px;max-height:200px;overflow:auto}
+.tr-frow{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 6px;border-radius:8px;background:var(--card)}.tr-frow.on{outline:1px solid #FF9F43}
+.tr-photos{display:flex;flex-wrap:wrap;gap:6px}
+.tr-ph{position:relative;width:64px;height:48px;border-radius:6px;overflow:hidden;background:var(--card);display:flex;align-items:center;justify-content:center}
+.tr-ph img{width:100%;height:100%;object-fit:cover}
+.tr-ph button{position:absolute;top:0;right:0;border:0;background:rgba(0,0,0,.6);color:#fff;cursor:pointer;padding:0 5px;font-size:13px}
+.tr-card textarea.tr-in{width:100%;resize:vertical}

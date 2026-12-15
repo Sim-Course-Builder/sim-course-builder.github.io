@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-14c** · Dec 14, 2026
+**Version 2026-12-14d** · Dec 14, 2026
 
 > **Read this first**
 >
@@ -1703,6 +1703,8 @@ Phase 9, realism. For each hole, compare fixed views with my photos and list wha
 - **Check the surroundings:** if the footprint or height changed, Claude checks the new parts against nearby fences, walks, slabs and trees, and checks the ground contact again.
 - **Then:** run the Unity and game checks in "When hero objects reach Unity and the game" below (game-camera views, blending into the ground, lighting); a fresh review agent checks the install (MD5s, a scene diff that shows only the material slots, the collider, before/after renders from the same cameras). Rebuild, and run the GreenKeeper benchmark with the object in (Phase 10).
 
+**Start from the builder's hero features (when they traced in the Tracer).** If `tracer/<course>_features.json` exists, it is the list of built things the builder wants made well: each has a kind (bridge, wall, building, waterfall, shelter, fence, sign, other), a name, their notes, its exact position and shape (a pin, a line along it with its length, or an outline with its area, in SVG metres and UTM) and the photos they attached (in `tracer/features`). Use it as the starting list for the photo check and every hero object: place each object from those points, size it from that length or area, and read their notes and photos first. Check each against the aerial and the lidar (a point placed a few metres off is fixed and noted, not questioned), ask the builder only for what's still missing (more photo angles, heights), and add anything else you find that should be built, as usual.
+
 **The hero method is the default for every built object**
 
 *Use the hero method above (cameras fitted to your photos, renders side by side with them, review rounds by a fresh agent, textured materials tinted to the photos, ground contact, install in place) for every object Claude builds: clubhouses, starter station, cart barn, bridges, waterfalls and cascades, rock walls and bulkheads, houses and other buildings, signs, fences and railings, shelters, restrooms, gates and walls, and the colours and materials of all of them. Minor props (benches, ball washers, tee markers, poles) get one quick photo match each, are built once and reused, with no full hero review. It gives a far better match, and in testing it was faster than building plainly and fixing afterwards. It's done when each object is built in Phase 4, not saved for Phase 9.*
@@ -2156,6 +2158,9 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-14d**
+- Hero features: while tracing in the Tracer, the builder marks every bridge, wall, building, waterfall and other built thing with a name, notes and photos. Claude Code starts the Phase 4 hero builds from that list (tracer/<course>_features.json): exact positions, sizes and photo sets.
 
 **2026-12-14c**
 - Phase 3 is now "Tracing the course" and starts with a choice in the app: the Tracer in the app, a map draft checked in Map review, or Inkscape by hand. Claude Code gets the choice as a CHOICE item, lists the matching Phase 3 steps and sets `trace_mode` in BUILD_STATUS.json.

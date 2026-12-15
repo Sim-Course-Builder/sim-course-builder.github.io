@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.2",
-  "playbook_version": "2026-12-14c",
+  "app_version": "1.3.3",
+  "playbook_version": "2026-12-14d",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
-  "playbook_md5": "ba928984286a06e4a11c15c4f396ffe6",
+  "playbook_md5": "8d6b2c656ce8e826efe50adb248767aa",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.3 and playbook 2026-12-14d: Hero features in the Tracer. Mark each bridge, wall, building, waterfall, shelter, fence or sign on the aerial (a pin, a line or an outline), name it, add notes and photos. Claude Code gets the list with exact positions and sizes and starts the hero builds from it. Features never go into the SVG Jobs file.",
     "App 1.3.2: the Tracer's Check groups the problems (one line per kind with a count, things to fix first) and jumps straight to the first one; each line's button steps through them one by one. The tee check against the lidar works on big courses, and map paths and creeks stop inside the square instead of running along its edge.",
     "App 1.3.1 and playbook 2026-12-14c: Phase 3 is now Tracing the course and starts with a choice: trace in the app's Tracer, check a map draft in Map review, or trace in Inkscape. The steps change to match, and your step has a button straight to the Tracer or Map review.",
     "App 1.3.0 and playbook 2026-12-14b: our own Tracer tab. Trace the course right in the app on your lidar square (aerial, NAIP and lidar maps), pull OpenStreetMap shapes in as drafts, draw smooth greens, fairways, tees, bunkers, water and cart paths in the OPCD colours, Check for SVG Jobs problems (with tees checked against the lidar), then Save and send to Claude Code. New golden rule 66: one job per agent, and nobody fixes their own work.",
