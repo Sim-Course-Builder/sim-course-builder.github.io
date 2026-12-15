@@ -1,5 +1,5 @@
 /* GSPro Course Builder service worker: network first, cache as offline fallback. */
-const CACHE = 'gspro-builder-v154';
+const CACHE = 'gspro-builder-v155';
 const SHELL = ['./', 'index.html', 'styles.css', 'lib.js', 'mapreview.js', 'tracer.js', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'content/version.json', 'content/COURSE_BUILD_PLAYBOOK.md', 'content/BUILD_STATUS_FORMAT.md', 'content/OPCD_Claude_Toolkit.zip', 'content/STEP_CARDS.md'];
 self.addEventListener('install', function (e) {

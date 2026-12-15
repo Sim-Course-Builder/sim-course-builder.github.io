@@ -226,19 +226,19 @@
       let cfgFile = null, cfgRel = '';
       for (const rel of ['course_config.json', 'toolkit/course_config.json', 'toolkit_work/course_config.json', 'OPCD_Claude_Toolkit/course_config.json']) { const f = await api.getByRel0(cDir, null, rel); if (f) { cfgFile = f; cfgRel = rel; break; } }
       if (!cfgFile) { cfgFile = await api.findByName(cDir, null, 'course_config.json'); cfgRel = 'course_config.json'; }
-      if (!cfgFile) throw new Error('course_config.json was not found in the course folder (Claude Code makes it in Phase 2). Until then, use Find the course by name below: your course is already filled in.');
+      if (!cfgFile) throw new Error(P() && P().shapes && P().shapes.length ? 'not ready yet. Claude Code makes it at the end of Phase 2 (lidar and terrain). Keep tracing: your shapes are saved. When Phase 2 is done, click Use my course square again, then Save and send.' : 'not ready yet (Claude Code makes it in Phase 2). Until then, use Find the course by name below: your course is already filled in.');
       const cfg = JSON.parse(await cfgFile.text());
       const base = cfgRel.split('/').slice(0, -1).join('/');
       const lidar = (cfg.lidar_dir || 'terrain').replace(/\\/g, '/');
       let calF = await api.getByRel0(cDir, null, api.joinRel(base, lidar + '/calibration.json'));
       if (!calF) calF = await api.findByName(cDir, null, 'calibration.json');
-      if (!calF) throw new Error('calibration.json (the lidar square) was not found. Claude Code makes it with the terrain in Phase 2.');
+      if (!calF) throw new Error('not ready yet. Claude Code makes it with the terrain at the end of Phase 2. Keep tracing; when Phase 2 is done, click Use my course square again.');
       const cal = JSON.parse(await calF.text());
       const o = cal.unity_origin_SW_utm, size = +(cfg.terrain_size_m || cal.terrain_size_m), epsg = +(cfg.utm_epsg || cal.utm_epsg || cal.epsg);
       if (!o || !size) throw new Error('calibration.json has no unity_origin_SW_utm or terrain size.');
       if (!epsgZone(epsg)) throw new Error('The course\'s UTM zone (utm_epsg in course_config.json) is missing. Ask Claude Code to fill it in.');
       setSquare({ e0: +o[0], n0: +o[1], size: size, epsg: epsg, from: 'course lidar square' });
-    } catch (e) { toast('Course square: ' + e.message); }
+    } catch (e) { toast(/^not ready yet/.test(e.message) ? 'Your course\'s lidar square is ' + e.message : 'Course square: ' + e.message); }
   }
   async function find() {
     const q = (document.getElementById('trFind').value || '').trim(), size = +document.getElementById('trSize').value || 1500, out = document.getElementById('trFindRes');
