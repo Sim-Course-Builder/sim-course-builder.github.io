@@ -87,6 +87,7 @@ These are the only rules you carry all the time. Everything else lives in the st
 
 **Watch out:**
 - Highest video quality (1080p or 4K).
+- Claude Code: if reference_photos is empty, look where Windows saves them before asking: `%USERPROFILE%\Pictures\Screenshots`, `%USERPROFILE%\OneDrive\Pictures\Screenshots`, `%USERPROFILE%\Videos\Captures`, Downloads and Desktop. Take only files saved since this build started (or that match the course), show the builder the list with dates, then COPY them (never move or delete) into reference_photos.
 **More detail:** `99_REFERENCE.md` › Phase 0 › ### Gather your course photos
 
 <!-- file: steps/p00_s04.md -->
