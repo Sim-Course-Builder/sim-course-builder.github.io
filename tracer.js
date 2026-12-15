@@ -576,7 +576,7 @@
         if (idx.length < 4) return;
         const zs = idx.map(function (i) { return z[i]; }), drop = Math.max.apply(null, zs) - Math.min.apply(null, zs);
         let maxSlope = 0; for (let a = 1; a < idx.length; a++) { const d = dist(pts[idx[0]], pts[idx[a]]); if (d > 1) maxSlope = Math.max(maxSlope, Math.abs(z[idx[a]] - z[idx[0]]) / d); }
-        if (maxSlope > 0.02 || drop > 0.3) { flagged++; T.st.checks.push({ k: 'tee', lv: 'warn', text: 'Tee box slopes ' + (maxSlope * 100).toFixed(1) + '% (drops ' + drop.toFixed(2) + ' m) on the lidar: real tee pads are flat, so it may be off the pad. Move it onto the flat ground.', id: t.id }); }
+        if (!t.teeOk && (maxSlope > 0.04 || drop > 0.6)) { flagged++; T.st.checks.push({ k: 'tee', lv: 'warn', text: 'Tee box slopes ' + (maxSlope * 100).toFixed(1) + '% (drops ' + drop.toFixed(2) + ' m) on the lidar: real tee pads are flat, so it may be off the pad. Move it onto the flat ground.', id: t.id }); }
       });
       T.st.teeNote = tees.length + ' tee boxes checked against the USGS lidar: ' + (flagged ? flagged + ' look off the flat pad.' : 'all flat.');
     } catch (e) { T.st.teeNote = 'Couldn\'t check the tees against the lidar (outside the US, or the USGS server is busy).'; }
@@ -612,7 +612,7 @@
   }
 
   // 1.3.6: one-click fixes in the browser, so simple check items never go to Claude Code
-  const FIX_LABEL = { edge: 'Fix all', outside: 'Fix all', tiny: 'Delete all', few: 'Delete all', bunkerGreen: 'Fix all', bunkerTee: 'Fix all', draft: 'Keep all' };
+  const FIX_LABEL = { tee: 'Accept all', edge: 'Fix all', outside: 'Fix all', tiny: 'Delete all', few: 'Delete all', bunkerGreen: 'Fix all', bunkerTee: 'Fix all', draft: 'Keep all' };
   function nearestOn(p, poly) {
     let best = null, bd = Infinity;
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -649,6 +649,7 @@
     const ids = {}; gr.items.forEach(function (c) { ids[c.id] = 1; });
     const S0 = sq(); let n = 0;
     snapshot();
+    if (key === 'tee') { P().shapes.forEach(function (x) { if (ids[x.id]) { x.teeOk = true; n++; } }); save(); draw(); T.st.checks = (T.st.checks || []).filter(function (c) { return c.k !== 'tee'; }); toast('Accepted ' + n + ' tee boxes as drawn. Claude Code lines them up in the terrain alignment check.'); side(); return; }
     if (key === 'draft') { P().shapes.forEach(function (x) { if (x.draft) { delete x.draft; n++; } }); }
     else if (key === 'tiny' || key === 'few') { const before = P().shapes.length; P().shapes = P().shapes.filter(function (x) { return !ids[x.id]; }); n = before - P().shapes.length; }
     else if (key === 'edge' || key === 'outside') {
@@ -802,7 +803,7 @@
         'Files: ' + svgRel + ' (OPCD colours, 1 mm = 1 m, square EPSG ' + sq().epsg + ' SW ' + sq().e0 + ', ' + sq().n0 + ', ' + sq().size + ' m; no imagery), Inkscape/' + fileBase() + '_traced_with_aerial.svg (same, with the aerial layer) and tracer/' + fileBase() + '_tracer.json (the editable project).\n' +
         (P().shapes.some(function (x) { return x.draft; }) ? 'Some shapes are still map drafts I have not checked; treat those as drafts.\n' : '') +
         (ch.length ? 'The tracer\'s check found: ' + ch.slice(0, 12).map(function (x) { return x.text; }).join(' | ') + '\n' : '') +
-        (nf ? 'Hero features I marked (' + nf + '): tracer/' + fileBase() + '_features.json (kind, name, notes, exact position and size, photos in tracer/features). Use them for the Phase 4 hero builds: positions, sizes and photo sets come from there; ask me only for what is missing.\n' : '') + 'I already fixed the Tracer\'s checks in the app: don\'t re-check or redraw my shapes, and don\'t send me check items one by one. Do the finish by script in one pass (aim for about 10 minutes) and list anything you couldn\'t fix in one review.\n' + 'Treat this as my tracing (Phase 3): bring it into the course SVG with the right layer names, add the in-between turf (collars, semi-rough, rough, deep rough, gap fill) by the playbook rules, join same-colour shapes, run the layer-order and SVG Jobs checks, and show me the result before SVG Jobs.');
+        (P().shapes.some(function (x) { return x.teeOk; }) ? 'I accepted ' + P().shapes.filter(function (x) { return x.teeOk; }).length + ' tee boxes as drawn even though the lidar shows some slope: in the "Check the tracing lines up with the terrain" step, line each tee up with its flat pad on the lidar (move or trim it only to fit the pad, keep its size and direction) and show the changes in that one review.\n' : '') + (nf ? 'Hero features I marked (' + nf + '): tracer/' + fileBase() + '_features.json (kind, name, notes, exact position and size, photos in tracer/features). Use them for the Phase 4 hero builds: positions, sizes and photo sets come from there; ask me only for what is missing.\n' : '') + 'I already fixed the Tracer\'s checks in the app: don\'t re-check or redraw my shapes, and don\'t send me check items one by one. Do the finish by script in one pass (aim for about 10 minutes) and list anything you couldn\'t fix in one review.\n' + 'Treat this as my tracing (Phase 3): bring it into the course SVG with the right layer names, add the in-between turf (collars, semi-rough, rough, deep rough, gap fill) by the playbook rules, join same-colour shapes, run the layer-order and SVG Jobs checks, and show me the result before SVG Jobs.');
       toast('Saved and sent to Claude Code (inbox item ' + n + ').');
     } catch (e) { toast('Could not save to the course folder: ' + e.message); }
   }

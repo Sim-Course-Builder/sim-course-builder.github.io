@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.6",
+  "app_version": "1.3.7",
   "playbook_version": "2026-12-15b",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
   "playbook_md5": "85d610d2b8c6835492f2ae7a23477a70",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.7: the Tracer's tee slope check is less strict (about 4 %, like the build check list), and has Accept all: your tees are kept as drawn, and Claude Code lines them up with their flat pads in the terrain alignment check instead.",
     "App 1.3.6: one-click fixes in the Tracer's checks. Fix all pulls shapes 5 m inside the square and moves bunkers off greens and tees; Delete all removes tiny shapes; Keep all keeps your drafts; Try again re-runs the lidar tee check. Same-surface overlaps say No action needed. Claude Code is told your checks are already fixed, so its finish is one quick pass.",
     "Playbook 2026-12-15b: the waterfall step is tighter. Claude Code measures the tiers first, builds short see-through falls with foam, places real scanned rocks instead of generating slabs, and checks its render laid over your photo.",
     "App 1.3.5: Fast mode. Claude Code keeps working on its own and only stops for your own steps, the shape approval, export / Unity / Arborist / GSPro OKs, passwords, money and downloads. You get one review at the end of each phase instead of one per step. Pick Fast or Careful on the dashboard (All phases box) or the Start page.",
