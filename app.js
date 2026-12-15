@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.3.40'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.3.41'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 10;
@@ -1313,7 +1313,7 @@
   function viewTrace() { return window.CourseTracer ? window.CourseTracer.html() : '<section class="panel"><p>The tracer could not load. Reload the app.</p></section>'; }
   function mountTrace() {
     if (!window.CourseTracer) return;
-    window.CourseTracer.mount({ S: S, ls: ls, toast: toast, permOf: permOf, courseDir: courseDir, getByRel0: getByRel0, findByName: findByName, relFromAbs: relFromAbs, joinRel: joinRel, writeFile: writeFile, goDash: function (p) { S.selPhase = p; setView('dash'); }, writeInbox: async function (t, b) { const n = await writeInbox(t, b); if (/^TRACING FROM THE TRACER/.test(t)) ls.set('traceSent:' + (S.current ? S.current.id : '-'), Date.now()); return n; } });
+    window.CourseTracer.mount({ S: S, ls: ls, toast: toast, permOf: permOf, courseDir: courseDir, getByRel0: getByRel0, findByName: findByName, relFromAbs: relFromAbs, joinRel: joinRel, writeFile: writeFile, readText: readText, goDash: function (p) { S.selPhase = p; setView('dash'); }, writeInbox: async function (t, b) { const n = await writeInbox(t, b); if (/^TRACING FROM THE TRACER/.test(t)) ls.set('traceSent:' + (S.current ? S.current.id : '-'), Date.now()); if (/^HERO FEATURES FROM THE TRACER/.test(t)) ls.set('featSent:' + (S.current ? S.current.id : '-'), Date.now()); return n; } });
   }
   function viewMap() { return window.MapReview ? window.MapReview.html() : '<section class="panel"><p>The map review could not load. Reload the app.</p></section>'; }
   function mountMap() {

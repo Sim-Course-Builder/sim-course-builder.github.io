@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.40",
+  "app_version": "1.3.41",
   "playbook_version": "2026-12-15h",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
   "playbook_md5": "a0f2469eb6c1451fb2c7ecc51439a1a7",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.41: the Tracer reads your message log (HELPER_INBOX.md) to see that the hero features and tracing were already sent; an \"I already sent these\" button as a backup.",
     "App 1.3.40: the Tracer now also remembers tracings and hero features you sent before the update (it checks the course folder), so \"Save and send\" shows ✓ and \"Start these now\" goes away.",
     "App 1.3.39: hero features remember they were sent (no more \"Start these now\" after you sent them); the button only comes back if you change or add a feature. Pull map shapes now also brings the hole numbers from OpenStreetMap (hole lines with par), shows them on the map, and puts the right hole number on every shape for Claude Code.",
     "App 1.3.38: the \"How the course gets traced\" card goes away once your tracing is sent or Phase 3 is done.",

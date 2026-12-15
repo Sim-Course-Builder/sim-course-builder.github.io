@@ -198,13 +198,16 @@
     const p = T.st.proj; let changed = false;
     if (!p.sentAt) { const ts = +(T.api.ls && T.api.ls.get('traceSent:' + cid, 0)) || 0; if (ts) { p.sentAt = ts; changed = true; } }
     const feats = p.shapes.filter(isF);
+    if (feats.length && !p.featSentAt) { const fs = +(T.api.ls && T.api.ls.get('featSent:' + cid, 0)) || 0; if (fs) { p.featSentAt = fs; p.featSig = featSig(); changed = true; } }
     if ((!p.sentAt || (feats.length && !p.featSentAt)) && c && !c.demo && c.handle) {
       try {
         if (await T.api.permOf(c.handle, false) === 'granted') {
           const cDir = await T.api.courseDir(c, false);
           const has = async function (rel) { try { return !!(await T.api.getByRel0(cDir, null, rel)); } catch (e) { return false; } };
-          if (!p.sentAt && await has('Inkscape/' + fileBase() + '_traced.svg')) { p.sentAt = Date.now(); changed = true; }
-          if (feats.length && !p.featSentAt && await has('tracer/' + fileBase() + '_features.json')) { p.featSentAt = Date.now(); p.featSig = featSig(); changed = true; }
+          // 1.3.41: the message log is the surest record of what was sent
+          let inbox = ''; try { inbox = (T.api.readText ? await T.api.readText(cDir, 'HELPER_INBOX.md') : '') || ''; } catch (e) {}
+          if (!p.sentAt && (/TRACING FROM THE TRACER/.test(inbox) || await has('Inkscape/' + fileBase() + '_traced.svg'))) { p.sentAt = Date.now(); changed = true; }
+          if (feats.length && !p.featSentAt && (/HERO FEATURES FROM THE TRACER/.test(inbox) || /Hero features I marked/.test(inbox) || await has('tracer/' + fileBase() + '_features.json'))) { p.featSentAt = Date.now(); p.featSig = featSig(); changed = true; }
         }
       } catch (e) { /* folder not open: leave it */ }
     }
@@ -1046,7 +1049,7 @@
       (feats.length ? '<div class="tr-flist">' + feats.map(function (f) { return '<div class="tr-frow' + (f.id === T.st.sel ? ' on' : '') + '"><span class="small">★ ' + esc(f.name || f.fkind) + ' <span class="mute">' + (f.photos || []).length + ' photo' + ((f.photos || []).length === 1 ? '' : 's') + '</span></span><button type="button" class="btn small-btn" data-tr="goF" data-id="' + f.id + '">Go</button></div>'; }).join('') + '</div>' +
         (P().featSentAt && P().featSig === featSig() ? '<div class="small" style="color:#6fd08c">✓ Sent to Claude Code. A helper is preparing them in the background, nothing to do here.</div>' :
         '<div class="row"><button type="button" class="btn small-btn primary" data-tr="sendFeat">' + (P().featSentAt ? 'Send my changes to Claude Code' : 'Start these now') + '</button></div>' +
-        '<div class="small mute">' + (P().featSentAt ? 'You changed or added features since you sent them.' : 'A helper agent starts preparing them in the background straight away (photos, measurements, a test build of each), while the rest of the build carries on. You don\'t have to wait for Phase 4.') + '</div>') : '') + '</section>';
+        (P().featSentAt ? '' : '<div class="row"><button type="button" class="btn small-btn" data-tr="featAlready">I already sent these</button></div>') + '<div class="small mute">' + (P().featSentAt ? 'You changed or added features since you sent them.' : 'A helper agent starts preparing them in the background straight away (photos, measurements, a test build of each), while the rest of the build carries on. You don\'t have to wait for Phase 4.') + '</div>') : '') + '</section>';
     const dr = P().shapes.filter(function (x) { return x.draft; }).length;
     h += '<section class="tr-card"><h3>Starting shapes</h3><div class="row"><button type="button" class="btn small-btn" data-tr="osm" title="Free: the greens, tees, fairways, bunkers, water and paths volunteers mapped on OpenStreetMap">Pull map shapes</button>' +
       (dr ? '<button type="button" class="btn small-btn" data-tr="nextDraft">Next draft (N)</button><button type="button" class="btn small-btn" data-tr="keepAll">Keep all ' + dr + '</button><button type="button" class="btn small-btn" data-tr="delDrafts">Delete all drafts</button>' : '') +
@@ -1133,6 +1136,7 @@
     else if (a === 'teeRetry') { const tees = P().shapes.filter(function (x) { return x.surface === 'Tee' && x.kind !== 'path'; }); T.st.checks = (T.st.checks || []).filter(function (c) { return c.k !== 'tee'; }); T.st.teeNote = 'Checking ' + tees.length + ' tee boxes against the lidar…'; side(); teeCheck(tees); }
     else if (a === 'goG') { T.st.curGroup = b.dataset.k; goGroup(b.dataset.k); }
     else if (a === 'send') saveToCourse(true);
+    else if (a === 'featAlready') { P().featSentAt = Date.now(); P().featSig = featSig(); save(true); side(); toast('Marked as sent. Claude Code already has your hero features.'); }
     else if (a === 'sendFeat') sendFeatures();
     else if (a === 'save') saveToCourse(false);
     else if (a === 'dlSvg') download(fileBase() + '_traced.svg', exportSvg(false), 'image/svg+xml');
