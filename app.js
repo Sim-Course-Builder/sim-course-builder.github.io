@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.3.37'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.3.38'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 10;
@@ -652,9 +652,13 @@
       '<div class="choices">' + Object.keys(SPEEDS).map(function (k) { return '<button type="button" class="opt" data-act="setSpeed" data-m="' + k + '"><b>' + esc(SPEEDS[k][0]) + '</b><span>' + esc(SPEEDS[k][1]) + '</span></button>'; }).join('') + '</div></div>';
   }
   function modeCard(pk) {
+    // 1.3.38: once the tracing is sent (or Phase 3 is done), these tracing cards go away
+    const tSentM = +ls.get('traceSent:' + (S.current ? S.current.id : '-'), 0);
+    const p3done = S.status && CB.phaseState(S.status, 3) === 'done';
+    if ((pk === 2 || pk === 3) && traceMode() && ((traceMode() === 'tracer' && tSentM) || p3done)) return '';
     if (pk === 2 && (!traceMode() || traceMode() === 'tracer')) {
       return '<div class="choice"><div class="msg"><div class="kicker">While the lidar is being made</div><div class="title">You can start tracing now</div>' +
-        '<div class="soft small">In the Tracer, choose <b>Find the course by name</b> and trace as normal. When Phase 2 is done, open Settings in the Tracer, pick <b>Use my course\'s lidar square</b> (your shapes stay on the same ground), press Check, then Save and send.</div></div>' +
+        '<div class="soft small">In the Tracer, choose <b>Find the course by name</b> and trace as normal. Press Check, then Save and send. You don\'t have to wait for the lidar: Claude Code lines your tracing up with it.</div></div>' +
         '<button type="button" class="btn sm primary" data-act="openView" data-v="trace">Start tracing now</button></div>';
     }
     if (pk === 3) return traceCard();
