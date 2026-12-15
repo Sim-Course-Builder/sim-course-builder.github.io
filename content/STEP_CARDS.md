@@ -1758,7 +1758,7 @@ These are the only rules you carry all the time. Everything else lives in the st
 **Done when:** Approved.
 
 **Watch out:**
-- Cliffs/canyon walls (Zion-type courses): slope-based cliff shader first; cliff models only for walls seen from play.
+- Cliffs and canyon walls (desert canyon courses): slope-based cliff shader first; cliff models only for walls seen from play.
 **More detail:** `99_REFERENCE.md` › Phase 9
 
 <!-- file: steps/p10_s01.md -->
