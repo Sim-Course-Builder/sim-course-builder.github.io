@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-15c** · Dec 15, 2026
+**Version 2026-12-15d** · Dec 15, 2026
 
 > **Read this first**
 >
@@ -2207,6 +2207,9 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - What not to flag: the editor's lighting or sky (judge those in GSPro), distant low detail, and a blocked camera (report it once as "camera blocked").
 
 ## What changed in this version
+
+**2026-12-15d**
+- Phase 0: Claude Code checks a saved list of program locations (`C:\OPCD Projects\_tools\TOOL_PATHS.json`) and searches properly before saying Blender or another program isn't installed, and saves what it finds so later builds don't ask again.
 
 **2026-12-15c**
 - Fast mode: Claude Code watches for the result of the builder's own steps (photos, the .blend back from SVG Jobs, a Tracer send) and carries on when it appears, so "I did this" is only needed for steps that leave nothing to see.

@@ -54,6 +54,7 @@ These are the only rules you carry all the time. Everything else lives in the st
 **Done when:** Folders, CLAUDE.md and the hook exist; the app shows Claude Code connected.
 
 **Watch out:**
+- Before saying a program (Blender, Inkscape, Unity, GreenKeeper, Arborist, GSPro) isn't installed, read `C:\OPCD Projects\_tools\TOOL_PATHS.json` first, then search Program Files, Program Files (x86), Steam, %LOCALAPPDATA%, the Start Menu shortcuts, `where` and the registry App Paths. Save every path you find (and its version) to TOOL_PATHS.json so later builds on this PC don't ask again. Only say it's missing after all of these, and say where you looked.
 - Start Claude Code in the course folder, not C:\, so the course settings load.
 **More detail:** `99_REFERENCE.md` › Phase 0
 
