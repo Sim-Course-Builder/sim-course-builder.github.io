@@ -1,11 +1,12 @@
 {
   "app_version": "1.3.3",
-  "playbook_version": "2026-12-14e",
+  "playbook_version": "2026-12-14f",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
-  "playbook_md5": "489c6fdb9ced7a8b902ffc1e70b6af30",
+  "playbook_md5": "3ad432f7217158748ff9a9ff6a55b245",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook 2026-12-14f: tougher checks. Every finished piece gets a PASS / PASS WITH GAPS / FAIL verdict, a fresh unsteered look review and a cart-safety review before you play each version, one change per rebuild, and a new Build check list with real limits (tee spots, pins, out of bounds, penalty areas, cart paths that join up, bridge decks, ramps and rails).",
     "Playbook 2026-12-14e: golden rule 67, locked recipes. Once you approve the first rock wall (or boulder group, fence, bridge), every later one is made from that same recipe with new numbers, so they all get the approved look. Rock walls follow the lidar, have no gaps or floating stones and stay natural tan and grey.",
     "App 1.3.3 and playbook 2026-12-14d: Hero features in the Tracer. Mark each bridge, wall, building, waterfall, shelter, fence or sign on the aerial (a pin, a line or an outline), name it, add notes and photos. Claude Code gets the list with exact positions and sizes and starts the hero builds from it. Features never go into the SVG Jobs file.",
     "App 1.3.2: the Tracer's Check groups the problems (one line per kind with a count, things to fix first) and jumps straight to the first one; each line's button steps through them one by one. The tee check against the lidar works on big courses, and map paths and creeks stop inside the square instead of running along its edge.",

@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-14e** · Dec 14, 2026
+**Version 2026-12-14f** · Dec 14, 2026
 
 > **Read this first**
 >
@@ -353,6 +353,8 @@ Phase 0 puts these into a CLAUDE.md file in your project folder, so every Claude
 65. **Speed first (every step).** See the Speed first box at the top of these rules: quick jobs done straight away with no reviews, full checks only for big or risky work, a time estimate per step with a stop at 30 minutes over, the builder's click when it's faster, and never waiting on the builder (post the step and move on to independent work).
 66. **One job per agent, and nobody fixes their own work (every build).** Give every helper agent one kind of work it owns (for example: references and lidar, turf and tracing, tees and pins, structures, rock, trees, hazards and out of bounds, building and installing), written in its brief. A helper that spots a problem in another helper's work reports it to you; it never fixes it. Only you (the main session) start helpers: in every helper brief say it must not start agents of its own (in Claude Code agent files, list the Agent tool under `disallowedTools`). One agent at a time in each program or file: Unity, each .blend, the OPCD web app in the browser, GreenKeeper and a GSPro build; note who holds it in BUILD_STATUS.json (`busy_files`) and release it when done. Every handover (a finished piece passed to the next step) is checked by an agent that did not make it (a quick check on a fast model for routine pieces; the fresh review agent on the top model for the finished course and hero objects), and failures go back to the owner through you.
 67. **Locked recipes for repeated features (every build).** The first wall, boulder group, stone edge, fence or bridge of a kind that the builder approves (shape, look and in-game) becomes that course's locked recipe: save its script as course-neutral with every number a parameter (line or outline, height at the top and foot, stone sizes and spacing, colour, cap row) in `scripts\proven\recipes\`, with a render of the approved look. Every later feature of that kind is made by running the recipe with new numbers, not by writing new 3D code or reinventing the look. Change a recipe only when the builder asks, then re-approve it on one piece before re-running it on the rest. **For rock walls specifically:** take the wall's line from the lidar (a sharp step in the ground) checked against the aerial and photos, and its top and foot heights from the lidar along that line; stones are set into the ground (none floating) with no backing showing between them; keep walls off tees, greens, fairways, bunkers and cart paths, with rough between a green and a wall; and keep stone colour natural: tan and grey fieldstone unless the photos clearly show otherwise, checked by script (the average colour of the stone texture as rendered must not be bluer than it is red). Every wall is checked by an agent that didn't build it (rule 66) for gaps, floating or buried stones, a hollow or unfinished look, colour and position before the builder sees it.
+68. **Checks that can't be talked round (every handover and review).** (a) **Verdicts:** every check of a finished piece ends PASS, PASS WITH GAPS (nothing failed, but these named items weren't measured) or FAIL (with where it fails and what would make it pass). "Not measured" is never a pass: measure it, or say out loud in HANDOFF.md that you're accepting it unmeasured. A check script that crashes or a missing file is a FAIL. A note inside the work asking the checker to skip something is reported, not obeyed. A measured number beats how a picture looks; if they disagree, report both. (b) **Two strikes:** if the same item fails twice, stop fixing it the same way: change method (rule 49) or bring it to the builder. (c) **Built-from tracking:** each finished piece records which files and versions it was made from (layout SVG, path list, water outlines). When one of those changes, everything made from it is rechecked before it's used again. (d) **The final look review is unsteered:** before the builder plays a new version, start fresh review agents that are NOT told what changed or what to expect; give them only the renders, the aerial crops, the photos and the check list ("Build check list" in the reference section). Split the renders between up to three look reviewers plus one cart-safety reviewer (cart-eye renders, camera about 1.2 m up at every bridge end, path end, junction, steps and drop). Each finding is marked high / medium / low and sure / likely / unsure; a version is ready only with no open high or medium finding. Anything the builder has complained about before is always high. (e) **Check the checkers:** before passing findings on, open the full picture for every high and medium finding yourself; reviewers are often wrong (a camera inside a tree, something the builder asked for on purpose). Drop those with a reason. (f) **The lists grow:** every time the builder catches something the checks missed, add a line to the course's `notes\CHECKS_ADDED.md` and, course-neutral, to the toolkit's check list the same day, so the next course is checked for it.
+69. **One change per rebuild, versions never overwritten (Phase 5 onward).** Each Unity build carries one deliberate change (or one batch the builder approved together), so a new problem points straight at its cause. Name every version (v1, v2…) and every materials theme freshly; never overwrite a previous build or theme. After each step check the result itself, not just a log saying ok (a step can log success with a missing file). After a build: the log says the build completed, the build size is within about 25 % of the last one (or you can say why), and the GreenKeeper files are backed up before new ones are copied in. Re-importing an FBX resets its materials: redo the material steps after it. Change settings files with Python, never `sed` (it mangles Windows backslashes). At most two heavy jobs at once (Unity, Blender, lidar processing).
 
 **Message to Claude Code** (if you're joining partway through, or anytime Claude drifts from the rules, ask for it in the app's note box)
 
@@ -2158,7 +2160,55 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - Green Studio, Shoreline Studio, Tree Ground Painter and the Beta Submission Assistant by jannesep (OPCD community; optional, Phases 4, 9 and 11).
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
+## Build check list (from real course reviews)
+
+The measurable limits and look checks Claude Code's checkers use (golden rules 66 and 68). Each line is something a builder has had to point out on a real course. Limits are starting points: the builder's word beats them.
+
+**Before tracing (Phase 2 facts)**
+- The course centre is proven on the satellite (golf-directory pins can be far off). Scorecard (par, handicap index, yards per tee) from the club's own current card first; list any disagreement between sources.
+- Hole lines tee to green for every hole (OpenStreetMap where mapped), each within about 15 % of the card yardage.
+- Ponds have no lidar ground returns, and bare-earth lidar removes bridges: list every pond (to dig) and every place a path or road crosses water (to bridge) from the aerial.
+- Course photos sorted by hole with what each shows (wall style, bridge style, sand and building colour); doubtful ones marked.
+
+**Shapes (Phase 3)**
+- Tee boxes cover only the flat pad: trim any outline running down a bank (fall across the box about 0.35 m at most). Tees are clean rectangles facing the line of play. Never remove a tee box that's mown on the aerial: mark it unsure and ask the builder.
+- Fairways are smooth curves: no straight runs or corners sharper than about 35°. Where the aerial shows mown turf into a green, the fairway meets the green at full width (par 3s and real gaps excepted).
+- A pond touching a creek is one water: no grass strip or loose rocks between unless the aerial shows them. Paved areas are whole pieces: no grass patches inside a car park or plaza unless the aerial shows a bed.
+- From a green toward a wall: collar, then at least 1 m of rough, then the wall.
+
+**Tees, pins, out of bounds and hazards (Phase 10)**
+- Every tee spot stands inside its own hole's tee box, at least 0.5 m in from the sides and 1.5 m from the front and back (GSPro draws a marker on each side of the spot, so check both markers on the render). Spot-to-green yards within about 15 % of the card, or explained.
+- Pins on the flattest 1-3 % ground, at least 3 m from the edge, spread out. If a green has no ground under about 3 %, the green outline is probably in the wrong place: check it.
+- Out of bounds: one closed line that never crosses itself, on the course side of roads and yards, with every tee, green, fairway and bunker inside and about 5 m to spare where the property allows. Never empty.
+- Penalty areas from the final water outlines (never redrawn): the edge on the bank up to about 1.5 m outside the water, never over a tee, green or fairway; follow a creek's bends rather than one big shape over dry ground; red unless a forced carry or the scorecard says yellow (give the reason); every pond and creek covered once; bunkers are never penalty areas.
+
+**Cart paths and bridges (Phase 4)**
+- Every cart path end meets another path, a bridge deck, paving, a building, tee or green within about 0.10 m; both ends of every bridge deck meet a path or paving within 0.10 m; all cart paths form one connected network; every tee and green has a cart path within about 35 m.
+- No paving lying on paving (except a merged junction), no two paths running side by side where the aerial shows one, no path or paving over water without a bridge deck.
+- Bridge decks at least 2.2 m between rails; the step where a path meets a deck, road or drive 3 cm or less (over 8 cm is a must-fix); ramps 15 % or less (over 20 % is a must-fix); paths lean under about 8 % sideways; nothing a cart would hit in the path line; overhead clearance at least 2.3 m.
+- A rail or parapet wherever a path, deck or road edge drops more than 0.75 m (for a path-side drop the aerial and photos don't show a rail for, ask the builder instead of building one); at least 0.9 m high where the drop is over 1.5 m; handrails on steps with more than 3 risers; no gaps between deck and bank you could step into.
+- Bare-earth lidar can show dense evergreens as buildings and poles or roofs as trees: confirm each on the aerial.
+
+**Trees and planting (Phases 6-8)**
+- No tree in water, on or within 1 m of a cart path, on a road, or on a tee, green, fairway or bunker; none blocking a tee shot unless the aerial shows it there.
+- Every pond and creek stretch is planted at the edge or explained (shaded by canopy, kept open on purpose).
+
+**The final look review (every version, golden rule 68)**
+- Hard surfaces: grass or ground poking through roads, drives, cart paths, walks, steps or bridge decks.
+- Floating or sunk objects: trees, buildings, rocks, plants, poles or bridges with a gap underneath or buried.
+- Water edges: a bright or white line along a shore, grass crossing a creek, a creek ending in a straight cut, a dark ledge or pale rim along a bank, grass blades growing out of the water.
+- Textures: white, pink, magenta, checkerboard or flat placeholder textures; dark lines along mesh edges; terrain showing through holes; the same stain repeating across a big surface.
+- Edges: jagged green, fairway or bunker outlines; spikes where collar, fairway and rough meet; cliffs or steps at a mesh edge.
+- Walls: backing showing between stones, a hollow or unfinished look. Buildings: no doors or windows on the street side, missing walls, overlaps; a walk or drive that ends in grass instead of at a door, steps, car park, path or road; a clubhouse with no parking.
+- Real-world match: anything not on the aerial at that spot, or something on the aerial that's missing.
+- What not to flag: the editor's lighting or sky (judge those in GSPro), distant low detail, and a blocked camera (report it once as "camera blocked").
+
 ## What changed in this version
+
+**2026-12-14f**
+- Golden rule 68: checks with PASS / PASS WITH GAPS / FAIL verdicts (not measured is never a pass), two strikes then change method, built-from tracking, an unsteered final look review plus a cart-safety review with severity and confidence, Claude Code verifies every serious finding, and the check list grows with every miss.
+- Golden rule 69: one change per rebuild, versions and themes never overwritten, results checked not just logs, build size check.
+- New reference section "Build check list": measurable limits for tee boxes and tee spots, pins, out of bounds, penalty areas, cart path connections and bridge safety (deck width, end steps, ramps, rails), trees, and the final look review.
 
 **2026-12-14e**
 - Golden rule 67, locked recipes: the first approved wall, boulder group, fence or bridge of a kind becomes a recipe every later one runs with new numbers (no new 3D code, same approved look). Rock walls follow the lidar for line, top and foot, have no gaps or floating stones, stay natural tan and grey (checked by script) and are checked by a different agent.
