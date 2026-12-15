@@ -304,6 +304,28 @@
     loadMap();
     draw();
   }
+  // 1.3.28: map pieces are kept (in memory while the app is open, and in the browser's cache between visits), so going to the dashboard and back doesn't download the map again
+  const TILE_MEM = window.__trTileMem || (window.__trTileMem = new Map());
+  const TILE_CACHE = 'tracer-tiles-v1';
+  async function tileHref(url) {
+    if (TILE_MEM.has(url)) return TILE_MEM.get(url);
+    try {
+      if (!window.caches) throw new Error('no cache');
+      const c = await caches.open(TILE_CACHE);
+      let r = await c.match(url);
+      if (!r) {
+        r = await fetch(url, { mode: 'cors' });
+        if (!r.ok || !/image/.test(r.headers.get('content-type') || '')) throw new Error('not an image');
+        try { await c.put(url, r.clone()); trimTiles(c); } catch (e) {}
+      }
+      const u = URL.createObjectURL(await r.blob());
+      TILE_MEM.set(url, u);
+      return u;
+    } catch (e) { return url; }
+  }
+  async function trimTiles(c) {
+    try { const keys = await c.keys(); if (keys.length > 300) for (let i = 0; i < keys.length - 250; i++) await c.delete(keys[i]); } catch (e) {}
+  }
   function loadMap() {
     if (!T.gMap) return;
     T.gMap.innerHTML = '';
@@ -311,7 +333,8 @@
     const kind = P().map || 'esri';
     mapTiles(kind).forEach(function (t) {
       const im = el('image', { x: t.x, y: t.y, width: t.w, height: t.w, preserveAspectRatio: 'none' });
-      im.setAttribute('href', t.url);
+      const hit = TILE_MEM.get(t.url);
+      if (hit) im.setAttribute('href', hit); else tileHref(t.url).then(function (u) { im.setAttribute('href', u); });
       im.addEventListener('error', function () { status('A ' + MAPS[kind].label + ' map piece did not load (no picture for this place, or the server is busy). Try another map or Reload map.'); });
       T.gMap.appendChild(im);
     });
@@ -470,10 +493,22 @@
     const q = '[out:json][timeout:90];(way["golf"](' + bb + ');relation["golf"](' + bb + ');way["natural"="water"](' + bb + ');relation["natural"="water"](' + bb + ');way["waterway"~"stream|ditch|drain|river|canal"](' + bb + ');way["highway"]["golf_cart"](' + bb + ');way["highway"="service"]["service"="golf_cart"](' + bb + '););out geom;';
     status('Asking OpenStreetMap for the course features… (can take up to a minute)');
     let js = null;
-    for (const host of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
-      try { const r = await fetch(host, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }); if (r.ok) { js = await r.json(); break; } } catch (e) {}
+    // 1.3.28: more OpenStreetMap servers, tried in turn, and a second round after a short wait (they are often busy)
+    const HOSTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+    let lastErr = '';
+    for (let round = 0; round < 2 && !js; round++) {
+      if (round) { status('OpenStreetMap servers are busy. Trying again in 10 seconds…'); await new Promise(function (r) { setTimeout(r, 10000); }); }
+      for (let h = 0; h < HOSTS.length && !js; h++) {
+        status('Asking OpenStreetMap for the course features (server ' + (h + 1) + ' of ' + HOSTS.length + ')… can take up to a minute');
+        try {
+          const ctl = window.AbortController ? new AbortController() : null; const tm = ctl ? setTimeout(function () { ctl.abort(); }, 60000) : 0;
+          const r = await fetch(HOSTS[h], { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctl ? ctl.signal : undefined });
+          if (tm) clearTimeout(tm);
+          if (r.ok) { const j = await r.json(); if (j && Array.isArray(j.elements)) js = j; else lastErr = 'empty answer'; } else lastErr = 'HTTP ' + r.status;
+        } catch (e) { lastErr = e && e.name === 'AbortError' ? 'timed out' : 'no connection'; }
+      }
     }
-    if (!js) { status('OpenStreetMap did not answer. Try again in a minute.'); return; }
+    if (!js) { status('OpenStreetMap didn\'t answer (' + lastErr + '). Its servers are busy: try Pull map shapes again in a few minutes, or keep tracing by hand.'); return; }
     const made = osmToShapes(js);
     if (!made.length) { status('OpenStreetMap has no golf shapes inside this square. Trace it by hand (or with Claude Code\'s help).'); return; }
     snapshot();
