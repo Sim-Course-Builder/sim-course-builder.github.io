@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.3",
-  "playbook_version": "2026-12-14f",
+  "app_version": "1.3.4",
+  "playbook_version": "2026-12-14g",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
-  "playbook_md5": "3ad432f7217158748ff9a9ff6a55b245",
+  "playbook_md5": "132d1bc1a4f6a235b6d4b2b5d67cfe86",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.4 and playbook 2026-12-14g: a slim playbook for Claude Code. It now reads about 25 short core rules plus the card for the step it's on (one card per app step), instead of the whole playbook, so it starts faster and follows the rules more reliably. Nothing was removed: the full playbook stays as its reference. Press Update now on your course to get it.",
     "Playbook 2026-12-14f: tougher checks. Every finished piece gets a PASS / PASS WITH GAPS / FAIL verdict, a fresh unsteered look review and a cart-safety review before you play each version, one change per rebuild, and a new Build check list with real limits (tee spots, pins, out of bounds, penalty areas, cart paths that join up, bridge decks, ramps and rails).",
     "Playbook 2026-12-14e: golden rule 67, locked recipes. Once you approve the first rock wall (or boulder group, fence, bridge), every later one is made from that same recipe with new numbers, so they all get the approved look. Rock walls follow the lidar, have no gaps or floating stones and stay natural tan and grey.",
     "App 1.3.3 and playbook 2026-12-14d: Hero features in the Tracer. Mark each bridge, wall, building, waterfall, shelter, fence or sign on the aerial (a pin, a line or an outline), name it, add notes and photos. Claude Code gets the list with exact positions and sizes and starts the hero builds from it. Features never go into the SVG Jobs file.",

@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-14f** · Dec 14, 2026
+**Version 2026-12-14g** · Dec 14, 2026
 
 > **Read this first**
 >
@@ -142,7 +142,7 @@ You'll install Arborist, follow "First time in Arborist" in Phase 6, make your T
 
    **Starter message to Claude Code**
 
-   The app's Starter message replaces the starter messages earlier versions of this playbook had. It has Claude Code read this playbook and the golden rules, ask for its permissions, keep BUILD\_STATUS.json up to date and run its inbox wait loop (golden rules 24 and 36).
+   The app's Starter message replaces the starter messages earlier versions of this playbook had. It has Claude Code read the short core rules and the card for the step it's on (the app writes both into `playbook\` in your course folder), ask for its permissions, keep BUILD\_STATUS.json up to date and run its inbox wait loop (golden rules 24 and 36).
 8. **Claude:** connects to the app within its first minute (the dashboard shows it working straight away), then asks for its permissions (answer the pop-ups). It doesn't ask about a helper chat: you chose that on the app's Start page (step 2, unticked by default), and the Starter message tells Claude Code. Then it builds the course folders (inbox item 1) and goes straight on to Phase 0. From there it works through the phases itself, reading each phase's "Message to Claude Code", asks you in the app before it moves into each new phase (with its recommendation), and keeps the app's dashboard up to date.
 
    > **How you work with Claude Code (read this)**
@@ -224,7 +224,9 @@ Then go straight on to Phase 0.
 
 ## Golden rules to give Claude
 
-Phase 0 puts these into a CLAUDE.md file in your project folder, so every Claude Code session follows them.
+**How Claude Code reads the playbook now (app 1.3.4).** The app writes a short version into your course folder's `playbook\` folder: `00_START_HERE.md` with about 25 core rules (about 1,000 words), and one short card per app step in `steps\` (who, goal, how, done when, watch out, videos), with `steps\INDEX.md` saying which card goes with which step. Claude Code reads only the core rules and the card for the step it's on, and opens this full playbook (copied as `99_REFERENCE.md`) only when a card points there or a step fails twice. The golden rules below are the background and the detail behind the core rules; nothing was removed.
+
+CLAUDE.md in your project folder points Claude Code to the core rules every session; these golden rules are where the core rules come from.
 
 **Speed first (golden rule 65 overrides every slower rule below).**
 - **Quick jobs** (anything the builder could do by hand in about a minute): do it straight away. One backup if it changes a file, one screenshot, a one-line reply. No review agents, dry runs, batch renders or long reports.
@@ -2204,6 +2206,9 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - What not to flag: the editor's lighting or sky (judge those in GSPro), distant low detail, and a blocked camera (report it once as "camera blocked").
 
 ## What changed in this version
+
+**2026-12-14g**
+- Slim playbook for Claude Code (app 1.3.4): about 25 core rules plus one short card per app step (including the Tracer, Map draft and Inkscape tracing modes and the tree modes), written into the course's `playbook\` folder. Claude Code reads the core rules and the current step's card instead of the whole playbook; the full playbook stays as the reference. CLAUDE.md now points to the core rules instead of holding a copy of the golden rules.
 
 **2026-12-14f**
 - Golden rule 68: checks with PASS / PASS WITH GAPS / FAIL verdicts (not measured is never a pass), two strikes then change method, built-from tracking, an unsteered final look review plus a cart-safety review with severity and confidence, Claude Code verifies every serious finding, and the check list grows with every miss.
