@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-14d** · Dec 14, 2026
+**Version 2026-12-14e** · Dec 14, 2026
 
 > **Read this first**
 >
@@ -352,6 +352,7 @@ Phase 0 puts these into a CLAUDE.md file in your project folder, so every Claude
 
 65. **Speed first (every step).** See the Speed first box at the top of these rules: quick jobs done straight away with no reviews, full checks only for big or risky work, a time estimate per step with a stop at 30 minutes over, the builder's click when it's faster, and never waiting on the builder (post the step and move on to independent work).
 66. **One job per agent, and nobody fixes their own work (every build).** Give every helper agent one kind of work it owns (for example: references and lidar, turf and tracing, tees and pins, structures, rock, trees, hazards and out of bounds, building and installing), written in its brief. A helper that spots a problem in another helper's work reports it to you; it never fixes it. Only you (the main session) start helpers: in every helper brief say it must not start agents of its own (in Claude Code agent files, list the Agent tool under `disallowedTools`). One agent at a time in each program or file: Unity, each .blend, the OPCD web app in the browser, GreenKeeper and a GSPro build; note who holds it in BUILD_STATUS.json (`busy_files`) and release it when done. Every handover (a finished piece passed to the next step) is checked by an agent that did not make it (a quick check on a fast model for routine pieces; the fresh review agent on the top model for the finished course and hero objects), and failures go back to the owner through you.
+67. **Locked recipes for repeated features (every build).** The first wall, boulder group, stone edge, fence or bridge of a kind that the builder approves (shape, look and in-game) becomes that course's locked recipe: save its script as course-neutral with every number a parameter (line or outline, height at the top and foot, stone sizes and spacing, colour, cap row) in `scripts\proven\recipes\`, with a render of the approved look. Every later feature of that kind is made by running the recipe with new numbers, not by writing new 3D code or reinventing the look. Change a recipe only when the builder asks, then re-approve it on one piece before re-running it on the rest. **For rock walls specifically:** take the wall's line from the lidar (a sharp step in the ground) checked against the aerial and photos, and its top and foot heights from the lidar along that line; stones are set into the ground (none floating) with no backing showing between them; keep walls off tees, greens, fairways, bunkers and cart paths, with rough between a green and a wall; and keep stone colour natural: tan and grey fieldstone unless the photos clearly show otherwise, checked by script (the average colour of the stone texture as rendered must not be bluer than it is red). Every wall is checked by an agent that didn't build it (rule 66) for gaps, floating or buried stones, a hollow or unfinished look, colour and position before the builder sees it.
 
 **Message to Claude Code** (if you're joining partway through, or anytime Claude drifts from the rules, ask for it in the app's note box)
 
@@ -2158,6 +2159,9 @@ Copy [DRIVE]:\OPCD Projects to C:\OPCD Projects on this laptop with the same fol
 - [OPCD written documentation](https://docs.google.com/document/d/1wUIrlnhrZ3b8nmOOkVFXuRQI0K5eaZuTEXmJtOUKonw/edit) (older, still useful background).
 
 ## What changed in this version
+
+**2026-12-14e**
+- Golden rule 67, locked recipes: the first approved wall, boulder group, fence or bridge of a kind becomes a recipe every later one runs with new numbers (no new 3D code, same approved look). Rock walls follow the lidar for line, top and foot, have no gaps or floating stones, stay natural tan and grey (checked by script) and are checked by a different agent.
 
 **2026-12-14d**
 - Hero features: while tracing in the Tracer, the builder marks every bridge, wall, building, waterfall and other built thing with a name, notes and photos. Claude Code starts the Phase 4 hero builds from that list (tracer/<course>_features.json): exact positions, sizes and photo sets.
