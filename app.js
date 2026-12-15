@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.3.29'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.3.30'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 10;
@@ -304,7 +304,11 @@
     if (v === 'dash') {
       refreshDash();
       pollTimer = setInterval(function () { if (!document.hidden) { refreshDash(true); const lu = document.getElementById('lastUpdate'); if (lu) lu.textContent = lastUpdateText(S.status); } }, POLL_MS);
+    } else if (S.current && !S.current.demo) {
+      // 1.3.30: keep checking while you're in the Tracer or elsewhere, so you see when Claude Code needs you
+      pollTimer = setInterval(function () { if (!document.hidden) refreshDash(true).then(needBanner, needBanner); }, POLL_MS);
     }
+    needBanner();
     render();
     if (v === 'playbook' && location.hash.indexOf('#phase-') === 0) {
       const el = document.getElementById(location.hash.slice(1));
@@ -1340,6 +1344,18 @@
     return h;
   }
 
+  // 1.3.30: a banner on every page (not just the dashboard) when Claude Code is waiting for you
+  function needBanner() {
+    const el = document.getElementById('needBanner'); if (!el) return;
+    const st = S.status, w = st && st.state === 'waiting' && st.waiting;
+    const dashBtn = document.querySelector('.nav [data-view="dash"]');
+    if (dashBtn) dashBtn.classList.toggle('needs', !!w);
+    const base = document.title.replace(/^\(!\) /, '');
+    document.title = w && S.view !== 'dash' ? '(!) ' + base : base;
+    if (!w || S.view === 'dash' || (S.current && S.current.demo)) { el.innerHTML = ''; return; }
+    el.innerHTML = '<div class="banner"><div class="msg"><div class="kicker">Claude Code needs you</div><div class="title">' + esc(w.title || 'A question is waiting on your dashboard') + '</div></div>' +
+      '<button type="button" class="btn primary" data-act="goDash">Open the dashboard</button></div>';
+  }
   // ---------------- dashboard data ----------------
   async function refreshDash(quiet) {
     const c = S.current;
