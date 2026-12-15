@@ -891,7 +891,9 @@
       const nf = P().shapes.filter(isF).length;
       if (nf) await api.writeFile(cDir, 'tracer/' + fileBase() + '_features.json', new Blob([JSON.stringify(featuresJson(), null, 2)], { type: 'application/json' }));
       T.st.dirty = false;
-      if (!send) { toast('Saved to your course folder: ' + svgRel); return; }
+      T.st.savedTo = (c.folderPath ? c.folderPath + '\\' : '') + svgRel.replace(/\//g, '\\');
+      if (!send) { toast('Saved to ' + T.st.savedTo); side(); return; }
+      T.st.sentAt = Date.now();
       const cnt = {}; P().shapes.filter(function (x) { return !isF(x); }).forEach(function (x) { cnt[x.surface] = (cnt[x.surface] || 0) + 1; });
       const ch = T.st.checks || [];
       const n = await api.writeInbox('TRACING FROM THE TRACER', 'From my dashboard: I traced the course in the app\'s Tracer. Shapes (' + P().shapes.filter(function (x) { return !isF(x); }).length + '): ' + Object.keys(cnt).map(function (k) { return k + ' ' + cnt[k]; }).join(', ') + '.\n' +
@@ -926,6 +928,23 @@
     let h = '<section class="tr-card"><div class="row between"><h2>Tracer</h2><span class="mute small">' + (s ? s.size + ' m · EPSG ' + s.epsg : 'no square yet') + '</span></div>' +
       '<input id="trName" value="' + esc(P().name || '') + '" placeholder="Course name" class="tr-in">';
     if (!s) { sd.innerHTML = h + '<p class="small soft">Set up the map square on the right to start.</p></section>'; return; }
+    // 1.3.32: the order to work in, with ticks
+    {
+      const shapes = P().shapes.filter(function (x) { return !isF(x); }), drafts = shapes.filter(function (x) { return x.draft; }).length;
+      const ch = T.st.checks, errs = ch ? ch.filter(function (c) { return c.lv === 'error'; }).length : -1;
+      const lidarSq = /lidar/i.test(s.from || ''), sent = !!T.st.sentAt;
+      const steps = [
+        [true, 'Map area set', lidarSq ? 'your course\'s lidar square' : 'from a name search'],
+        [shapes.length > 0, 'Starting shapes', 'Pull map shapes (optional), then trace the rest with the surface buttons'],
+        [shapes.length > 0 && drafts === 0, 'Check and keep the drafts', drafts ? drafts + ' still dashed' : 'all kept'],
+        [P().shapes.some(isF), 'Mark hero features (★)', 'bridges, walls, buildings: one click each (optional)'],
+        [ch != null && errs === 0, 'Press Check', ch == null ? 'not run yet' : errs ? errs + ' to fix' : 'no problems'],
+        [lidarSq, 'Use my course square', lidarSq ? 'done' : 'after Phase 2 (lidar) is done'],
+        [sent, 'Save and send to Claude Code', sent ? 'sent' : 'last step']
+      ];
+      const next = steps.findIndex(function (x) { return !x[0]; });
+      h += '<ol class="tr-steps">' + steps.map(function (x, i) { return '<li class="' + (x[0] ? 'ok' : i === next ? 'now' : '') + '"><b>' + (x[0] ? '✓ ' : '') + esc(x[1]) + '</b><span class="small mute">' + esc(x[2]) + '</span></li>'; }).join('') + '</ol>';
+    }
     h += '<div class="tr-surfs">' + SURF.map(function (x) { return '<button type="button" class="tr-surf' + (T.st.surface === x[0] ? ' on' : '') + '" data-tr="surf" data-s="' + esc(x[0]) + '"><i style="background:' + colorOf(x[0]) + '"></i>' + (x[2] ? '<b>' + x[2] + '</b> ' : '') + esc(x[0]) + ' <span class="mute">' + P().shapes.filter(function (q) { return q.surface === x[0]; }).length + '</span></button>'; }).join('') + '</div></section>';
     if (sh && isF(sh)) {
       h += '<section class="tr-card tr-selcard"><div class="row between"><b>★ Hero feature</b><span class="mute small">' + (sh.kind === 'pin' ? 'pin' : sh.kind === 'area' ? Math.round(area(flatten(sh, 0.05))) + ' m²' : Math.round(lineLen(sh)) + ' m long') + '</span></div>' +
@@ -974,6 +993,7 @@
       (notLidar ? '<div class="small tr-bad">This square came from a name search, not your course\'s lidar square, so the shapes may not line up with the terrain. Before you send: <button type="button" class="btn small-btn primary" data-tr="useCourse">Use my course square</button> (your shapes stay on the same ground).</div>' : '') +
       '<div class="row"><button type="button" class="btn primary" data-tr="send">Save and send to Claude Code</button></div>' +
       '<div class="small mute">Saves your tracing into the course folder and tells Claude Code to finish it: it adds the collars, rough and deep rough and joins the shapes.</div>' +
+      '<div class="small soft">Saves to: <code>' + esc(((T.api && T.api.S.current && T.api.S.current.folderPath) ? T.api.S.current.folderPath + '\\' : '') + 'Inkscape\\' + fileBase() + '_traced.svg') + '</code>' + (T.st.savedTo ? ' (last saved ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ')' : '') + '</div>' +
       '<details class="small"><summary>Other ways to save</summary>' +
       '<div class="tr-opt2"><button type="button" class="btn small-btn" data-tr="save">Save without sending</button><div class="mute">Puts your tracing in the course folder but doesn\'t tell Claude Code yet. Use it if you\'re not finished.</div></div>' +
       '<div class="tr-opt2"><button type="button" class="btn small-btn" data-tr="dlSvg">Download the drawing</button><div class="mute">A copy of the tracing to open in Inkscape yourself. You don\'t need this normally.</div></div>' +

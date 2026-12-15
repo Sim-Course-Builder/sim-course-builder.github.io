@@ -228,3 +228,10 @@ ol.howto{margin:0;padding-left:20px;color:var(--soft);line-height:1.7}
 
 .nav button.needs{position:relative}
 .nav button.needs::after{content:'';position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#e5735c}
+
+.tr-steps{margin:6px 0 10px;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.tr-steps li{color:var(--mute,#9aa)}
+.tr-steps li b{display:block;font-weight:600}
+.tr-steps li.ok b{color:#6fd08c}
+.tr-steps li.now b{color:#fff}
+.tr-steps li.now{background:rgba(76,175,110,.12);border-radius:6px;padding:2px 6px}
