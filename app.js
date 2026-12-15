@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.3.11'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.3.12'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 10;
@@ -1312,7 +1312,7 @@
     if (!S.courses.length) h += '<p class="soft" style="margin:0">None yet.</p>';
     S.courses.forEach(function (c) {
       h += '<div class="row between step"><div class="body"><div class="txt">' + esc(c.name) + '</div><div class="mute small">' + esc(c.folderPath || '') + '</div></div>' +
-        (S.current && S.current.id === c.id ? '<span class="pill">Current</span>' : '<button type="button" class="btn" data-act="switch" data-id="' + esc(c.id) + '">Switch to this course</button>') + '</div>';
+        '<div class="row">' + (S.current && S.current.id === c.id ? '<span class="pill">Current</span>' : '<button type="button" class="btn" data-act="switch" data-id="' + esc(c.id) + '">Switch to this course</button>') + '<button type="button" class="btn" data-act="removeCourse" data-id="' + esc(c.id) + '" title="Takes it off this list. The course folder and files on your PC are not touched.">Remove from the app</button></div></div>';
     });
     h += '<div class="row"><button type="button" class="btn" data-act="newCourse">Start another course</button></div></section>';
     h += '<section class="panel"><h2>About</h2><p class="soft" style="margin:0">Everything stays on your PC: the app only reads and writes the folder you picked. It needs Microsoft Edge or Google Chrome. ' +
@@ -2246,6 +2246,16 @@
     applyUpdate: function () { applyUpdate().then(render); },
     laterUpdate: function () { S.pendingUpdate = null; renderUpdateBanner(); },
     switch: async function (el) { S.current = S.courses.find(function (c) { return c.id === el.dataset.id; }) || S.current; await saveCourses(); S.status = null; S.outbox = []; S.pics = []; loadPictures._sig = null; S.selPhase = null; setView('dash'); },
+    removeCourse: async function (el) {
+      const c = S.courses.find(function (x) { return x.id === el.dataset.id; }); if (!c) return;
+      if (!confirm('Remove ' + c.name + ' from the app? Its dashboard, Tracer work in this browser and choices are cleared. The course folder and files on your PC are NOT deleted.')) return;
+      S.courses = S.courses.filter(function (x) { return x.id !== c.id; });
+      try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(c.id) >= 0) localStorage.removeItem(k); }); } catch (e) {}
+      if (S.current && S.current.id === c.id) { S.current = S.courses[S.courses.length - 1] || null; S.status = null; S.outbox = []; S.pics = []; S.selPhase = null; }
+      await saveCourses();
+      toast(c.name + ' removed from the app. Its folder on your PC is still there.');
+      render();
+    },
     newCourse: function () { S.draft = { name: '', city: '', folderPath: '', kind: 'new', phase: '' }; S.setupDone = false; S.setupLog = []; setView('start'); }
   };
   document.addEventListener('click', function (ev) {
