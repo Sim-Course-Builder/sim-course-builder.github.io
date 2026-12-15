@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.3.12'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.3.13'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 10;
@@ -462,10 +462,16 @@
       pauseReq ? '<button type="button" class="btn" data-act="resume">Keep going</button>' :
       '<button type="button" class="btn" data-act="pause" title="Claude Code finishes the task it is on, saves everything and stops">Take a break</button>';
     h += '<header class="row between"><div style="display:flex;flex-direction:column;gap:4px"><div class="kicker">GSPro course build</div><h1 style="font-size:30px">' + esc(c.name) + '</h1>' +
-      '<div class="mute small">' + esc(c.folderPath || '') + ' · course playbook ' + esc(S.coursePbVersion || '?') + '</div></div>' +
+      '<div class="mute small">' + esc(c.folderPath || '') + ' · course playbook ' + esc(S.coursePbVersion || '?') + '</div>' +
+      '<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">' + (S.courses.length > 1 ? '<label class="small mute">Course <select data-act="pickCourse">' + S.courses.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === c.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' : '') +
+      '<button type="button" class="btn sm" data-act="newCourse">Start a new course</button>' + (c.demo ? '' : '<button type="button" class="btn sm" data-act="removeCourse" data-id="' + esc(c.id) + '">Remove this course</button>') + '</div></div>' +
       '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><div class="row"><span class="pill"><span class="dot8 ' + dotCls + '"></span>' + esc(stateTxt) + '</span>' +
       breakBtn + '<button type="button" class="btn" data-act="refresh">Refresh</button></div>' +
       '<span class="mute small" id="lastUpdate">' + lastUpdateText(st) + '</span></div></header>';
+    if (S.folderMissing && !c.demo) {
+      h += '<div class="banner"><div class="msg"><div class="kicker">Course folder not found</div><div class="title">' + esc(c.folderPath || c.name) + ' isn\'t on this PC any more.</div><div class="soft">If you deleted it, remove the course from the app. If you moved it, start the course again from the Start page and pick the new folder (choose "continue a build").</div></div>' +
+        '<div class="row"><button type="button" class="btn primary" data-act="removeCourse" data-id="' + esc(c.id) + '">Remove this course</button><button type="button" class="btn" data-act="newCourse">Start a new course</button></div></div>';
+    }
     if (S.perm !== 'granted') {
       h += '<div class="banner info"><div class="msg"><div class="kicker">Folder access</div><div class="title">Allow the app to see your course folder again</div><div class="soft">Your browser asks after a restart. It only works on the folder you picked.</div></div><button type="button" class="btn primary" data-act="reconnect">Reconnect</button></div>';
     }
@@ -1364,9 +1370,12 @@
         render();
         window.scrollTo(0, y);
       }
+      if (S.folderMissing) S.folderMissing = false;
       checkCourseUpdate();
     } catch (e) {
-      if (!quiet) toast('Could not read the course folder: ' + e.message);
+      const miss = /not ?found|could not be found/i.test(String(e && (e.name + ' ' + e.message)));
+      if (miss !== !!S.folderMissing) { S.folderMissing = miss; if (S.view === 'dash') render(); }
+      if (!quiet && !miss) toast('Could not read the course folder: ' + e.message);
     }
   }
   async function loadPictures(cDir) {
@@ -2252,9 +2261,10 @@
       S.courses = S.courses.filter(function (x) { return x.id !== c.id; });
       try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(c.id) >= 0) localStorage.removeItem(k); }); } catch (e) {}
       if (S.current && S.current.id === c.id) { S.current = S.courses[S.courses.length - 1] || null; S.status = null; S.outbox = []; S.pics = []; S.selPhase = null; }
+      S.folderMissing = false;
       await saveCourses();
-      toast(c.name + ' removed from the app. Its folder on your PC is still there.');
-      render();
+      toast(c.name + ' removed from the app' + (S.folderMissing ? '' : '. Its folder on your PC (if it still exists) was not touched.'));
+      if (S.current) setView('dash'); else actions.newCourse();
     },
     newCourse: function () { S.draft = { name: '', city: '', folderPath: '', kind: 'new', phase: '' }; S.setupDone = false; S.setupLog = []; setView('start'); }
   };
@@ -2280,6 +2290,7 @@
     else if (el.dataset.act === 'helperToggle') actions.helperToggle(el);
     else if (el.dataset.act === 'helperChat') { S.draft.helperChat = el.checked; render(); }
     else if (el.dataset.act === 'draftSpeed') { S.draft.speed = el.value; render(); }
+    else if (el.dataset.act === 'pickCourse') { actions.switch({ dataset: { id: el.value } }); }
     else if (el.dataset.act === 'autoUpdate') { actions.mode({ value: el.checked ? 'auto' : 'ask' }); render(); }
     else if (el.id === 'attachFile') { addPictures(Array.from(el.files || [])); el.value = ''; }
   });
