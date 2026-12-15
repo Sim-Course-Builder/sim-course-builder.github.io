@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.3.13'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.3.14'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 10;
@@ -897,6 +897,7 @@
         mine ? '<button type="button" class="btn ' + (sent ? 'done' : 'ghost-orange') + '" data-act="did" data-p="' + pk + '" data-j="' + j + '">' + (sent ? '✓ Done' : 'I did this') + '</button>' :
         working ? '<button type="button" class="btn sm working" disabled><span class="pulse"></span>' + (s.background ? 'In the background…' : 'Working…') + '</button>' :
         '<button type="button" class="btn sm' + (sent ? ' done' : '') + '" data-act="send" data-p="' + pk + '" data-j="' + j + '" title="You don\'t need this: Claude Code gets here by itself. Only to jump ahead or nudge it.">' + (sent ? 'Sent' : (steps.some(function (x) { return x && x.status === 'now' && x.who !== 'You'; }) || j !== steps.findIndex(function (x) { return x && x.who !== 'You' && x.status !== 'done' && x.status !== 'skipped'; }) ? 'Skip ahead to this' : 'Start it now')) + '</button>';
+      const undoBtn = (mine && !isVoid && !isDone && m === 'told') ? '<button type="button" class="btn sm" data-act="undoDid" data-p="' + pk + '" data-j="' + j + '" title="Clicked I did this by mistake? This tells Claude Code it isn\'t done yet.">Undo: not done yet</button>' : '';
       const rejBtn = (mine && !waitFix && !isVoid && /svg\s*jobs|lidar tool/i.test(s.text || '') && !isDone) ? '<button type="button" class="btn ghost-red" data-act="sendReject" data-p="' + pk + '" data-j="' + j + '" title="SVG Jobs (or the Lidar Tool) sent back an error">⚠ It found an error</button>' : '';
       const wipPics = (!isDone && (S.stepPics['wip-' + key] || (working && S.stepPics[key]))) || [];
       const wipBtn = wipPics.length ? '<button type="button" class="btn sm" data-act="peekWip" data-k="' + key + '" title="Pictures Claude Code made while working on this: overlays, renders and checks. Add a note if something looks off.">Latest pictures (' + wipPics.length + ')</button>' : '';
@@ -918,7 +919,7 @@
         (S.redoOpen === key ? '<label class="field" style="flex:none"><span>What needs redoing, and why?</span><textarea id="redo-' + key + '" rows="3" placeholder="e.g. Beta testers say the bunker on hole 6 is the wrong shape; I need to retrace it in Inkscape"></textarea></label>' +
           '<div class="soft small">Claude Code backs up first, works out which later steps have to be redone too (for example retracing means SVG Jobs, the course merge, Unity and the build again), and asks you here before it changes anything. If the redo is your job, like Inkscape, it tells you exactly what to fix.</div>' +
           '<div class="row"><button type="button" class="btn warn" data-act="sendRedo" data-p="' + pk + '" data-j="' + j + '">Send to Claude Code</button><button type="button" class="btn" data-act="closeRedo">Back</button></div>' : '') +
-        '</div><div class="acts">' + stepOpenBtn(s, mine, isDone) + mainBtn + rejBtn + wipBtn + peekBtn + claimBtn + redoBtn + skipBtn + cancelBtn + '</div></div>' + (S.rejectOpen === key ? rejectForm(s, pk, j) : '');
+        '</div><div class="acts">' + stepOpenBtn(s, mine, isDone) + mainBtn + undoBtn + rejBtn + wipBtn + peekBtn + claimBtn + redoBtn + skipBtn + cancelBtn + '</div></div>' + (S.rejectOpen === key ? rejectForm(s, pk, j) : '');
     });
     const effSt = steps.map(function (x, j) { return j === subIdx ? 'todo' : x.status; });
     if (fixIdx > subIdx && subIdx >= 0) { const tmp = rowsArr[subIdx]; rowsArr.splice(subIdx, 1); rowsArr.splice(fixIdx, 0, tmp); const t2 = effSt[subIdx]; effSt.splice(subIdx, 1); effSt.splice(fixIdx, 0, t2); }
@@ -1609,6 +1610,10 @@
       title = 'DONE BY ME ' + i.label + ' - ' + i.step.text;
       body = 'From my dashboard: I finished this step. Check my work for it, update BUILD_STATUS.json and tell me the next step.' + extra;
       mark = 'told';
+    } else if (kind === 'undo') {
+      title = 'NOT DONE YET ' + i.label + ' - ' + i.step.text;
+      body = 'From my dashboard: I clicked "I did this" by mistake. This step is NOT done yet. Set it back to "now" (or "todo") in BUILD_STATUS.json, don\'t check or build on it, and wait until I click I did this again.';
+      mark = null;
     } else if (kind === 'skip') {
       title = 'SKIP ' + i.label + ' - ' + i.step.text;
       body = 'From my dashboard: my course doesn\'t have this, so leave this step out. Mark it "skipped" in BUILD_STATUS.json and carry on with the next step.';
@@ -1892,6 +1897,7 @@
       if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
     send: function (el) { stepAction('send', +el.dataset.p, +el.dataset.j); },
+    undoDid: function (el) { const pk = +el.dataset.p, j = +el.dataset.j, k = pk + '-' + j, cl = claimsGet(); if (cl[k]) { delete cl[k].done_by_builder; claimsWrite(cl).catch(function () {}); } stepAction('undo', pk, j); },
     did: function (el) { const pk = +el.dataset.p, j = +el.dataset.j, k = pk + '-' + j, cl = claimsGet(); if (cl[k]) { cl[k].done_by_builder = true; claimsWrite(cl).catch(function () {}); } stepAction('did', pk, j); },
     claimMine: function (el) { claimStep(+el.dataset.p, +el.dataset.j, true); },
     unclaimMine: function (el) { claimStep(+el.dataset.p, +el.dataset.j, false); },
