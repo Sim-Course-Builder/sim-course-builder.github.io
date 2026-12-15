@@ -211,7 +211,7 @@
     st.innerHTML = '<div class="tr-start"><h2>Set up the map square</h2>' +
       '<p class="soft">The tracer needs the square of ground your course sits on (the same square as your terrain), so every shape lines up with the lidar and the game.</p>' +
       '<div class="tr-opt"><b>Use my course\'s lidar square</b> <span class="soft small">(best: reads calibration.json and course_config.json from your course folder)</span><br><button type="button" class="btn primary" data-tr="useCourse">Use my course square</button></div>' +
-      '<div class="tr-opt"><b>Find the course by name</b> <span class="soft small">(a square centred on it; for a quick look or before you have lidar)</span><div class="row"><input id="trFind" placeholder="Course name and town, or lat, lon" style="min-width:280px"> <input id="trSize" type="number" value="1500" min="300" max="6000" step="50" style="width:90px"> m <button type="button" class="btn" data-tr="find">Find</button></div><div id="trFindRes"></div></div>' +
+      '<div class="tr-opt"><b>Find the course by name</b> <span class="soft small">(a square centred on it; for a quick look or before you have lidar)</span><div class="row"><input id="trFind" placeholder="Course name and town, or lat, lon" style="min-width:280px" value="' + esc((function () { const c = T.api && T.api.S && T.api.S.current; return c && !c.demo ? [c.name, c.city].filter(Boolean).join(', ') : ''; })()) + '"> <input id="trSize" type="number" value="1500" min="300" max="6000" step="50" style="width:90px"> m <button type="button" class="btn" data-tr="find">Find</button></div><div id="trFindRes"></div></div>' +
       '<div class="tr-opt"><b>Open a saved tracer project</b> <span class="soft small">(.json)</span><br><input type="file" id="trOpen" accept=".json"></div>' +
       '</div>';
   }
@@ -224,7 +224,7 @@
       let cfgFile = null, cfgRel = '';
       for (const rel of ['course_config.json', 'toolkit/course_config.json', 'toolkit_work/course_config.json', 'OPCD_Claude_Toolkit/course_config.json']) { const f = await api.getByRel0(cDir, null, rel); if (f) { cfgFile = f; cfgRel = rel; break; } }
       if (!cfgFile) { cfgFile = await api.findByName(cDir, null, 'course_config.json'); cfgRel = 'course_config.json'; }
-      if (!cfgFile) throw new Error('course_config.json was not found in the course folder (Claude Code makes it in Phase 2).');
+      if (!cfgFile) throw new Error('course_config.json was not found in the course folder (Claude Code makes it in Phase 2). Until then, use Find the course by name below: your course is already filled in.');
       const cfg = JSON.parse(await cfgFile.text());
       const base = cfgRel.split('/').slice(0, -1).join('/');
       const lidar = (cfg.lidar_dir || 'terrain').replace(/\\/g, '/');
