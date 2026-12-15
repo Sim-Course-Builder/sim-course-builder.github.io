@@ -1,6 +1,6 @@
 /* GSPro Course Builder service worker: network first, cache as offline fallback. */
-const CACHE = 'gspro-builder-v122';
-const SHELL = ['./', 'index.html', 'styles.css', 'lib.js', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
+const CACHE = 'gspro-builder-v124';
+const SHELL = ['./', 'index.html', 'styles.css', 'lib.js', 'mapreview.js', 'tracer.js', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'content/version.json', 'content/COURSE_BUILD_PLAYBOOK.md', 'content/BUILD_STATUS_FORMAT.md', 'content/OPCD_Claude_Toolkit.zip'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));

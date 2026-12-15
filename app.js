@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.2.6'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.3.0'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 10;
@@ -303,7 +303,7 @@
     } else window.scrollTo(0, 0);
   }
   function render() {
-    const fn = { start: viewStart, dash: viewDash, playbook: viewPlaybook, settings: viewSettings }[S.view];
+    const fn = { start: viewStart, dash: viewDash, map: viewMap, trace: viewTrace, playbook: viewPlaybook, settings: viewSettings }[S.view];
     // 1.1.14: keep what the user is typing (and the cursor) across the automatic refreshes
     const keep = {};
     const act = document.activeElement;
@@ -318,6 +318,8 @@
     const radios = Array.from(document.querySelectorAll('#view input[type=radio]:checked')).map(function (r) { return [r.name, r.value]; });
     S._trayN = 0;
     $('#view').innerHTML = fn();
+    if (S.view === 'map') mountMap();
+    if (S.view === 'trace') mountTrace();
     openD.forEach(function (id) { const d = document.getElementById(id); if (d) d.open = true; });
     radios.forEach(function (nv) { const r = document.querySelector('#view input[type=radio][name="' + nv[0] + '"][value="' + nv[1] + '"]'); if (r) r.checked = true; });
     Object.keys(keep).forEach(function (id) {
@@ -1213,6 +1215,18 @@
   }
 
   // ----- playbook -----
+  // 1.2.7: Map review: the aerial with the map-draft shapes, Keep / Needs fixing / Delete per shape, Claude Code's warnings with Go
+  // 1.3.0: our own course tracer
+  function viewTrace() { return window.CourseTracer ? window.CourseTracer.html() : '<section class="panel"><p>The tracer could not load. Reload the app.</p></section>'; }
+  function mountTrace() {
+    if (!window.CourseTracer) return;
+    window.CourseTracer.mount({ S: S, ls: ls, toast: toast, permOf: permOf, courseDir: courseDir, getByRel0: getByRel0, findByName: findByName, relFromAbs: relFromAbs, joinRel: joinRel, writeFile: writeFile, writeInbox: writeInbox });
+  }
+  function viewMap() { return window.MapReview ? window.MapReview.html() : '<section class="panel"><p>The map review could not load. Reload the app.</p></section>'; }
+  function mountMap() {
+    if (!window.MapReview) return;
+    window.MapReview.mount({ S: S, ls: ls, toast: toast, permOf: permOf, courseDir: courseDir, getByRel0: getByRel0, findByName: findByName, relFromAbs: relFromAbs, joinRel: joinRel, findTracingSvg: findTracingSvg, writeFile: writeFile, writeInbox: writeInbox });
+  }
   function viewPlaybook() {
     const nav = S.phases.map(function (p) { return '<a href="#phase-' + p.num + '" data-act="jump" data-id="phase-' + p.num + '">' + p.num + ' · ' + esc(p.name) + '</a>'; }).join('');
     if (!viewPlaybook._html || viewPlaybook._src !== S.pb) { viewPlaybook._html = CB.renderMarkdown(S.pb); viewPlaybook._src = S.pb; }

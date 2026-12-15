@@ -116,7 +116,36 @@ Inbox items from the dashboard are headed `DASHBOARD:` in HELPER_INBOX.md and co
 - `DASHBOARD: MESSAGE`: a message or an answer to your question, typed in the dashboard.
 - `DASHBOARD: SKIP Phase N step M - ...`: the course doesn't have this (no waterfall, no bridges...); mark the step `skipped` and carry on.
 - `DASHBOARD: RESTORE Phase N step M - ...`: the builder cancelled it by mistake; it's back on the list.
+- `DASHBOARD: TRACING FROM THE TRACER`: the builder traced in the app's Tracer tab. The item names `Inkscape/<course>_traced.svg` (no imagery), a copy with the aerial and `tracer/<course>_tracer.json`. Treat the SVG as their tracing (playbook Phase 3, "Tracing in the app's Tracer"): bring it into the course SVG, add the in-between turf, join same-colour shapes, run the layer-order and SVG Jobs checks, and post one review. Never edit the tracer project file.
+- `DASHBOARD: MAP REVIEW`: the builder checked the map-draft shapes in the app's Map review tab. Their choice for each shape (keep, fix with a note, delete) is in `map_review/MAP_REVIEW_DECISIONS.json`, by shape id. Apply it to a backed-up copy of the SVG (kept drafts become normal shapes on their layers, deleted ones are removed, fixes follow the note and the aerial with before/after close-ups for the builder), run the layer-order check, then update `map_review/MAP_REVIEW.json`.
 - `DASHBOARD: PLAYBOOK UPDATED ...`: the app replaced COURSE_BUILD_PLAYBOOK.md with a newer version (old copy backed up); follow the versioning golden rule.
 
 Approvals: a DO item never counts as the builder's OK for an FBX export, Unity import or build, Arborist write or GSPro; only a `DASHBOARD: OK FOR ...` item (or the builder typing it in your chat) does. Passwords and purchases only ever come from the builder in your chat.
 If `state` stays `working` with no update for 20 minutes, the dashboard tells the builder you may have stopped and gives them a wake line. Keep `updated` fresh during long jobs.
+
+## Map review (app 1.2.7): map_review/MAP_REVIEW.json
+
+Whenever the SVG holds map-draft shapes for the builder to check (the Phase 3 existing map check, or any later batch of shapes you added by script), write `map_review/MAP_REVIEW.json` in the course folder. The app's **Map review** tab shows the SVG's aerial with these shapes on top; the builder marks each one Keep / Needs fixing / Delete and jumps to your warnings with Go. The app never edits the SVG.
+
+```json
+{
+  "svg": "Inkscape/<the SVG copy holding the drafts>.svg",
+  "updated": "2026-12-14T20:00:00-06:00",
+  "source": "OpenStreetMap relation 123456, downloaded 2026-12-14 19:40 (live API)",
+  "shapes": [
+    { "id": "osm_green_3", "layer": "Greens", "hole": 3, "status": "draft", "note": "shifted 0.4 m to match the aerial" }
+  ],
+  "warnings": [
+    { "id": "osm_tee_12", "level": "warn", "text": "Tee 1.2 m above the lidar ground: check it's a real tee" },
+    { "where": [1520.5, 880.0], "level": "info", "text": "Cart path on the aerial is missing here" }
+  ]
+}
+```
+
+- `svg`: path inside the course folder. Every shape listed must exist in it with that exact `id` attribute (give each converted shape a stable id when you write it).
+- `shapes[].status`: `draft` (not checked yet), `kept`/`done` (applied, shown solid), or `fix`/`delete` while you work on the builder's choices. List only shapes the builder should check, not the satellite image or shapes they drew themselves.
+- `warnings[]`: what your checks found (missing from the aerial, off the lidar, wrong layer, too small for SVG Jobs, layer order). `id` links a warning to a shape (its Go button zooms there and selects it); for a spot with no shape, give `where` as [x, y] in the SVG's own user units (the root viewBox). `level`: `error`, `warn` or `info`.
+- Point the builder to it in plain words (for example in `waiting`: "Open the Map review tab, check the dashed shapes, then press Send to Claude Code"). Their answer arrives as a `DASHBOARD: MAP REVIEW` inbox item with `map_review/MAP_REVIEW_DECISIONS.json`:
+  `{ "svg": "...", "svg_saved": "<the SVG's save time they reviewed>", "sent": "...", "counts": {...}, "decisions": { "<id>": { "layer": "...", "hole": 3, "decision": "keep|fix|delete|note", "note": "..." } } }`.
+  Shapes not in `decisions` stay drafts. If the SVG changed after `svg_saved`, match by id and ask about any id you can't find. After applying, set those shapes' `status` to `done` (or remove deleted ones) and refresh `warnings`, so the tab shows what's left.
+

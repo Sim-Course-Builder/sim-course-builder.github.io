@@ -1,0 +1,788 @@
+/* GSPro Course Builder - Course Tracer (app 1.3.0)
+   Our own tracing tool: draw the course as smooth shapes on free public maps, right in the app.
+   - Map square: the course's own lidar square (calibration.json + course_config.json), or found by course name.
+   - Maps: Esri World Imagery, USGS NAIP photo, USGS 3DEP lidar hillshade, requested in the square's own projection.
+   - OpenStreetMap golf features come in as dashed drafts: Keep, fix or delete each one.
+   - Check (SVG Jobs rules) with Go buttons; export an OPCD SVG (1 mm = 1 m, north up) to the course folder.
+   Coordinates: SVG frame in metres, x = E - E0, y = S - (N - N0)  (E0, N0 = south-west corner of the square). */
+(function () {
+  'use strict';
+  const NS = 'http://www.w3.org/2000/svg';
+  // OPCD V4 surface colours (the OPCD_v4.gpl palette). Load your own .gpl in the Course box to override.
+  const SURF = [
+    ['Green', '#BCE5A4', '1', 'smooth'], ['Fairway', '#43E561', '2', 'smooth'], ['Tee', '#A0E5B8', '3', 'sharp'], ['Bunker', '#E5E5AA', '4', 'smooth'],
+    ['Semi Rough', '#36B74D', '5', 'smooth'], ['Rough', '#278438', '6', 'smooth'], ['Deep Rough', '#164B20', '7', 'smooth'], ['Concrete', '#BEBEBB', '8', 'sharp'],
+    ['Lake', '#0000C0', '9', 'smooth'], ['Creek', '#00FFFF', '0', 'smooth'], ['Pinestraw', '#B84127', '', 'smooth'],
+    ['Custom1', '#FCA328', '', 'sharp'], ['Custom2', '#BE02AA', '', 'sharp'], ['Custom3', '#FFFF00', '', 'sharp'], ['Custom4', '#FAA0BE', '', 'sharp'], ['Hole99', '#FF00CB', '', 'sharp']
+  ];
+  // export layer order, bottom to top (playbook layer-order rule)
+  const ORDER = ['Deep Rough', 'Rough', 'Semi Rough', 'Pinestraw', 'Custom1', 'Custom2', 'Custom3', 'Custom4', 'Fairway', 'Green', 'Tee', 'Bunker', 'Lake', 'Creek', 'Concrete', 'Hole99'];
+  const LAYER_NAME = { 'Rough': 'Surrounding Rough', 'Concrete': 'Cart Paths', 'Lake': 'Water', 'Creek': 'Creek' };
+  const T = { st: null, root: null, api: null, courseId: null };
+  const P = function () { return T.st.proj; };
+
+  // ---------------- small helpers ----------------
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function el(tag, attrs) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+  function uid() { return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function surf(name) { return SURF.find(function (s) { return s[0] === name; }) || SURF[0]; }
+  function colorOf(name) { const p = T.st && T.st.palette; return (p && p[name]) || surf(name)[1]; }
+  function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+  function toast(m) { if (T.api) T.api.toast(m); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  // ---------------- UTM (WGS84) ----------------
+  const A = 6378137, F = 1 / 298.257223563, K0 = 0.9996, E2 = F * (2 - F), EP2 = E2 / (1 - E2);
+  function ll2utm(lat, lon, zone) {
+    zone = zone || Math.floor((lon + 180) / 6) + 1;
+    const phi = lat * Math.PI / 180, lam = lon * Math.PI / 180, lam0 = ((zone - 1) * 6 - 180 + 3) * Math.PI / 180;
+    const N = A / Math.sqrt(1 - E2 * Math.sin(phi) ** 2), Tn = Math.tan(phi) ** 2, C = EP2 * Math.cos(phi) ** 2, Aa = Math.cos(phi) * (lam - lam0);
+    const M = A * ((1 - E2 / 4 - 3 * E2 * E2 / 64 - 5 * E2 ** 3 / 256) * phi - (3 * E2 / 8 + 3 * E2 * E2 / 32 + 45 * E2 ** 3 / 1024) * Math.sin(2 * phi) + (15 * E2 * E2 / 256 + 45 * E2 ** 3 / 1024) * Math.sin(4 * phi) - (35 * E2 ** 3 / 3072) * Math.sin(6 * phi));
+    const x = K0 * N * (Aa + (1 - Tn + C) * Aa ** 3 / 6 + (5 - 18 * Tn + Tn * Tn + 72 * C - 58 * EP2) * Aa ** 5 / 120) + 500000;
+    let y = K0 * (M + N * Math.tan(phi) * (Aa * Aa / 2 + (5 - Tn + 9 * C + 4 * C * C) * Aa ** 4 / 24 + (61 - 58 * Tn + Tn * Tn + 600 * C - 330 * EP2) * Aa ** 6 / 720));
+    if (lat < 0) y += 10000000;
+    return { e: x, n: y, zone: zone, south: lat < 0 };
+  }
+  function utm2ll(e, n, zone, south) {
+    const x = e - 500000, y = south ? n - 10000000 : n, lam0 = ((zone - 1) * 6 - 180 + 3) * Math.PI / 180;
+    const M = y / K0, mu = M / (A * (1 - E2 / 4 - 3 * E2 * E2 / 64 - 5 * E2 ** 3 / 256)), e1 = (1 - Math.sqrt(1 - E2)) / (1 + Math.sqrt(1 - E2));
+    const phi1 = mu + (3 * e1 / 2 - 27 * e1 ** 3 / 32) * Math.sin(2 * mu) + (21 * e1 * e1 / 16 - 55 * e1 ** 4 / 32) * Math.sin(4 * mu) + (151 * e1 ** 3 / 96) * Math.sin(6 * mu) + (1097 * e1 ** 4 / 512) * Math.sin(8 * mu);
+    const N1 = A / Math.sqrt(1 - E2 * Math.sin(phi1) ** 2), T1 = Math.tan(phi1) ** 2, C1 = EP2 * Math.cos(phi1) ** 2, R1 = A * (1 - E2) / (1 - E2 * Math.sin(phi1) ** 2) ** 1.5, D = x / (N1 * K0);
+    const lat = phi1 - (N1 * Math.tan(phi1) / R1) * (D * D / 2 - (5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * EP2) * D ** 4 / 24 + (61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * EP2 - 3 * C1 * C1) * D ** 6 / 720);
+    const lon = lam0 + (D - (1 + 2 * T1 + C1) * D ** 3 / 6 + (5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * EP2 + 24 * T1 * T1) * D ** 5 / 120) / Math.cos(phi1);
+    return { lat: lat * 180 / Math.PI, lon: lon * 180 / Math.PI };
+  }
+  function epsgZone(epsg) {   // 326zz / 327zz WGS84, 269zz NAD83 (north)
+    const s = String(epsg);
+    if (/^32[67]\d\d$/.test(s)) return { zone: +s.slice(3), south: s[2] === '7' };
+    if (/^269\d\d$/.test(s)) return { zone: +s.slice(3), south: false };
+    return null;
+  }
+  function sq() { return P().square; }
+  function llToXY(lat, lon) { const s = sq(), z = epsgZone(s.epsg); const u = ll2utm(lat, lon, z.zone); return [u.e - s.e0, s.size - (u.n - s.n0)]; }
+  function xyToLL(x, y) { const s = sq(), z = epsgZone(s.epsg); return utm2ll(s.e0 + x, s.n0 + (s.size - y), z.zone, z.south); }
+
+  // ---------------- smooth curves ----------------
+  // closed or open Catmull-Rom through the points; a corner point gets no handles (sharp)
+  function segs(pts, corners, closed) {
+    const n = pts.length, out = [];
+    const get = function (i) { return closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]; };
+    const cor = function (i) { return closed ? !!corners[(i + n) % n] : (i <= 0 || i >= n - 1 || !!corners[i]); };
+    const last = closed ? n : n - 1;
+    for (let i = 0; i < last; i++) {
+      const p0 = get(i - 1), p1 = get(i), p2 = get(i + 1), p3 = get(i + 2);
+      const k = 1 / 6;
+      const c1 = cor(i) ? p1 : [p1[0] + (p2[0] - p0[0]) * k, p1[1] + (p2[1] - p0[1]) * k];
+      const c2 = cor(i + 1) ? p2 : [p2[0] - (p3[0] - p1[0]) * k, p2[1] - (p3[1] - p1[1]) * k];
+      out.push([p1, c1, c2, p2]);
+    }
+    return out;
+  }
+  function pathD(sh) {
+    const pts = sh.pts; if (!pts.length) return '';
+    if (pts.length < 3 && sh.kind !== 'path') return 'M' + pts.map(function (p) { return p[0].toFixed(3) + ' ' + p[1].toFixed(3); }).join(' L');
+    const closed = sh.kind !== 'path', ss = segs(pts, sh.corners || [], closed);
+    let d = 'M' + f(pts[0]);
+    ss.forEach(function (s) { d += ' C' + f(s[1]) + ' ' + f(s[2]) + ' ' + f(s[3]); });
+    return d + (closed ? ' Z' : '');
+    function f(p) { return p[0].toFixed(3) + ' ' + p[1].toFixed(3); }
+  }
+  // flatten to straight steps within tol metres of the curve
+  function flatten(sh, tol) {
+    tol = tol || 0.02;
+    const pts = sh.pts, closed = sh.kind !== 'path';
+    if (pts.length < 2) return pts.slice();
+    const out = [pts[0].slice()];
+    segs(pts, sh.corners || [], closed).forEach(function (s) {
+      const len = dist(s[0], s[1]) + dist(s[1], s[2]) + dist(s[2], s[3]);
+      const n = Math.max(1, Math.min(400, Math.ceil(Math.sqrt(len / (8 * tol)) * 2)));
+      for (let k = 1; k <= n; k++) {
+        const t = k / n, m = 1 - t;
+        out.push([m * m * m * s[0][0] + 3 * m * m * t * s[1][0] + 3 * m * t * t * s[2][0] + t * t * t * s[3][0], m * m * m * s[0][1] + 3 * m * m * t * s[1][1] + 3 * m * t * t * s[2][1] + t * t * t * s[3][1]]);
+      }
+    });
+    if (closed) out.pop();
+    return out;
+  }
+  // a cart path / creek centre line -> filled outline (offset both sides, round ends)
+  function pathOutline(sh) {
+    const c = flatten(sh, 0.05), w = (sh.width || 2.5) / 2, L = [], R = [];
+    if (c.length < 2) return [];
+    for (let i = 0; i < c.length; i++) {
+      const a = c[Math.max(0, i - 1)], b = c[Math.min(c.length - 1, i + 1)];
+      let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+      L.push([c[i][0] - dy * w, c[i][1] + dx * w]); R.push([c[i][0] + dy * w, c[i][1] - dx * w]);
+    }
+    const e = c[c.length - 1], e1 = c[c.length - 2], s0 = c[0], s1 = c[1];
+    // L goes forward, round the end, R back, round the start
+    return L.concat(capOrder(e, e1, w), R.reverse(), capOrder(s0, s1, w));
+    function capOrder(p, q, w2) {
+      let dx = p[0] - q[0], dy = p[1] - q[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+      const o = [], a0 = Math.atan2(dy, dx);
+      for (let k = 1; k < 8; k++) { const a = a0 + Math.PI / 2 - Math.PI * k / 8; o.push([p[0] + Math.cos(a) * w2, p[1] + Math.sin(a) * w2]); }
+      return o;
+    }
+  }
+  function outline(sh) { return sh.kind === 'path' ? pathOutline(sh) : flatten(sh, 0.05); }
+  function area(poly) { let a = 0; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) a += (poly[j][0] + poly[i][0]) * (poly[j][1] - poly[i][1]); return Math.abs(a / 2); }
+  function bbox(poly) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; poly.forEach(function (p) { if (p[0] < x0) x0 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[0] > x1) x1 = p[0]; if (p[1] > y1) y1 = p[1]; }); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; }
+  function segX(a, b, c, d) {
+    const d1 = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), d2 = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]);
+    const d3 = (d[0] - c[0]) * (a[1] - c[1]) - (d[1] - c[1]) * (a[0] - c[0]), d4 = (d[0] - c[0]) * (b[1] - c[1]) - (d[1] - c[1]) * (b[0] - c[0]);
+    return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+  }
+  function selfCross(poly) {
+    const n = poly.length;
+    for (let i = 0; i < n; i++) {
+      const a = poly[i], b = poly[(i + 1) % n];
+      for (let j = i + 2; j < n; j++) { if (i === 0 && j === n - 1) continue; if (segX(a, b, poly[j], poly[(j + 1) % n])) return a; }
+    }
+    return null;
+  }
+  function inside(p, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { if (((poly[i][1] > p[1]) !== (poly[j][1] > p[1])) && (p[0] < (poly[j][0] - poly[i][0]) * (p[1] - poly[i][1]) / (poly[j][1] - poly[i][1]) + poly[i][0])) c = !c; } return c; }
+  function segDist(p, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy; let t = l ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); }
+  function polyGap(A1, B1) {   // 0 if they touch or overlap, else the closest distance (vertex to edge)
+    if (inside(A1[0], B1) || inside(B1[0], A1)) return 0;
+    let m = Infinity;
+    for (let i = 0; i < A1.length; i++) { const a = A1[i], b = A1[(i + 1) % A1.length]; for (let j = 0; j < B1.length; j++) { const c = B1[j], d = B1[(j + 1) % B1.length]; if (segX(a, b, c, d)) return 0; } }
+    const step = function (P1, Q) { for (let i = 0; i < P1.length; i += 2) for (let j = 0; j < Q.length; j++) { const v = segDist(P1[i], Q[j], Q[(j + 1) % Q.length]); if (v < m) m = v; } };
+    step(A1, B1); step(B1, A1);
+    return m;
+  }
+  function simplify(pts, tol) {   // Douglas-Peucker, open list
+    if (pts.length < 3) return pts.slice();
+    let mx = 0, idx = 0;
+    for (let i = 1; i < pts.length - 1; i++) { const d = segDist(pts[i], pts[0], pts[pts.length - 1]); if (d > mx) { mx = d; idx = i; } }
+    if (mx <= tol) return [pts[0], pts[pts.length - 1]];
+    return simplify(pts.slice(0, idx + 1), tol).slice(0, -1).concat(simplify(pts.slice(idx), tol));
+  }
+
+  // ---------------- project state ----------------
+  function blankProject() { return { v: 1, name: '', square: null, shapes: [], map: 'esri', palette: null }; }
+  function key() { return 'tracer:' + (T.courseId || 'nocourse'); }
+  function save(quiet) {
+    try { localStorage.setItem(key(), JSON.stringify(T.st.proj)); T.st.dirty = true; } catch (e) { if (!quiet) toast('Could not autosave: ' + e.message); }
+  }
+  function snapshot() { T.st.undo.push(JSON.stringify(T.st.proj.shapes)); if (T.st.undo.length > 200) T.st.undo.shift(); T.st.redo = []; }
+  function undo() { if (!T.st.undo.length) return; T.st.redo.push(JSON.stringify(P().shapes)); P().shapes = JSON.parse(T.st.undo.pop()); T.st.sel = null; T.st.selPt = -1; save(); draw(); side(); }
+  function redo() { if (!T.st.redo.length) return; T.st.undo.push(JSON.stringify(P().shapes)); P().shapes = JSON.parse(T.st.redo.pop()); T.st.sel = null; save(); draw(); side(); }
+  function selShape() { return P().shapes.find(function (s) { return s.id === T.st.sel; }) || null; }
+
+  // ---------------- mount ----------------
+  function html() { return '<div id="trHost" class="tr-host"></div>'; }
+  function mount(api) {
+    T.api = api;
+    const host = document.getElementById('trHost'); if (!host) return;
+    const c = api.S.current, cid = c ? c.id : 'nocourse';
+    if (T.root && T.courseId === cid) { host.appendChild(T.root); return; }
+    T.courseId = cid;
+    let proj = null; try { proj = JSON.parse(localStorage.getItem(key()) || 'null'); } catch (e) {}
+    T.st = { proj: proj || blankProject(), tool: 'select', surface: 'Green', sel: null, selPt: -1, draft: null, undo: [], redo: [], vb: null, mapOn: true, checks: null, showChecks: false };
+    if (!T.st.proj.name && c && c.name) T.st.proj.name = c.name;
+    build(); host.appendChild(T.root);
+    if (T.st.proj.square) { setupSvg(); fit(); } else showStart();
+    side();
+  }
+  function build() {
+    const r = document.createElement('div');
+    r.className = 'tr';
+    r.innerHTML = '<aside class="tr-side" id="trSide"></aside><div class="tr-main"><div class="tr-bar" id="trBar"></div><div class="tr-stage" id="trStage" tabindex="0"></div><div class="tr-status small soft" id="trStatus"></div></div>';
+    T.root = r;
+    r.addEventListener('click', onClick);
+    r.addEventListener('change', onChange);
+    const st = r.querySelector('#trStage');
+    st.addEventListener('wheel', onWheel, { passive: false });
+    st.addEventListener('pointerdown', onDown);
+    st.addEventListener('dblclick', onDbl);
+    st.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('keyup', function (e) { if (e.code === 'Space') T.space = false; });
+  }
+
+  // ---------------- start: choose the map square ----------------
+  function showStart() {
+    const st = T.root.querySelector('#trStage');
+    st.innerHTML = '<div class="tr-start"><h2>Set up the map square</h2>' +
+      '<p class="soft">The tracer needs the square of ground your course sits on (the same square as your terrain), so every shape lines up with the lidar and the game.</p>' +
+      '<div class="tr-opt"><b>Use my course\'s lidar square</b> <span class="soft small">(best: reads calibration.json and course_config.json from your course folder)</span><br><button type="button" class="btn primary" data-tr="useCourse">Use my course square</button></div>' +
+      '<div class="tr-opt"><b>Find the course by name</b> <span class="soft small">(a square centred on it; for a quick look or before you have lidar)</span><div class="row"><input id="trFind" placeholder="Course name and town, or lat, lon" style="min-width:280px"> <input id="trSize" type="number" value="1500" min="300" max="6000" step="50" style="width:90px"> m <button type="button" class="btn" data-tr="find">Find</button></div><div id="trFindRes"></div></div>' +
+      '<div class="tr-opt"><b>Open a saved tracer project</b> <span class="soft small">(.json)</span><br><input type="file" id="trOpen" accept=".json"></div>' +
+      '</div>';
+  }
+  async function useCourse() {
+    const api = T.api, c = api.S.current;
+    if (!c || c.demo) { toast('Open your course on the Start page first.'); return; }
+    try {
+      if (await api.permOf(c.handle, true) !== 'granted') throw new Error('folder access was not allowed');
+      const cDir = await api.courseDir(c, false);
+      let cfgFile = null, cfgRel = '';
+      for (const rel of ['course_config.json', 'toolkit/course_config.json', 'toolkit_work/course_config.json', 'OPCD_Claude_Toolkit/course_config.json']) { const f = await api.getByRel0(cDir, null, rel); if (f) { cfgFile = f; cfgRel = rel; break; } }
+      if (!cfgFile) { cfgFile = await api.findByName(cDir, null, 'course_config.json'); cfgRel = 'course_config.json'; }
+      if (!cfgFile) throw new Error('course_config.json was not found in the course folder (Claude Code makes it in Phase 2).');
+      const cfg = JSON.parse(await cfgFile.text());
+      const base = cfgRel.split('/').slice(0, -1).join('/');
+      const lidar = (cfg.lidar_dir || 'terrain').replace(/\\/g, '/');
+      let calF = await api.getByRel0(cDir, null, api.joinRel(base, lidar + '/calibration.json'));
+      if (!calF) calF = await api.findByName(cDir, null, 'calibration.json');
+      if (!calF) throw new Error('calibration.json (the lidar square) was not found. Claude Code makes it with the terrain in Phase 2.');
+      const cal = JSON.parse(await calF.text());
+      const o = cal.unity_origin_SW_utm, size = +(cfg.terrain_size_m || cal.terrain_size_m), epsg = +(cfg.utm_epsg || cal.utm_epsg || cal.epsg);
+      if (!o || !size) throw new Error('calibration.json has no unity_origin_SW_utm or terrain size.');
+      if (!epsgZone(epsg)) throw new Error('The course\'s UTM zone (utm_epsg in course_config.json) is missing. Ask Claude Code to fill it in.');
+      setSquare({ e0: +o[0], n0: +o[1], size: size, epsg: epsg, from: 'course lidar square' });
+    } catch (e) { toast('Course square: ' + e.message); }
+  }
+  async function find() {
+    const q = (document.getElementById('trFind').value || '').trim(), size = +document.getElementById('trSize').value || 1500, out = document.getElementById('trFindRes');
+    const m = q.match(/^\s*(-?\d+(\.\d+)?)\s*,\s*(-?\d+(\.\d+)?)\s*$/);
+    if (m) { squareAt(+m[1], +m[3], size, 'lat, lon'); return; }
+    if (!q) return;
+    out.innerHTML = '<span class="soft small">Searching…</span>';
+    try {
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=8&q=' + encodeURIComponent(q));
+      const js = await r.json();
+      if (!js.length) { out.innerHTML = '<span class="small">Nothing found. Try the town name, or paste lat, lon.</span>'; return; }
+      T.found = js;
+      out.innerHTML = js.map(function (x, i) { return '<div><button type="button" class="btn small-btn" data-tr="pick" data-i="' + i + '">Use</button> <span class="small">' + esc(x.display_name) + '</span></div>'; }).join('') + '<div class="small mute">Search © OpenStreetMap contributors (Nominatim)</div>';
+    } catch (e) { out.innerHTML = '<span class="small">Search failed (' + esc(e.message) + '). Paste lat, lon instead.</span>'; }
+  }
+  function squareAt(lat, lon, size, from) {
+    const u = ll2utm(lat, lon), epsg = (u.south ? 32700 : 32600) + u.zone;
+    setSquare({ e0: Math.round(u.e - size / 2), n0: Math.round(u.n - size / 2), size: size, epsg: epsg, from: from });
+  }
+  function setSquare(s) {
+    if (P().shapes.length && P().square && !confirm('This project already has shapes on another square. Replace the square? (Shapes keep their position in metres, not on the ground.)')) return;
+    P().square = s; save(); setupSvg(); fit(); side();
+    toast('Map square set: ' + s.size + ' m, EPSG ' + s.epsg + ' (' + s.from + ').');
+  }
+
+  // ---------------- maps ----------------
+  const MAPS = {
+    esri: { label: 'Aerial', note: 'Esri World Imagery (Esri, Maxar, Earthstar Geographics)', url: function (b, sr, w) { return 'https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/export?bbox=' + b + '&bboxSR=' + sr + '&imageSR=' + sr + '&size=' + w + ',' + w + '&format=jpg&transparent=false&f=image'; }, res: 0.3 },
+    naip: { label: 'NAIP', note: 'USGS NAIP photo (US only, public domain)', url: function (b, sr, w) { return 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?bbox=' + b + '&bboxSR=' + sr + '&imageSR=' + sr + '&size=' + w + ',' + w + '&format=jpgpng&f=image'; }, res: 0.6 },
+    lidar: { label: 'Lidar', note: 'USGS 3DEP hillshade (US only, public domain)', url: function (b, sr, w) { return 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=' + b + '&bboxSR=' + sr + '&imageSR=' + sr + '&size=' + w + ',' + w + '&format=jpg&renderingRule=' + encodeURIComponent('{"rasterFunction":"Hillshade Gray"}') + '&f=image'; }, res: 1 }
+  };
+  function mapTiles(kind) {
+    const s = sq(), m = MAPS[kind], n = Math.max(1, Math.ceil(s.size / (2000 * m.res))), t = s.size / n, px = Math.min(2000, Math.round(t / m.res));
+    const out = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const x0 = i * t, y0 = j * t, e0 = s.e0 + x0, n1 = s.n0 + s.size - y0, n0b = n1 - t;
+      out.push({ x: x0, y: y0, w: t, url: m.url([e0, n0b, e0 + t, n1].map(function (v) { return v.toFixed(2); }).join(','), s.epsg, px) });
+    }
+    return out;
+  }
+
+  // ---------------- the drawing ----------------
+  function setupSvg() {
+    const s = sq(), st = T.root.querySelector('#trStage');
+    st.innerHTML = '';
+    const svg = el('svg', { class: 'tr-svg', preserveAspectRatio: 'xMidYMid meet', viewBox: '0 0 ' + s.size + ' ' + s.size });
+    svg.innerHTML = '<rect x="0" y="0" width="' + s.size + '" height="' + s.size + '" fill="#1b2420"/>';
+    T.gMap = el('g', { class: 'tr-map' }); T.gShapes = el('g', {}); T.gUi = el('g', {});
+    const frame = el('rect', { x: 0, y: 0, width: s.size, height: s.size, fill: 'none', stroke: '#E8CF8A', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' });
+    svg.appendChild(T.gMap); svg.appendChild(T.gShapes); svg.appendChild(frame); svg.appendChild(T.gUi);
+    st.appendChild(svg);
+    T.svg = svg;
+    T.st.vb = [0, 0, s.size, s.size];
+    loadMap();
+    draw();
+  }
+  function loadMap() {
+    if (!T.gMap) return;
+    T.gMap.innerHTML = '';
+    T.gMap.style.display = T.st.mapOn ? '' : 'none';
+    const kind = P().map || 'esri';
+    mapTiles(kind).forEach(function (t) {
+      const im = el('image', { x: t.x, y: t.y, width: t.w, height: t.w, preserveAspectRatio: 'none' });
+      im.setAttribute('href', t.url);
+      im.addEventListener('error', function () { status('A ' + MAPS[kind].label + ' map piece did not load (no picture for this place, or the server is busy). Try another map or Reload map.'); });
+      T.gMap.appendChild(im);
+    });
+  }
+  function draw() {
+    if (!T.gShapes) return;
+    const g = T.gShapes; g.innerHTML = '';
+    const sel = T.st.sel;
+    ORDER.concat(SURF.map(function (s) { return s[0]; })).filter(function (v, i, a) { return a.indexOf(v) === i; }).forEach(function (name) {
+      P().shapes.filter(function (s) { return s.surface === name; }).forEach(function (s) {
+        const col = colorOf(s.surface);
+        let e;
+        if (s.kind === 'path') e = el('path', { d: pathD(s), fill: 'none', stroke: col, 'stroke-width': s.width || 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-opacity': 0.85 });
+        else e = el('path', { d: pathD(s), fill: col, 'fill-opacity': T.st.outlines ? 0 : 0.55, stroke: s.draft ? '#ffffff' : col, 'stroke-width': s.draft ? 1.6 : 1.2, 'vector-effect': 'non-scaling-stroke' });
+        if (s.draft && s.kind !== 'path') e.setAttribute('stroke-dasharray', '6 4');
+        if (s.draft && s.kind === 'path') e.setAttribute('stroke-dasharray', (s.width || 2.5) * 1.5 + ' ' + (s.width || 2.5));
+        e.dataset.id = s.id;
+        e.setAttribute('class', 'tr-shape' + (s.id === sel ? ' sel' : ''));
+        g.appendChild(e);
+      });
+    });
+    drawUi();
+  }
+  function drawUi() {
+    const g = T.gUi; if (!g) return; g.innerHTML = '';
+    const sh = selShape(), r = pxToM(5);
+    if (sh) {
+      const halo = el('path', { d: pathD(sh), fill: 'none', stroke: '#8EC5F2', 'stroke-width': 2.5, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' });
+      g.appendChild(halo);
+      sh.pts.forEach(function (p, i) {
+        const corner = sh.corners && sh.corners[i];
+        const h = corner ? el('rect', { x: p[0] - r, y: p[1] - r, width: 2 * r, height: 2 * r }) : el('circle', { cx: p[0], cy: p[1], r: r });
+        h.setAttribute('class', 'tr-pt' + (i === T.st.selPt ? ' on' : '')); h.dataset.pt = i;
+        g.appendChild(h);
+      });
+    }
+    const d = T.st.draft;
+    if (d && d.pts.length) {
+      const tmp = { pts: d.pts.concat(T.st.hover ? [T.st.hover] : []), corners: [], kind: d.kind, width: d.width };
+      g.appendChild(el('path', { d: pathD(tmp), fill: d.kind === 'path' ? 'none' : colorOf(d.surface), 'fill-opacity': 0.3, stroke: d.kind === 'path' ? colorOf(d.surface) : '#ffffff', 'stroke-width': d.kind === 'path' ? (d.width || 2.5) : 1.5, 'vector-effect': d.kind === 'path' ? '' : 'non-scaling-stroke', 'pointer-events': 'none', 'stroke-opacity': 0.8 }));
+      d.pts.forEach(function (p) { g.appendChild(el('circle', { cx: p[0], cy: p[1], r: r * 0.8, class: 'tr-pt draft', 'pointer-events': 'none' })); });
+    }
+    if (T.st.flash) { const b = T.st.flash; g.appendChild(el('circle', { cx: b[0], cy: b[1], r: pxToM(18), fill: 'none', stroke: '#FF6BD6', 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' })); }
+  }
+  function pxToM(px) { if (!T.svg) return 1; const m = T.svg.getScreenCTM(); return m ? px / m.a : px; }
+  function status(t) { const s = T.root && T.root.querySelector('#trStatus'); if (s) s.textContent = t; }
+
+  // ---------------- view ----------------
+  function applyVb() { if (T.svg) { T.svg.setAttribute('viewBox', T.st.vb.join(' ')); drawUi(); } }
+  function fit() { const s = sq(); if (!s) return; T.st.vb = [-s.size * 0.02, -s.size * 0.02, s.size * 1.04, s.size * 1.04]; applyVb(); }
+  function toM(cx, cy) { const pt = T.svg.createSVGPoint(); pt.x = cx; pt.y = cy; const p = pt.matrixTransform(T.svg.getScreenCTM().inverse()); return [p.x, p.y]; }
+  function zoomAt(cx, cy, f) { const p = toM(cx, cy), v = T.st.vb, s = sq(); const w = Math.max(5, Math.min(s.size * 3, v[2] * f)), k = w / v[2]; T.st.vb = [p[0] - (p[0] - v[0]) * k, p[1] - (p[1] - v[1]) * k, v[2] * k, v[3] * k]; applyVb(); }
+  function zoomTo(b) { const s = sq(); const w = Math.max(b.w * 2.2, b.h * 2.2, 25); T.st.vb = [b.x + b.w / 2 - w / 2, b.y + b.h / 2 - w / 2, w, w]; applyVb(); }
+  function onWheel(e) { if (!T.svg) return; e.preventDefault(); const r = T.svg.getBoundingClientRect(); zoomAt(e.clientX, e.clientY, e.deltaY > 0 ? 1.2 : 1 / 1.2); }
+
+  // ---------------- mouse ----------------
+  function onDown(e) {
+    if (!T.svg) return;
+    T.root.querySelector('#trStage').focus({ preventScroll: true });
+    const m = toM(e.clientX, e.clientY);
+    const pan = e.button === 1 || e.button === 2 || T.space || T.st.tool === 'hand';
+    if (pan) { T.drag = { kind: 'pan', x: e.clientX, y: e.clientY, vb: T.st.vb.slice() }; return; }
+    if (e.button !== 0) return;
+    if (T.st.tool === 'draw' || T.st.tool === 'path') { addDraftPoint(m); return; }
+    const ptEl = e.target.closest && e.target.closest('.tr-pt');
+    const sh = selShape();
+    if (ptEl && sh && ptEl.dataset.pt != null) { const i = +ptEl.dataset.pt; T.st.selPt = i; snapshot(); T.drag = { kind: 'pt', i: i, moved: false }; drawUi(); return; }
+    const shEl = e.target.closest && e.target.closest('.tr-shape');
+    if (shEl) { const id = shEl.dataset.id; if (id === T.st.sel && sh) { snapshot(); T.drag = { kind: 'shape', from: m, orig: clone(sh.pts), moved: false }; } else { T.st.sel = id; T.st.selPt = -1; draw(); side(); } return; }
+    T.drag = { kind: 'pan', x: e.clientX, y: e.clientY, vb: T.st.vb.slice(), click: true };
+  }
+  function onMove(e) {
+    if (!T.svg) return;
+    if ((T.st.tool === 'draw' || T.st.tool === 'path') && T.st.draft) { T.st.hover = toM(e.clientX, e.clientY); drawUi(); }
+    const d = T.drag; if (!d) return;
+    if (d.kind === 'pan') {
+      if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 3) d.moved = true;
+      const a = T.svg.getScreenCTM().a; T.st.vb = [d.vb[0] - (e.clientX - d.x) / a, d.vb[1] - (e.clientY - d.y) / a, d.vb[2], d.vb[3]]; applyVb(); return;
+    }
+    const sh = selShape(); if (!sh) return;
+    const m = toM(e.clientX, e.clientY);
+    if (d.kind === 'pt') { sh.pts[d.i] = m; d.moved = true; }
+    else if (d.kind === 'shape') { const dx = m[0] - d.from[0], dy = m[1] - d.from[1]; if (Math.abs(dx) + Math.abs(dy) > pxToM(3)) d.moved = true; if (d.moved) sh.pts = d.orig.map(function (p) { return [p[0] + dx, p[1] + dy]; }); }
+    draw();
+  }
+  function onUp() {
+    const d = T.drag; T.drag = null; if (!d) return;
+    if (d.kind === 'pan' && d.click && !d.moved && T.st.sel) { T.st.sel = null; T.st.selPt = -1; draw(); side(); return; }
+    if ((d.kind === 'pt' || d.kind === 'shape')) { if (d.moved) { T.st.checks = null; save(); side(); } else T.st.undo.pop(); }
+  }
+  function onDbl(e) {
+    if (T.st.tool === 'draw' || T.st.tool === 'path') { finishDraft(); return; }
+    const sh = selShape(); if (!sh) return;
+    // double-click on the selected outline adds a point there
+    const m = toM(e.clientX, e.clientY), n = sh.pts.length, closed = sh.kind !== 'path';
+    let best = -1, bd = Infinity;
+    for (let i = 0; i < (closed ? n : n - 1); i++) { const v = segDist(m, sh.pts[i], sh.pts[(i + 1) % n]); if (v < bd) { bd = v; best = i; } }
+    if (best < 0 || bd > pxToM(25)) return;
+    snapshot(); sh.pts.splice(best + 1, 0, m); if (sh.corners) sh.corners.splice(best + 1, 0, false); T.st.selPt = best + 1; save(); draw(); side();
+  }
+
+  // ---------------- drawing tools ----------------
+  function setTool(t) { if (T.st.draft && t !== T.st.tool) finishDraft(); T.st.tool = t; T.st.hover = null; drawBar(); status(t === 'draw' ? 'Click around the edge of the ' + T.st.surface.toLowerCase() + '. Enter or double-click finishes, Backspace removes the last point, Esc cancels.' : t === 'path' ? 'Click along the CENTRE of the path. Enter or double-click finishes.' : 'Click a shape to select it, drag its points, double-click its edge to add a point, C makes a point sharp.'); }
+  function addDraftPoint(m) {
+    if (!T.st.draft) T.st.draft = { surface: T.st.surface, kind: T.st.tool === 'path' ? 'path' : 'area', pts: [], width: T.st.tool === 'path' ? (T.st.surface === 'Creek' ? 2 : +(P().pathWidth || 2.5)) : undefined };
+    const d = T.st.draft;
+    // a path started on the end of another path carries it on
+    if (d.kind === 'path' && !d.pts.length) {
+      const near = P().shapes.find(function (s) { return s.kind === 'path' && s.surface === d.surface && (dist(s.pts[s.pts.length - 1], m) < 1.5 || dist(s.pts[0], m) < 1.5); });
+      if (near) { snapshot(); if (dist(near.pts[0], m) < 1.5) near.pts.reverse(); T.st.extend = near.id; d.pts = []; }
+    }
+    if (d.pts.length && dist(d.pts[d.pts.length - 1], m) < pxToM(3)) return;
+    d.pts.push(m); drawUi();
+  }
+  function finishDraft() {
+    const d = T.st.draft; T.st.draft = null; T.st.hover = null;
+    if (!d) { drawUi(); return; }
+    if (T.st.extend) { const s = P().shapes.find(function (x) { return x.id === T.st.extend; }); T.st.extend = null; if (s && d.pts.length) { s.pts = s.pts.concat(d.pts); save(); draw(); side(); } return; }
+    if ((d.kind === 'path' && d.pts.length < 2) || (d.kind !== 'path' && d.pts.length < 3)) { drawUi(); status('Too few points: that shape was not kept.'); return; }
+    snapshot();
+    const sharp = surf(d.surface)[3] === 'sharp';
+    const sh = { id: uid(), surface: d.surface, kind: d.kind, pts: d.pts, corners: d.pts.map(function () { return sharp && d.kind !== 'path'; }), width: d.width };
+    P().shapes.push(sh); T.st.sel = sh.id; T.st.checks = null; save(); draw(); side();
+  }
+
+  // ---------------- OpenStreetMap drafts ----------------
+  async function pullOsm() {
+    const s = sq(); if (!s) return;
+    const c = [xyToLL(0, 0), xyToLL(s.size, s.size), xyToLL(0, s.size), xyToLL(s.size, 0)];
+    const lats = c.map(function (p) { return p.lat; }), lons = c.map(function (p) { return p.lon; });
+    const bb = [Math.min.apply(null, lats), Math.min.apply(null, lons), Math.max.apply(null, lats), Math.max.apply(null, lons)].map(function (v) { return v.toFixed(6); }).join(',');
+    const q = '[out:json][timeout:90];(way["golf"](' + bb + ');relation["golf"](' + bb + ');way["natural"="water"](' + bb + ');relation["natural"="water"](' + bb + ');way["waterway"~"stream|ditch|drain|river|canal"](' + bb + ');way["highway"]["golf_cart"](' + bb + ');way["highway"="service"]["service"="golf_cart"](' + bb + '););out geom;';
+    status('Asking OpenStreetMap for the course features… (can take up to a minute)');
+    let js = null;
+    for (const host of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
+      try { const r = await fetch(host, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }); if (r.ok) { js = await r.json(); break; } } catch (e) {}
+    }
+    if (!js) { status('OpenStreetMap did not answer. Try again in a minute.'); return; }
+    const made = osmToShapes(js);
+    if (!made.length) { status('OpenStreetMap has no golf shapes inside this square. Trace it by hand (or with Claude Code\'s help).'); return; }
+    snapshot();
+    // skip anything already drawn in the same place
+    const have = P().shapes.map(function (x) { return { s: x.surface, c: centroid(outline(x)) }; });
+    const keep = made.filter(function (m) { const cc = centroid(m.kind === 'path' ? m.pts : m.pts); return !have.some(function (h) { return h.s === m.surface && dist(h.c, cc) < 3; }); });
+    P().shapes = P().shapes.concat(keep);
+    T.st.checks = null; save(); draw(); side();
+    const cnt = {}; keep.forEach(function (m) { cnt[m.surface] = (cnt[m.surface] || 0) + 1; });
+    status('OpenStreetMap: ' + keep.length + ' drafts (dashed): ' + Object.keys(cnt).map(function (k) { return k + ' ' + cnt[k]; }).join(', ') + '. Check each one against the map, fix it, then Keep. © OpenStreetMap contributors (ODbL).');
+  }
+  function centroid(p) { let x = 0, y = 0; p.forEach(function (q) { x += q[0]; y += q[1]; }); return [x / (p.length || 1), y / (p.length || 1)]; }
+  function osmToShapes(js) {
+    const s = sq(), out = [];
+    const inSq = function (p) { return p[0] > -50 && p[1] > -50 && p[0] < s.size + 50 && p[1] < s.size + 50; };
+    const clamp = function (p) { return [Math.max(5, Math.min(s.size - 5, p[0])), Math.max(5, Math.min(s.size - 5, p[1]))]; };
+    const map = function (t) {
+      const g = t.golf, ww = t.waterway;
+      if (g === 'green') return ['Green', 'area']; if (g === 'fairway') return ['Fairway', 'area']; if (g === 'tee') return ['Tee', 'area'];
+      if (g === 'bunker') return ['Bunker', 'area']; if (g === 'rough') return ['Rough', 'area'];
+      if (g === 'water_hazard' || g === 'lateral_water_hazard' || t.natural === 'water') return ['Lake', 'area'];
+      if (g === 'cartpath' || g === 'path' || t.golf_cart || t.service === 'golf_cart') return ['Concrete', 'path'];
+      if (ww) return ['Creek', 'path'];
+      return null;
+    };
+    (js.elements || []).forEach(function (e) {
+      const t = e.tags || {}, m = map(t); if (!m) return;
+      const rings = [];
+      if (e.type === 'way' && e.geometry) rings.push(e.geometry);
+      if (e.type === 'relation' && e.members) e.members.forEach(function (mm) { if (mm.role === 'outer' && mm.geometry) rings.push(mm.geometry); });
+      rings.forEach(function (g) {
+        let pts = g.map(function (p) { return llToXY(p.lat, p.lon); });
+        if (!pts.some(inSq)) return;
+        const closed = pts.length > 3 && dist(pts[0], pts[pts.length - 1]) < 0.01;
+        if (closed) pts.pop();
+        let kind = m[1];
+        if (kind === 'area' && !closed) return;     // an unclosed area outline is unusable
+        if (kind === 'path' && closed && m[0] === 'Concrete') kind = 'area';   // a mapped paved area
+        pts = pts.map(clamp);
+        const sharp = surf(m[0])[3] === 'sharp';
+        out.push({ id: uid(), surface: m[0], kind: kind, pts: pts, corners: pts.map(function () { return kind === 'area' && sharp; }), width: kind === 'path' ? (m[0] === 'Creek' ? 2 : +(P().pathWidth || 2.5)) : undefined, draft: true, src: 'OpenStreetMap ' + e.type + ' ' + e.id + (t.ref ? ' (hole ' + t.ref + ')' : '') });
+      });
+    });
+    return out;
+  }
+
+  // ---------------- checks (SVG Jobs rules) ----------------
+  async function runChecks() {
+    const s = sq(), out = [], shapes = P().shapes;
+    const polys = shapes.map(function (sh) { return outline(sh); });
+    const drafts = shapes.filter(function (x) { return x.draft; });
+    if (drafts.length) out.push({ lv: 'warn', text: drafts.length + ' shapes are still drafts (dashed): check each against the map, fix it, then Keep. Drafts export like any shape.', id: drafts[0].id });
+    shapes.forEach(function (sh, i) {
+      const p = polys[i], name = sh.surface + (sh.kind === 'path' ? ' path' : '');
+      if (p.length < 3) { out.push({ lv: 'error', text: name + ' has too few points.', id: sh.id }); return; }
+      const a = area(p);
+      if (a < 1) out.push({ lv: 'error', text: name + ' is tiny (' + a.toFixed(2) + ' m²): delete it or make it bigger.', id: sh.id });
+      const b = bbox(p);
+      if (b.x < 0 || b.y < 0 || b.x + b.w > s.size || b.y + b.h > s.size) out.push({ lv: 'error', text: name + ' goes outside the map square: pull it inside.', id: sh.id });
+      else if (b.x < 3 || b.y < 3 || b.x + b.w > s.size - 3 || b.y + b.h > s.size - 3) out.push({ lv: 'warn', text: name + ' is within 3 m of the square\'s edge, which can hang SVG Jobs: keep shapes at least 5 m inside.', id: sh.id });
+      if (sh.kind !== 'path') { const x = selfCross(p); if (x) out.push({ lv: 'error', text: name + ' crosses over itself: drag the points so the edge doesn\'t cross.', id: sh.id, at: x }); }
+    });
+    // same surface touching or overlapping (Claude Code joins these before SVG Jobs)
+    for (let i = 0; i < shapes.length; i++) for (let j = i + 1; j < shapes.length; j++) {
+      if (shapes[i].surface !== shapes[j].surface) continue;
+      const bi = bbox(polys[i]), bj = bbox(polys[j]);
+      if (bi.x > bj.x + bj.w + 0.3 || bj.x > bi.x + bi.w + 0.3 || bi.y > bj.y + bj.h + 0.3 || bj.y > bi.y + bi.h + 0.3) continue;
+      const g = polyGap(polys[i], polys[j]);
+      if (g < 0.24) out.push({ lv: 'warn', text: 'Two ' + shapes[i].surface + ' shapes touch or overlap. That\'s fine for paths; Claude Code joins same-colour shapes into one before SVG Jobs.', id: shapes[j].id });
+    }
+    // bunkers must not run into greens or tees
+    shapes.forEach(function (b, i) {
+      if (b.surface !== 'Bunker') return;
+      shapes.forEach(function (o, j) {
+        if (o.surface !== 'Green' && o.surface !== 'Tee') return;
+        const bi = bbox(polys[i]), bj = bbox(polys[j]);
+        if (bi.x > bj.x + bj.w + 1 || bj.x > bi.x + bi.w + 1 || bi.y > bj.y + bj.h + 1 || bj.y > bi.y + bi.h + 1) return;
+        const g = polyGap(polys[i], polys[j]);
+        if (g < 0.5) out.push({ lv: o.surface === 'Green' ? 'error' : 'warn', text: 'A bunker runs into a ' + o.surface.toLowerCase() + ': leave a strip of rough between them (about 0.6 m or more).', id: b.id });
+      });
+    });
+    T.st.checks = out; T.st.showChecks = true; side();
+    // tees should be flat: look them up in the USGS lidar (US only)
+    const tees = shapes.filter(function (x) { return x.surface === 'Tee' && x.kind !== 'path'; });
+    if (tees.length) { T.st.teeNote = 'Checking ' + tees.length + ' tee boxes against the lidar…'; side(); await teeCheck(tees); }
+  }
+  async function teeCheck(tees) {
+    const s = sq(), pts = [], owner = [];
+    tees.forEach(function (t, k) {
+      const p = outline(t), b = bbox(p), c = centroid(p);
+      const ring = [c].concat(p.filter(function (_, i) { return i % Math.max(1, Math.floor(p.length / 8)) === 0; }).slice(0, 8).map(function (q) { return [c[0] + (q[0] - c[0]) * 0.75, c[1] + (q[1] - c[1]) * 0.75]; }));
+      ring.forEach(function (q) { pts.push(q); owner.push(k); });
+    });
+    const geom = { points: pts.map(function (q) { return [s.e0 + q[0], s.n0 + s.size - q[1]]; }), spatialReference: { wkid: s.epsg } };
+    try {
+      const url = 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/getSamples?geometryType=esriGeometryMultipoint&returnFirstValueOnly=true&f=json&geometry=' + encodeURIComponent(JSON.stringify(geom));
+      const r = await fetch(url); const js = await r.json();
+      if (!js.samples) throw new Error('no samples');
+      const z = []; js.samples.forEach(function (sm) { z[sm.locationId] = parseFloat(sm.value); });
+      let flagged = 0;
+      tees.forEach(function (t, k) {
+        const idx = owner.map(function (o, i) { return o === k ? i : -1; }).filter(function (i) { return i >= 0 && isFinite(z[i]); });
+        if (idx.length < 4) return;
+        const zs = idx.map(function (i) { return z[i]; }), drop = Math.max.apply(null, zs) - Math.min.apply(null, zs);
+        let maxSlope = 0; for (let a = 1; a < idx.length; a++) { const d = dist(pts[idx[0]], pts[idx[a]]); if (d > 1) maxSlope = Math.max(maxSlope, Math.abs(z[idx[a]] - z[idx[0]]) / d); }
+        if (maxSlope > 0.02 || drop > 0.3) { flagged++; T.st.checks.push({ lv: 'warn', text: 'Tee box slopes ' + (maxSlope * 100).toFixed(1) + '% (drops ' + drop.toFixed(2) + ' m) on the lidar: real tee pads are flat, so it may be off the pad. Move it onto the flat ground.', id: t.id }); }
+      });
+      T.st.teeNote = tees.length + ' tee boxes checked against the USGS lidar: ' + (flagged ? flagged + ' look off the flat pad.' : 'all flat.');
+    } catch (e) { T.st.teeNote = 'Couldn\'t check the tees against the lidar (outside the US, or the USGS server is busy).'; }
+    side();
+  }
+
+  // ---------------- import / export ----------------
+  function nearestSurface(hex) {
+    if (!hex) return null; hex = hex.toUpperCase();
+    const pal = SURF.map(function (s) { return [s[0], colorOf(s[0]).toUpperCase()]; });
+    const exact = pal.find(function (p) { return p[1] === hex; }); if (exact) return exact[0];
+    const rgb = function (h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; };
+    if (!/^#[0-9A-F]{6}$/.test(hex)) return null;
+    const c = rgb(hex); let best = null, bd = 40;
+    pal.forEach(function (p) { const q = rgb(p[1]); const d = Math.hypot(c[0] - q[0], c[1] - q[1], c[2] - q[2]); if (d < bd) { bd = d; best = p[0]; } });
+    return best;
+  }
+  async function importSvg(file) {
+    const s = sq(); if (!s) { toast('Set the map square first.'); return; }
+    const doc = new DOMParser().parseFromString(await file.text(), 'image/svg+xml');
+    const root = doc.documentElement;
+    const tmp = document.createElementNS(NS, 'svg');
+    tmp.style.cssText = 'position:absolute;left:-99999px;width:10px;height:10px'; document.body.appendChild(tmp);
+    tmp.setAttribute('viewBox', root.getAttribute('viewBox') || ('0 0 ' + s.size + ' ' + s.size));
+    Array.from(root.childNodes).forEach(function (n) { tmp.appendChild(document.importNode(n, true)); });
+    const shapes = [];
+    tmp.querySelectorAll('path,rect,ellipse,circle,polygon').forEach(function (e) {
+      if (e.closest('defs,clipPath,mask,pattern')) return;
+      const lay = e.closest('g'); let hidden = false; let p = e; while (p && p !== tmp) { if ((p.getAttribute && /display:\s*none/.test(p.getAttribute('style') || '')) || (p.getAttribute && p.getAttribute('display') === 'none')) hidden = true; p = p.parentNode; }
+      const fill = (getComputedStyle(e).fill || '').match(/\d+/g);
+      const hex = fill && fill.length >= 3 ? '#' + fill.slice(0, 3).map(function (v) { return (+v).toString(16).padStart(2, '0'); }).join('') : null;
+      const name = nearestSurface(hex); if (!name) return;
+      let len = 0; try { len = e.getTotalLength(); } catch (er) { return; }
+      if (!len) return;
+      const m = tmp.getCTM() ? tmp.getScreenCTM().inverse().multiply(e.getScreenCTM()) : null;
+      const n = Math.min(4000, Math.max(12, Math.ceil(len / 0.25))), raw = [];
+      for (let k = 0; k < n; k++) { let q = e.getPointAtLength(len * k / n); if (m) q = q.matrixTransform(m); raw.push([q.x, q.y]); }
+      const sharp = surf(name)[3] === 'sharp';
+      let pts = simplify(raw.concat([raw[0]]), sharp ? 0.08 : 0.3); pts.pop();
+      if (pts.length < 3) return;
+      shapes.push({ id: e.id && !P().shapes.some(function (x) { return x.id === e.id; }) ? e.id : uid(), surface: name, kind: 'area', pts: pts, corners: pts.map(function () { return sharp; }), src: 'imported ' + file.name });
+    });
+    document.body.removeChild(tmp);
+    if (!shapes.length) { toast('No OPCD-coloured shapes found in that SVG.'); return; }
+    snapshot(); P().shapes = P().shapes.concat(shapes); T.st.checks = null; save(); draw(); side();
+    status('Imported ' + shapes.length + ' shapes from ' + file.name + '. Each one is now an editable smooth curve.');
+  }
+  function exportSvg(withImagery) {
+    const s = sq(), lines = [];
+    lines.push('<?xml version="1.0" encoding="UTF-8"?>');
+    lines.push('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" width="' + s.size + 'mm" height="' + s.size + 'mm" viewBox="0 0 ' + s.size + ' ' + s.size + '" version="1.1">');
+    lines.push('<!-- Course Builder tracer: 1 mm = 1 m, north up. Square: EPSG ' + s.epsg + ', SW corner E ' + s.e0 + ' N ' + s.n0 + ', size ' + s.size + ' m. -->');
+    lines.push('<metadata><cbtracer square="' + esc(JSON.stringify(s)) + '"/></metadata>');
+    lines.push('<sodipodi:namedview pagecolor="#ffffff" inkscape:document-units="mm"/>');
+    if (withImagery) {
+      lines.push('<g inkscape:groupmode="layer" id="layer_sat" inkscape:label="Satellite Imagery">');
+      mapTiles(P().map || 'esri').forEach(function (t) { lines.push('<image x="' + t.x + '" y="' + t.y + '" width="' + t.w + '" height="' + t.w + '" preserveAspectRatio="none" xlink:href="' + esc(t.url) + '"/>'); });
+      lines.push('</g>');
+    }
+    ORDER.forEach(function (name) {
+      const list = P().shapes.filter(function (x) { return x.surface === name; });
+      if (!list.length) return;
+      lines.push('<g inkscape:groupmode="layer" id="layer_' + name.replace(/\W/g, '') + '" inkscape:label="' + esc(LAYER_NAME[name] || name) + '">');
+      list.forEach(function (sh) {
+        const p = sh.kind === 'path' ? pathOutline(sh) : flatten(sh, 0.025);
+        if (p.length < 3) return;
+        lines.push('<path id="' + esc(sh.id) + '" style="fill:' + colorOf(name) + ';fill-opacity:1;stroke:none" d="M' + p.map(function (q) { return q[0].toFixed(3) + ',' + q[1].toFixed(3); }).join(' L') + ' Z"/>');
+      });
+      lines.push('</g>');
+    });
+    lines.push('</svg>');
+    return lines.join('\n');
+  }
+  function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
+  function fileBase() { return (P().name || 'course').replace(/[^\w-]+/g, '_'); }
+  async function saveToCourse(send) {
+    const api = T.api, c = api.S.current;
+    if (!c || c.demo) { download(fileBase() + '_traced.svg', exportSvg(false), 'image/svg+xml'); download(fileBase() + '_tracer.json', JSON.stringify(P()), 'application/json'); toast('No course folder open: downloaded the SVG and project instead.'); return; }
+    try {
+      if (await api.permOf(c.handle, true) !== 'granted') throw new Error('folder access was not allowed');
+      const cDir = await api.courseDir(c, false);
+      const svgRel = 'Inkscape/' + fileBase() + '_traced.svg';
+      await api.writeFile(cDir, svgRel, new Blob([exportSvg(false)], { type: 'image/svg+xml' }));
+      await api.writeFile(cDir, 'Inkscape/' + fileBase() + '_traced_with_aerial.svg', new Blob([exportSvg(true)], { type: 'image/svg+xml' }));
+      await api.writeFile(cDir, 'tracer/' + fileBase() + '_tracer.json', new Blob([JSON.stringify(P())], { type: 'application/json' }));
+      T.st.dirty = false;
+      if (!send) { toast('Saved to your course folder: ' + svgRel); return; }
+      const cnt = {}; P().shapes.forEach(function (x) { cnt[x.surface] = (cnt[x.surface] || 0) + 1; });
+      const ch = T.st.checks || [];
+      const n = await api.writeInbox('TRACING FROM THE TRACER', 'From my dashboard: I traced the course in the app\'s Tracer. Shapes (' + P().shapes.length + '): ' + Object.keys(cnt).map(function (k) { return k + ' ' + cnt[k]; }).join(', ') + '.\n' +
+        'Files: ' + svgRel + ' (OPCD colours, 1 mm = 1 m, square EPSG ' + sq().epsg + ' SW ' + sq().e0 + ', ' + sq().n0 + ', ' + sq().size + ' m; no imagery), Inkscape/' + fileBase() + '_traced_with_aerial.svg (same, with the aerial layer) and tracer/' + fileBase() + '_tracer.json (the editable project).\n' +
+        (P().shapes.some(function (x) { return x.draft; }) ? 'Some shapes are still map drafts I have not checked; treat those as drafts.\n' : '') +
+        (ch.length ? 'The tracer\'s check found: ' + ch.slice(0, 12).map(function (x) { return x.text; }).join(' | ') + '\n' : '') +
+        'Treat this as my tracing (Phase 3): bring it into the course SVG with the right layer names, add the in-between turf (collars, semi-rough, rough, deep rough, gap fill) by the playbook rules, join same-colour shapes, run the layer-order and SVG Jobs checks, and show me the result before SVG Jobs.');
+      toast('Saved and sent to Claude Code (inbox item ' + n + ').');
+    } catch (e) { toast('Could not save to the course folder: ' + e.message); }
+  }
+  async function loadGpl(file) {
+    const pal = {}; (await file.text()).split(/\r?\n/).forEach(function (l) { const m = l.match(/^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.+)$/); if (!m) return; const name = m[4].replace(/#[0-9a-f]{6}\s*/i, '').split(' - ')[0].trim(); const hex = '#' + [m[1], m[2], m[3]].map(function (v) { return (+v).toString(16).padStart(2, '0'); }).join('').toUpperCase(); const sname = SURF.find(function (s) { return s[0].toLowerCase() === name.toLowerCase(); }); if (sname) pal[sname[0]] = hex; });
+    if (!Object.keys(pal).length) { toast('No OPCD surface names found in that palette file.'); return; }
+    P().palette = pal; save(); draw(); side(); toast('Palette loaded: ' + Object.keys(pal).length + ' surfaces.');
+  }
+
+  // ---------------- panels ----------------
+  function drawBar() {
+    const b = T.root.querySelector('#trBar'); if (!b) return;
+    if (!sq() || !T.svg) { b.innerHTML = ''; return; }
+    const tool = function (t, lab, k) { return '<button type="button" class="btn small-btn' + (T.st.tool === t ? ' on' : '') + '" data-tr="tool" data-t="' + t + '" title="' + k + '">' + lab + ' (' + k + ')</button>'; };
+    b.innerHTML = tool('select', 'Select', 'V') + tool('draw', 'Draw', 'P') + tool('path', 'Path', 'L') + tool('hand', 'Hand', 'H') +
+      '<button type="button" class="btn small-btn" data-tr="undo" title="Ctrl+Z">Undo</button><button type="button" class="btn small-btn" data-tr="redo" title="Ctrl+Y">Redo</button>' +
+      '<span class="tr-sep"></span>' + Object.keys(MAPS).map(function (k) { return '<button type="button" class="btn small-btn' + ((P().map || 'esri') === k && T.st.mapOn ? ' on' : '') + '" data-tr="map" data-m="' + k + '" title="' + esc(MAPS[k].note) + '">' + MAPS[k].label + '</button>'; }).join('') +
+      '<label class="small soft"><input type="checkbox" id="trOutl"' + (T.st.outlines ? ' checked' : '') + '> Outlines</label>' +
+      '<button type="button" class="btn small-btn" data-tr="fit" title="F">Fit</button>';
+  }
+  function side() {
+    drawBar();
+    const sd = T.root.querySelector('#trSide'); if (!sd) return;
+    const s = sq(), sh = selShape();
+    let h = '<section class="tr-card"><div class="row between"><h2>Tracer</h2><span class="mute small">' + (s ? s.size + ' m · EPSG ' + s.epsg : 'no square yet') + '</span></div>' +
+      '<input id="trName" value="' + esc(P().name || '') + '" placeholder="Course name" class="tr-in">';
+    if (!s) { sd.innerHTML = h + '<p class="small soft">Set up the map square on the right to start.</p></section>'; return; }
+    h += '<div class="tr-surfs">' + SURF.map(function (x) { return '<button type="button" class="tr-surf' + (T.st.surface === x[0] ? ' on' : '') + '" data-tr="surf" data-s="' + esc(x[0]) + '"><i style="background:' + colorOf(x[0]) + '"></i>' + (x[2] ? '<b>' + x[2] + '</b> ' : '') + esc(x[0]) + ' <span class="mute">' + P().shapes.filter(function (q) { return q.surface === x[0]; }).length + '</span></button>'; }).join('') + '</div></section>';
+    if (sh) {
+      const a = area(outline(sh));
+      h += '<section class="tr-card tr-selcard"><div class="row between"><b>' + esc(sh.surface) + (sh.kind === 'path' ? ' path' : '') + (sh.draft ? ' · <span style="color:var(--gold)">draft</span>' : '') + '</b><span class="mute small">' + a.toFixed(0) + ' m²</span></div>' +
+        (sh.src ? '<div class="small mute">From ' + esc(sh.src) + '</div>' : '') +
+        '<div class="row">' + (sh.draft ? '<button type="button" class="btn small-btn primary" data-tr="keep">Keep (K)</button>' : '') +
+        '<button type="button" class="btn small-btn" data-tr="del">Delete (Del)</button>' +
+        (sh.kind === 'path' ? '<label class="small">Width <input type="number" id="trW" value="' + (sh.width || 2.5) + '" step="0.1" min="0.5" max="20" style="width:64px"> m</label>' : '<button type="button" class="btn small-btn" data-tr="corner" title="C">' + (T.st.selPt >= 0 && sh.corners && sh.corners[T.st.selPt] ? 'Smooth point' : 'Sharp point') + ' (C)</button>') +
+        '</div><label class="small soft">Surface <select id="trSurfSel">' + SURF.map(function (x) { return '<option' + (x[0] === sh.surface ? ' selected' : '') + '>' + esc(x[0]) + '</option>'; }).join('') + '</select></label>' +
+        '<div class="small mute">Drag a point to move it, drag the shape to move it all, double-click the edge to add a point, Del on a selected point removes it.</div></section>';
+    }
+    const dr = P().shapes.filter(function (x) { return x.draft; }).length;
+    h += '<section class="tr-card"><h3>Starting shapes</h3><div class="row"><button type="button" class="btn small-btn" data-tr="osm" title="Free: the greens, tees, fairways, bunkers, water and paths volunteers mapped on OpenStreetMap">Pull map shapes</button>' +
+      (dr ? '<button type="button" class="btn small-btn" data-tr="nextDraft">Next draft (N)</button><button type="button" class="btn small-btn" data-tr="keepAll">Keep all ' + dr + '</button><button type="button" class="btn small-btn" data-tr="delDrafts">Delete all drafts</button>' : '') +
+      '</div><div class="row"><label class="btn small-btn">Import an SVG<input type="file" id="trImport" accept=".svg" hidden></label></div>' +
+      '<div class="small mute">Map shapes come in dashed: check, fix, then Keep. Shapes you drew are never changed by a pull.</div></section>';
+    const ch = T.st.checks;
+    h += '<section class="tr-card"><div class="row between"><h3>Check (SVG Jobs rules)</h3><button type="button" class="btn small-btn" data-tr="check">Check</button></div>';
+    if (ch) {
+      const er = ch.filter(function (x) { return x.lv === 'error'; }).length, wa = ch.length - er;
+      h += '<div class="small ' + (er ? 'tr-bad' : 'tr-good') + '">' + (er ? er + ' to fix before SVG Jobs' : 'Ready for SVG Jobs') + (wa ? ' · ' + wa + ' to look at' : '') + ' · ' + P().shapes.length + ' shapes</div>';
+      h += '<div class="tr-checks">' + ch.map(function (x, i) { return '<div class="tr-chk ' + x.lv + '"><span class="small">' + esc(x.text) + '</span>' + (x.id ? '<button type="button" class="btn small-btn" data-tr="go" data-i="' + i + '">Go</button>' : '') + '</div>'; }).join('') + '</div>';
+      if (T.st.teeNote) h += '<div class="small soft">' + esc(T.st.teeNote) + '</div>';
+    } else h += '<div class="small mute">Finds what SVG Jobs would reject (outside the square, crossed edges, tiny shapes, bunkers into greens) and checks the tees are flat on the lidar.</div>';
+    h += '</section>';
+    h += '<section class="tr-card"><h3>Finish</h3><div class="row"><button type="button" class="btn primary" data-tr="send">Save and send to Claude Code</button></div>' +
+      '<div class="row"><button type="button" class="btn small-btn" data-tr="save">Save to course folder</button><button type="button" class="btn small-btn" data-tr="dlSvg">Download SVG</button><button type="button" class="btn small-btn" data-tr="dlProj">Download project</button></div>' +
+      '<div class="small mute">Draw the main shapes (greens, fairways, tees, bunkers, water, paths). Claude Code adds the collars, rough, deep rough and gap fill and joins shapes, by the playbook rules.</div>' +
+      '<details class="small"><summary>Course square and palette</summary><div class="soft">Square from ' + esc(s.from || '') + ': SW corner E ' + s.e0 + ' N ' + s.n0 + ', ' + s.size + ' m, EPSG ' + s.epsg + '.</div>' +
+      '<div class="row"><button type="button" class="btn small-btn" data-tr="newSquare">Change the square</button><label class="btn small-btn">Load OPCD_v4.gpl<input type="file" id="trGpl" accept=".gpl" hidden></label></div>' +
+      '<label class="small">Cart path width <input type="number" id="trPW" value="' + (P().pathWidth || 2.5) + '" step="0.1" min="1" max="6" style="width:64px"> m</label>' +
+      '<div class="mute">Maps: ' + Object.keys(MAPS).map(function (k) { return MAPS[k].note; }).join(' · ') + '. Map shapes and search © OpenStreetMap contributors (ODbL).</div></details></section>';
+    h += '<p class="small mute">Keys: V select · P draw · L path · H hand (or hold Space) · 1-9, 0 surface · K keep · N next draft · C sharp point · Del delete · Q next map · E hide map · F fit · Ctrl+Z / Ctrl+Y · Enter finishes a shape.</p>';
+    sd.innerHTML = h;
+  }
+
+  // ---------------- events ----------------
+  function goTo(item) {
+    const sh = P().shapes.find(function (x) { return x.id === item.id; }); if (!sh) return;
+    T.st.sel = sh.id; T.st.selPt = -1; T.st.tool = 'select';
+    zoomTo(bbox(outline(sh))); T.st.flash = item.at || null; draw(); side();
+  }
+  function nextDraft() {
+    const ds = P().shapes.filter(function (x) { return x.draft; }); if (!ds.length) { toast('No drafts left.'); return; }
+    const i = ds.findIndex(function (x) { return x.id === T.st.sel; });
+    goTo(ds[(i + 1) % ds.length]);
+  }
+  function delSel() {
+    const sh = selShape(); if (!sh) return;
+    snapshot();
+    const min = sh.kind === 'path' ? 2 : 3;
+    if (T.st.selPt >= 0 && sh.pts.length > min) { sh.pts.splice(T.st.selPt, 1); if (sh.corners) sh.corners.splice(T.st.selPt, 1); T.st.selPt = -1; }
+    else { P().shapes = P().shapes.filter(function (x) { return x !== sh; }); T.st.sel = null; T.st.selPt = -1; }
+    T.st.checks = null; save(); draw(); side();
+  }
+  function onClick(e) {
+    const b = e.target.closest('[data-tr]'); if (!b) return;
+    const a = b.dataset.tr, sh = selShape();
+    if (a === 'useCourse') useCourse();
+    else if (a === 'find') find();
+    else if (a === 'pick') { const x = T.found[+b.dataset.i]; let size = +document.getElementById('trSize').value || 1500; if (x.boundingbox && /golf/i.test((x.type || '') + (x.class || ''))) { const bb = x.boundingbox.map(Number); const u1 = ll2utm(bb[0], bb[2]), u2 = ll2utm(bb[1], bb[3]); size = Math.max(size, Math.ceil((Math.max(Math.abs(u2.e - u1.e), Math.abs(u2.n - u1.n)) + 300) / 250) * 250); } if (!P().name) P().name = String(x.display_name).split(',')[0]; squareAt(+x.lat, +x.lon, size, 'search: ' + String(x.display_name).split(',').slice(0, 2).join(',')); }
+    else if (a === 'tool') setTool(b.dataset.t);
+    else if (a === 'surf') { T.st.surface = b.dataset.s; if (T.st.tool === 'select' || T.st.tool === 'hand') setTool('draw'); side(); }
+    else if (a === 'map') { if ((P().map || 'esri') === b.dataset.m && T.st.mapOn) { T.st.mapOn = false; } else { P().map = b.dataset.m; T.st.mapOn = true; save(); } loadMap(); drawBar(); }
+    else if (a === 'fit') fit();
+    else if (a === 'undo') undo(); else if (a === 'redo') redo();
+    else if (a === 'keep' && sh) { snapshot(); delete sh.draft; save(); draw(); nextDraftOrStay(); }
+    else if (a === 'del') delSel();
+    else if (a === 'corner') toggleCorner();
+    else if (a === 'osm') pullOsm();
+    else if (a === 'nextDraft') nextDraft();
+    else if (a === 'keepAll') { const n = P().shapes.filter(function (x) { return x.draft; }).length; if (confirm('Keep all ' + n + ' drafts as they are? Only do this once you\'ve looked them over.')) { snapshot(); P().shapes.forEach(function (x) { delete x.draft; }); save(); draw(); side(); } }
+    else if (a === 'delDrafts') { const n = P().shapes.filter(function (x) { return x.draft; }).length; if (confirm('Delete all ' + n + ' drafts?')) { snapshot(); P().shapes = P().shapes.filter(function (x) { return !x.draft; }); T.st.sel = null; save(); draw(); side(); } }
+    else if (a === 'check') runChecks();
+    else if (a === 'go') goTo(T.st.checks[+b.dataset.i]);
+    else if (a === 'send') saveToCourse(true);
+    else if (a === 'save') saveToCourse(false);
+    else if (a === 'dlSvg') download(fileBase() + '_traced.svg', exportSvg(false), 'image/svg+xml');
+    else if (a === 'dlProj') download(fileBase() + '_tracer.json', JSON.stringify(P()), 'application/json');
+    else if (a === 'newSquare') { if (confirm('Pick a new map square? Your shapes stay in metres on the page.')) { T.svg = null; T.gShapes = null; showStart(); } }
+  }
+  function nextDraftOrStay() { if (P().shapes.some(function (x) { return x.draft; })) nextDraft(); else side(); }
+  function toggleCorner() { const sh = selShape(); if (!sh || sh.kind === 'path' || T.st.selPt < 0) { toast('Select a point first (click it).'); return; } snapshot(); sh.corners = sh.corners || sh.pts.map(function () { return false; }); sh.corners[T.st.selPt] = !sh.corners[T.st.selPt]; save(); draw(); side(); }
+  async function onChange(e) {
+    const t = e.target;
+    if (t.id === 'trName') { P().name = t.value; save(); }
+    else if (t.id === 'trOpen' && t.files[0]) { try { const p = JSON.parse(await t.files[0].text()); if (!p.square) throw new Error('not a tracer project'); T.st.proj = p; save(); setupSvg(); fit(); side(); } catch (er) { toast('Could not open it: ' + er.message); } }
+    else if (t.id === 'trImport' && t.files[0]) { await importSvg(t.files[0]); t.value = ''; }
+    else if (t.id === 'trGpl' && t.files[0]) { await loadGpl(t.files[0]); }
+    else if (t.id === 'trOutl') { T.st.outlines = t.checked; draw(); }
+    else if (t.id === 'trW') { const sh = selShape(); if (sh) { snapshot(); sh.width = +t.value || 2.5; save(); draw(); } }
+    else if (t.id === 'trPW') { P().pathWidth = +t.value || 2.5; save(); }
+    else if (t.id === 'trSurfSel') { const sh = selShape(); if (sh) { snapshot(); sh.surface = t.value; save(); draw(); side(); } }
+  }
+  function onKey(e) {
+    if (!T.root || !T.root.isConnected || !T.svg) return;
+    const tg = e.target;
+    if (tg && /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)) return;
+    const k = e.key;
+    if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'Z')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+    if ((e.ctrlKey || e.metaKey) && (k === 'y' || k === 'Y')) { e.preventDefault(); redo(); return; }
+    if ((e.ctrlKey || e.metaKey) && (k === 's' || k === 'S')) { e.preventDefault(); saveToCourse(false); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'Space') { T.space = true; e.preventDefault(); return; }
+    const lk = k.toLowerCase();
+    const sNum = SURF.find(function (s) { return s[2] && s[2] === k; });
+    if (sNum) { T.st.surface = sNum[0]; if (T.st.tool === 'select' || T.st.tool === 'hand') setTool('draw'); side(); }
+    else if (lk === 'v') setTool('select'); else if (lk === 'p') setTool('draw'); else if (lk === 'l') setTool('path'); else if (lk === 'h') setTool('hand');
+    else if (k === 'Enter') finishDraft();
+    else if (k === 'Escape') { if (T.st.draft) { T.st.draft = null; T.st.extend = null; drawUi(); } else { T.st.sel = null; T.st.selPt = -1; draw(); side(); } }
+    else if (k === 'Backspace' && T.st.draft) { T.st.draft.pts.pop(); drawUi(); }
+    else if (k === 'Delete' || k === 'Backspace') delSel();
+    else if (lk === 'k') { const sh = selShape(); if (sh && sh.draft) { snapshot(); delete sh.draft; save(); draw(); nextDraftOrStay(); } }
+    else if (lk === 'n') nextDraft();
+    else if (lk === 'c') toggleCorner();
+    else if (lk === 'f') { const sh = selShape(); if (sh) zoomTo(bbox(outline(sh))); else fit(); }
+    else if (lk === 'q') { const ks = Object.keys(MAPS), i = ks.indexOf(P().map || 'esri'); P().map = ks[(i + 1) % ks.length]; T.st.mapOn = true; save(); loadMap(); drawBar(); }
+    else if (lk === 'e') { T.st.mapOn = !T.st.mapOn; loadMap(); drawBar(); }
+    else return;
+    e.preventDefault();
+  }
+
+  window.CourseTracer = { html: html, mount: mount, _t: { ll2utm: ll2utm, utm2ll: utm2ll, flatten: flatten, pathOutline: pathOutline, osmToShapes: osmToShapes, exportSvg: exportSvg, T: T } };
+})();
