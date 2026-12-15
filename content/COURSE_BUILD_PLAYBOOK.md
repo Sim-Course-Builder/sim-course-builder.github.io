@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-15g** · Dec 15, 2026
+**Version 2026-12-15h** · Dec 15, 2026
 
 > **Read this first**
 >
@@ -2207,6 +2207,9 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - What not to flag: the editor's lighting or sky (judge those in GSPro), distant low detail, and a blocked camera (report it once as "camera blocked").
 
 ## What changed in this version
+
+**2026-12-15h**
+- Phase 1 is shorter: Claude Code unpacks the base Unity project for you, and your only Unity step is opening it once (Claude Code checks the log for errors itself). The separate "check it" and "tell Claude Code Phase 1 done" steps are gone.
 
 **2026-12-15g**
 - The public photo search is time-boxed to 10 minutes, with up to three helper agents in parallel, then one review of which holes still need pictures.

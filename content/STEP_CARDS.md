@@ -139,49 +139,41 @@ These are the only rules you carry all the time. Everything else lives in the st
 **More detail:** `99_REFERENCE.md` › Phase 1 › **Register for the OPCD toolset**
 
 <!-- file: steps/p01_s03.md -->
-# P1.3 · Install the base Unity project
-**Who:** You  
-**Goal:** The OPCD base project ready in Unity 2018.2.8f1.
+# P1.3 · Unpack the base Unity project
+**Who:** Claude Code  
+**Goal:** The OPCD base project in the course's Unity folder.
 
 **How:**
-1. Unzip an unused base project with 7-Zip into the course's Unity folder (Claude Code can do this if you point to the zip).
-2. Note the base project's build date.
-3. Open it once through Unity Hub.
+1. Find the newest unused base project zip (Downloads first), note its build date.
+2. Unpack it with 7-Zip into the course's Unity folder and check it's complete.
+3. Then the builder's next step opens: show the exact folder to add in Unity Hub.
 
-**Done when:** The project opens in Unity 2018.2.8f1.
+**Done when:** The project folder is complete in the course's Unity folder.
 
 **Watch out:**
 - Use 7-Zip; Windows' own unzip can fail on long paths.
+- No zip found: ask the builder to download it from the OPCD drive (their download).
 
 **Videos:** Unity Base Project Installation
 **Video notes (private):** `video_notes\SUMMARY_Setup.md`
 **More detail:** `99_REFERENCE.md` › Phase 1 › **Install the base Unity project**
 
 <!-- file: steps/p01_s04.md -->
-# P1.4 · Open the project once and check it
+# P1.4 · Open the base project once
 **Who:** You  
-**Goal:** A clean project.
+**Goal:** Unity has imported the project once.
 
 **How:**
-1. Check the Console for missing scripts, save, close.
+1. Unity Hub › Add (project from disk) › pick the folder Claude Code shows › open with 2018.2.8f1. The first open takes 10-30 minutes.
+2. When it's open, save and close Unity, then press I did this (or Claude Code notices the Library folder and the log on its own).
+3. Claude Code: read Unity's Editor.log for missing scripts or errors yourself and only tell the builder if something needs them.
 
-**Done when:** No missing scripts.
+**Done when:** The project has opened once with no missing scripts.
 
 **Watch out:**
+- Open it with 2018.2.8f1 only; a newer Unity upgrades the project and breaks it.
 **Video notes (private):** `video_notes\SUMMARY_Setup.md`
 **More detail:** `99_REFERENCE.md` › Phase 1 › **Open the project once**
-
-<!-- file: steps/p01_s05.md -->
-# P1.5 · Tell Claude Code "Phase 1 done"
-**Who:** You  
-**Goal:** Hand over.
-
-**How:**
-1. Press the button in the app.
-
-**Done when:** Done.
-
-**Watch out:**
 
 <!-- file: steps/p02_s01.md -->
 # P2.1 · Order the terrain in the OPCD Lidar Tool and import it
