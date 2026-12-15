@@ -257,7 +257,18 @@
     setSquare({ e0: Math.round(u.e - size / 2), n0: Math.round(u.n - size / 2), size: size, epsg: epsg, from: from });
   }
   function setSquare(s) {
-    if (P().shapes.length && P().square && !confirm('This project already has shapes on another square. Replace the square? (Shapes keep their position in metres, not on the ground.)')) return;
+    const old = P().square;
+    if (P().shapes.length && old) {
+      if (!confirm('Move your ' + P().shapes.length + ' shapes onto the new square? They stay on the same ground; anything outside the new square shows up in Check.')) return;
+      snapshot();
+      const zo = epsgZone(old.epsg), zn = epsgZone(s.epsg), same = old.epsg === s.epsg;
+      const mv = function (q) {
+        let E = old.e0 + q[0], N = old.n0 + old.size - q[1];
+        if (!same && zo && zn) { const ll = utm2ll(E, N, zo.zone, zo.south); const u = ll2utm(ll.lat, ll.lon, zn.zone); E = u.e; N = u.n; }
+        return [E - s.e0, s.size - (N - s.n0)];
+      };
+      P().shapes.forEach(function (sh) { sh.pts = sh.pts.map(mv); });
+    }
     P().square = s; save(); setupSvg(); fit(); side();
     toast('Map square set: ' + s.size + ' m, EPSG ' + s.epsg + ' (' + s.from + ').');
   }
@@ -874,11 +885,17 @@
       if (T.st.teeNote) h += '<div class="small soft">' + esc(T.st.teeNote) + (/Couldn't check/.test(T.st.teeNote) ? ' <button type="button" class="btn small-btn" data-tr="teeRetry">Try again</button>' : '') + '</div>';
     } else h += '<div class="small mute">Finds what SVG Jobs would reject (outside the square, crossed edges, tiny shapes, bunkers into greens) and checks the tees are flat on the lidar.</div>';
     h += '</section>';
-    h += '<section class="tr-card"><h3>Finish</h3><div class="row"><button type="button" class="btn primary" data-tr="send">Save and send to Claude Code</button></div>' +
-      '<div class="row"><button type="button" class="btn small-btn" data-tr="save">Save to course folder</button><button type="button" class="btn small-btn" data-tr="dlSvg">Download SVG</button><button type="button" class="btn small-btn" data-tr="dlProj">Download project</button></div>' +
-      '<div class="small mute">Draw the main shapes (greens, fairways, tees, bunkers, water, paths). Claude Code adds the collars, rough, deep rough and gap fill and joins shapes, by the playbook rules.</div>' +
-      '<details class="small"><summary>Course square and palette</summary><div class="soft">Square from ' + esc(s.from || '') + ': SW corner E ' + s.e0 + ' N ' + s.n0 + ', ' + s.size + ' m, EPSG ' + s.epsg + '.</div>' +
-      '<div class="row"><button type="button" class="btn small-btn" data-tr="newSquare">Change the square</button><label class="btn small-btn">Load OPCD_v4.gpl<input type="file" id="trGpl" accept=".gpl" hidden></label></div>' +
+    const notLidar = !/lidar/i.test(s.from || '');
+    h += '<section class="tr-card"><h3>Finish</h3>' +
+      (notLidar ? '<div class="small tr-bad">This square came from a name search, not your course\'s lidar square, so the shapes may not line up with the terrain. Before you send: <button type="button" class="btn small-btn primary" data-tr="useCourse">Use my course square</button> (your shapes stay on the same ground).</div>' : '') +
+      '<div class="row"><button type="button" class="btn primary" data-tr="send">Save and send to Claude Code</button></div>' +
+      '<div class="small mute">Saves your tracing into the course folder and tells Claude Code to finish it: it adds the collars, rough and deep rough and joins the shapes.</div>' +
+      '<details class="small"><summary>Other ways to save</summary>' +
+      '<div class="row"><button type="button" class="btn small-btn" data-tr="save">Save only (don\'t tell Claude Code yet)</button></div>' +
+      '<div class="row"><button type="button" class="btn small-btn" data-tr="dlSvg">Download the SVG</button><button type="button" class="btn small-btn" data-tr="dlProj">Download a backup of this project</button></div>' +
+      '<div class="mute">Your work also saves itself in this browser as you go.</div></details>' +
+      '<details class="small"><summary>Settings (square, colours, cart path width)</summary><div class="soft">Square from ' + esc(s.from || '') + ': SW corner E ' + s.e0 + ' N ' + s.n0 + ', ' + s.size + ' m, EPSG ' + s.epsg + '.</div>' +
+      '<div class="row"><button type="button" class="btn small-btn" data-tr="newSquare">Change the square</button><label class="btn small-btn" title="Only if OPCD changes its colours">Load OPCD colours (.gpl)<input type="file" id="trGpl" accept=".gpl" hidden></label></div>' +
       '<label class="small">Cart path width <input type="number" id="trPW" value="' + (P().pathWidth || 2.5) + '" step="0.1" min="1" max="6" style="width:64px"> m</label>' +
       '<div class="mute">Maps: ' + Object.keys(MAPS).map(function (k) { return MAPS[k].note; }).join(' · ') + '. Map shapes and search © OpenStreetMap contributors (ODbL).</div></details></section>';
     h += '<p class="small mute">Keys: V select · P draw · L path · G hero feature · H hand (or hold Space) · 1-9, 0 surface · K keep · N next draft · C sharp point · Del delete · Q next map · E hide map · F fit · Ctrl+Z / Ctrl+Y · Enter finishes a shape.</p>';
