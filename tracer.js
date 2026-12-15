@@ -166,6 +166,8 @@
   function key() { return 'tracer:' + (T.courseId || 'nocourse'); }
   function save(quiet) {
     try { localStorage.setItem(key(), JSON.stringify(T.st.proj)); T.st.dirty = true; } catch (e) { if (!quiet) toast('Could not autosave: ' + e.message); }
+    // 1.3.29: once Check has run, keep it up to date after every change (no need to press Check again)
+    if (T.st.checks && !T.inCheck) { clearTimeout(T.recheckT); T.recheckT = setTimeout(function () { runChecks(true); }, 700); }
   }
   function snapshot() { T.st.undo.push(JSON.stringify(T.st.proj.shapes)); if (T.st.undo.length > 200) T.st.undo.shift(); T.st.redo = []; }
   function undo() { if (!T.st.undo.length) return; T.st.redo.push(JSON.stringify(P().shapes)); P().shapes = JSON.parse(T.st.undo.pop()); T.st.sel = null; T.st.selPt = -1; save(); draw(); side(); }
@@ -564,8 +566,9 @@
   }
 
   // ---------------- checks (SVG Jobs rules) ----------------
-  async function runChecks() {
+  async function runChecks(quiet) {
     const s = sq(), out = [], shapes = P().shapes.filter(function (x) { return !isF(x); });
+    T.inCheck = true; setTimeout(function () { T.inCheck = false; }, 0);
     const polys = shapes.map(function (sh) { return outline(sh); });
     const drafts = shapes.filter(function (x) { return x.draft; });
     drafts.forEach(function (d) { out.push({ k: 'draft', lv: 'warn', text: 'Draft', id: d.id }); });
@@ -599,6 +602,12 @@
         if (g < 0.5) out.push({ k: 'bunker' + o.surface, lv: o.surface === 'Green' ? 'error' : 'warn', text: 'A bunker runs into a ' + o.surface.toLowerCase() + ': leave a strip of rough between them (about 0.6 m or more).', id: b.id });
       });
     });
+    if (quiet) {
+      // keep the lidar tee results for tees that are still there and unchanged
+      const ids = {}; shapes.forEach(function (x) { ids[x.id] = 1; });
+      (T.st.checks || []).forEach(function (c) { if (c.k === 'tee' && ids[c.id]) out.push(c); });
+      T.st.checks = out; side(); return;
+    }
     T.st.checks = out; T.st.showChecks = true; T.st.gi = {};
     const first = groups()[0]; if (first) { T.st.curGroup = first.key; goGroup(first.key); } else side();
     // tees should be flat: look them up in the USGS lidar (US only)
@@ -660,7 +669,7 @@
   }
 
   // 1.3.6: one-click fixes in the browser, so simple check items never go to Claude Code
-  const FIX_LABEL = { tee: 'Accept all', edge: 'Fix all', outside: 'Fix all', tiny: 'Delete all', few: 'Delete all', bunkerGreen: 'Fix all', bunkerTee: 'Fix all', draft: 'Keep all' };
+  const FIX_LABEL = { cross: 'Fix all', tee: 'Accept all', edge: 'Fix all', outside: 'Fix all', tiny: 'Delete all', few: 'Delete all', bunkerGreen: 'Fix all', bunkerTee: 'Fix all', draft: 'Keep all' };
   function nearestOn(p, poly) {
     let best = null, bd = Infinity;
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -692,11 +701,49 @@
       });
     });
   }
+  // untangle a shape that crosses itself: drop points that sit on top of each other, swap the order where two edges cross,
+  // and if the smooth curve still loops (usually where a map shape was squeezed against the square's edge), make those points sharp
+  function untangle(x) {
+    if (!x.pts || x.pts.length < 4) return;
+    const P0 = [], C0 = [];
+    x.pts.forEach(function (q, i) { if (!P0.length || dist(P0[P0.length - 1], q) > 0.4) { P0.push(q); C0.push(!!(x.corners && x.corners[i])); } });
+    if (P0.length > 3 && dist(P0[0], P0[P0.length - 1]) <= 0.4) { P0.pop(); C0.pop(); }
+    // drop spikes: a point where the edge doubles back on itself (common where map shapes were squeezed against the square's edge)
+    for (let pass = 0; pass < 50 && P0.length > 3; pass++) {
+      let removed = false;
+      for (let i = 0; i < P0.length && P0.length > 3; i++) {
+        const a = P0[(i - 1 + P0.length) % P0.length], b = P0[i], c = P0[(i + 1) % P0.length];
+        const ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1];
+        const lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy);
+        if (!lu || !lv) { P0.splice(i, 1); C0.splice(i, 1); removed = true; i--; continue; }
+        if ((ux * vx + uy * vy) / (lu * lv) < -0.94) { P0.splice(i, 1); C0.splice(i, 1); removed = true; i--; }
+      }
+      if (!removed) break;
+    }
+    const pts = P0, cor = C0, n = pts.length;
+    for (let it = 0; it < 400; it++) {
+      let hit = null;
+      for (let i = 0; i < n && !hit; i++) for (let j = i + 2; j < n; j++) { if (i === 0 && j === n - 1) continue; if (segX(pts[i], pts[(i + 1) % n], pts[j], pts[(j + 1) % n])) { hit = [i, j]; break; } }
+      if (!hit) break;
+      const a = hit[0] + 1, b = hit[1];
+      pts.splice(a, b - a + 1, ...pts.slice(a, b + 1).reverse());
+      cor.splice(a, b - a + 1, ...cor.slice(a, b + 1).reverse());
+    }
+    x.pts = pts; x.corners = cor;
+    for (let k = 0; k < 3; k++) {
+      const c = selfCross(outline(x)); if (!c) break;
+      x.pts.forEach(function (q, i) { if (dist(q, c) < 6 + k * 6) x.corners[i] = true; });
+    }
+  }
   function fixGroup(key) {
     const gr = groups().find(function (x) { return x.key === key; }); if (!gr) return;
     const ids = {}; gr.items.forEach(function (c) { ids[c.id] = 1; });
     const S0 = sq(); let n = 0;
     snapshot();
+    if (key === 'cross') {
+      P().shapes.forEach(function (x) { if (ids[x.id]) { untangle(x); n++; } });
+      save(); draw(); toast('Untangled ' + n + ' shape' + (n === 1 ? '' : 's') + '. Undo (Ctrl+Z) if any look wrong.'); runChecks(true); return;
+    }
     if (key === 'tee') { P().shapes.forEach(function (x) { if (ids[x.id]) { x.teeOk = true; n++; } }); save(); draw(); T.st.checks = (T.st.checks || []).filter(function (c) { return c.k !== 'tee'; }); toast('Accepted ' + n + ' tee boxes as drawn. Claude Code lines them up in the terrain alignment check.'); side(); return; }
     if (key === 'draft') { P().shapes.forEach(function (x) { if (x.draft) { delete x.draft; n++; } }); }
     else if (key === 'tiny' || key === 'few') { const before = P().shapes.length; P().shapes = P().shapes.filter(function (x) { return !ids[x.id]; }); n = before - P().shapes.length; }
