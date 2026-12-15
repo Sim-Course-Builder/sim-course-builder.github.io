@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.3.15'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.3.16'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 10;
@@ -1825,7 +1825,7 @@
       const changes = (S.bundle && S.bundle.changes) || [];
       await writeInbox('PLAYBOOK UPDATED ' + (oldVer || '?') + ' -> ' + newVer,
         'The Course Builder app replaced COURSE_BUILD_PLAYBOOK.md with version ' + newVer + ' and rewrote playbook\\: 00_START_HERE.md (the core rules), steps\\INDEX.md and one short card per app step in steps\\, and 99_REFERENCE.md (the full playbook). From now on read only 00_START_HERE.md and the card for the step you are on; open 99_REFERENCE.md only when a card points there or a step fails twice.' + (backupAt ? ' The old copy is backed up at ' + backupAt + '.' : '') + tkNote +
-        '\nIn CLAUDE.md: replace any golden rules copied from the playbook with one line, "Every session read playbook\\00_START_HERE.md, then the card for the current step (playbook\\steps\\INDEX.md)", and keep my own rules and the Course Builder app rules. Then tell me in the outbox what changed for the step I\'m on.' +
+        '\nIn CLAUDE.md: replace any golden rules copied from the playbook with one line, "Every session read playbook\\00_START_HERE.md, then the card for the current step (playbook\\steps\\INDEX.md)", and keep my own rules and the Course Builder app rules. Then write what changed for the step I\'m on in HELPER_OUTBOX.md only, not in your own chat window.' +
         (changes.length ? '\nWhat changed:\n' + changes.map(function (x) { return '- ' + x; }).join('\n') : ''));
       S.coursePbVersion = newVer;
       S.pendingUpdate = null;

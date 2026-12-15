@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.15",
+  "app_version": "1.3.16",
   "playbook_version": "2026-12-15d",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
   "playbook_md5": "67e4152d7f9b26abaed4a919f7df7adf",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.16: Claude Code keeps its own chat window quiet (one short line at most) and puts its updates in the app instead.",
     "Playbook 2026-12-15d: Claude Code stops wrongly saying Blender (or another program) isn't installed. It checks a saved list of program locations and searches properly first, then saves what it finds for every later build on that PC.",
     "App 1.3.15 and playbook 2026-12-15c: in Fast mode Claude Code watches for the result of your own steps (new photos, the .blend back from SVG Jobs, your Tracer send) and carries on by itself, so I did this is only needed for steps that leave nothing to see, like a look in GSPro.",
     "App 1.3.14: clicked I did this by mistake? Your own steps now have Undo: not done yet, which tells Claude Code the step isn't done.",
