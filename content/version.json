@@ -1,11 +1,13 @@
 {
-  "app_version": "1.3.18",
-  "playbook_version": "2026-12-15f",
+  "app_version": "1.3.20",
+  "playbook_version": "2026-12-15g",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
-  "playbook_md5": "b1c4a3b18c6ef91a527384ecaa3f759e",
+  "playbook_md5": "eb0610abf7528b5d2fffc6e96cea775b",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.20: when Claude Code offers to do part of your step for you (like unpacking the base Unity project), the step shows a Yes, do it for me button.",
+    "App 1.3.19 and playbook 2026-12-15g: the public photo search takes about 10 minutes (three helpers in parallel), not 40.",
     "App 1.3.18: the photo search shows on your dashboard while it runs, as a background job on the photo step.",
     "App 1.3.17 and playbook 2026-12-15f: as soon as a build starts, a helper agent collects public reference pictures of the course (club website, scorecard, reviews, flyover links), sorts them by hole and tells you which holes still need your pictures.",
     "Playbook 2026-12-15e: Claude Code finds your flyover screenshots in the Windows screenshot folders by itself, shows you the list and copies them into reference_photos.",

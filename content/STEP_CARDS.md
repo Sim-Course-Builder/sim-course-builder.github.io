@@ -82,7 +82,7 @@ These are the only rules you carry all the time. Everything else lives in the st
 **How:**
 1. Real course: screenshots from flyover videos (Windows + Print Screen), photos and the scorecard, into reference_photos.
 2. Designed course: Claude Code collects reference photos of the place instead (public-domain sources first).
-3. Claude Code: a helper agent starts at the very beginning of the build and collects public reference pictures of the course (club website and gallery, scorecard, reviews and news photos, flyover video links) into reference_photos\web\ with SOURCES.md, sorted by hole. Reference only, never inside the build, no photos of people. It reports which holes still have no pictures.
+3. Claude Code: up to three helper agents start at the very beginning of the build, in parallel and time-boxed to 10 minutes, and collect public reference pictures of the course (club website and gallery, scorecard, reviews and news photos, flyover video links) into reference_photos\web\ with SOURCES.md, sorted by hole. Reference only, never inside the build, no photos of people. It reports which holes still have no pictures.
 
 **Done when:** Photos are in reference_photos.
 

@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-15f** · Dec 15, 2026
+**Version 2026-12-15g** · Dec 15, 2026
 
 > **Read this first**
 >
@@ -2207,6 +2207,9 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - What not to flag: the editor's lighting or sky (judge those in GSPro), distant low detail, and a blocked camera (report it once as "camera blocked").
 
 ## What changed in this version
+
+**2026-12-15g**
+- The public photo search is time-boxed to 10 minutes, with up to three helper agents in parallel, then one review of which holes still need pictures.
 
 **2026-12-15f**
 - Phase 0 photos: a helper agent starts at the very beginning of the build and collects public reference pictures of the course (club website, scorecard, reviews, news photos, flyover links) into reference_photos\web with their sources, sorted by hole, and reports which holes still need your pictures.
