@@ -234,6 +234,7 @@
       'For anything I must act on (my step, a review, a long report) a fresh helper agent writes waiting.helper (means, steps, watch_out, recommend), as BUILD_STATUS_FORMAT.md says. On "DASHBOARD: ASK" a helper agent answers in helper_answers without stopping your main work.',
       'Fix rounds: after fixing what I asked for, show a "What I fixed" review (each request next to the change, before/after close-ups of only those spots). Looks right locks those fixes: never redo them or shrink an edge I\'ve seen unless I ask. Read all new inbox items together and merge add-ons. Never trace green, tee, bunker, fairway or water edges yourself over shapes I approved.',
       'On "DASHBOARD: REDO": back up, work out which later steps depend on it and ask me in the app with your plan first. On "DASHBOARD: PAUSE": finish only the current task, save (never GreenKeeper), back up, update HANDOFF.md, set state "paused" with paused_note, and check the inbox only every 5 minutes until "DASHBOARD: RESUME".',
+      (v.speed === 'careful' ? 'Careful mode: stop for my OK after each step with its review pictures, as the step cards say. Set build_speed to "careful" in BUILD_STATUS.json.' : FAST_MODE_TEXT + ' Set build_speed to "fast" in BUILD_STATUS.json.'),
       'When my app puts a newer playbook in this folder it sends a "PLAYBOOK UPDATED" item: re-read 00_START_HERE.md and tell me what changed for my step. Phase 12 is only if I work on 2 computers: ask me when Phase 11 is done.'
     ];
     const head = (v.kind === 'improve' ? 'I\'ve already built a GSPro course called ' + v.course + ' at ' + v.city + ' with the OPCD V4 toolset, and I want you to review it and help me improve it.' : v.kind === 'continue' ? 'I\'m part way through building a GSPro course called ' + v.course + ' at ' + v.city + ' with the OPCD V4 toolset, and I want to pick up where I left off' + (v.phase !== '' && v.phase != null ? ' (Phase ' + v.phase + ')' : '') + '.' : 'I\'m building a GSPro course called ' + v.course + ' at ' + v.city + ' using the OPCD V4 toolset.') + ' The playbook in this folder is our step-by-step plan, split for you into playbook\\: short core rules plus one card per step. I\'m using the GSPro Course Builder app instead of a separate helper chat, so I talk to you here and through the app. Where the playbook says "your helper", that is you and your review agents.';
@@ -583,6 +584,8 @@
     return out.join('\n').replace(/\n{3,}/g, '\n\n');
   }
 
+  // 1.3.5: Fast mode (default for new courses)
+  const FAST_MODE_TEXT = 'Fast mode (core rule 26): keep working on your own and only stop for me for: (1) my own steps (cards marked You); (2) the shape approval at the end of Phase 3; (3) the FBX export, Unity import or build, Arborist write and GSPro OKs; (4) passwords, money, downloads or installs; (5) removing a tee box that is on the aerial, or leaving out something the aerial shows; (6) an item that failed twice. Everything else: a different agent checks each step (PASS / PASS WITH GAPS / FAIL) and you go straight on without waiting for me. For any other question take your recommended answer, write it in DECISIONS.md and go on. Keep each step\'s review pictures, and when a phase is done show ONE phase review (waiting, title "Phase N review") with the pictures, the checks, and every answer you assumed, so I can approve the whole phase or ask for changes. Anything I already approved stays locked: never rebuild it unless I ask.';
   // 1.1.76: split the playbook into small files so Claude Code reads only what it needs
   // 1.3.4: core rules + one card per app step (content/STEP_CARDS.md); the full playbook is the reference
   function parseCards(text) {
@@ -643,7 +646,7 @@
   }
   const api = {
     esc: esc, slug: slug, safeFolderName: safeFolderName,
-    playbookVersion: playbookVersion, compareVersions: compareVersions, splitPlaybook: splitPlaybook, parseCards: parseCards, cardIndex: cardIndex,
+    playbookVersion: playbookVersion, compareVersions: compareVersions, FAST_MODE_TEXT: FAST_MODE_TEXT, splitPlaybook: splitPlaybook, parseCards: parseCards, cardIndex: cardIndex,
     inline: inline, renderMarkdown: renderMarkdown,
     splitPhases: splitPhases, videoLinks: videoLinks, installsFromPlaybook: installsFromPlaybook,
     codeBlockAfter: codeBlockAfter, starterMessage: starterMessage, helperMessage: helperMessage, folderBuildMessage: folderBuildMessage,

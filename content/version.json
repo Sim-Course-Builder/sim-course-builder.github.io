@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.4",
-  "playbook_version": "2026-12-14g",
+  "app_version": "1.3.5",
+  "playbook_version": "2026-12-15a",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
-  "playbook_md5": "132d1bc1a4f6a235b6d4b2b5d67cfe86",
+  "playbook_md5": "753b9868a0a6cc1b989dd26e003a9323",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.5: Fast mode. Claude Code keeps working on its own and only stops for your own steps, the shape approval, export / Unity / Arborist / GSPro OKs, passwords, money and downloads. You get one review at the end of each phase instead of one per step. Pick Fast or Careful on the dashboard (All phases box) or the Start page.",
     "App 1.3.4 and playbook 2026-12-14g: a slim playbook for Claude Code. It now reads about 25 short core rules plus the card for the step it's on (one card per app step), instead of the whole playbook, so it starts faster and follows the rules more reliably. Nothing was removed: the full playbook stays as its reference. Press Update now on your course to get it.",
     "Playbook 2026-12-14f: tougher checks. Every finished piece gets a PASS / PASS WITH GAPS / FAIL verdict, a fresh unsteered look review and a cart-safety review before you play each version, one change per rebuild, and a new Build check list with real limits (tee spots, pins, out of bounds, penalty areas, cart paths that join up, bridge decks, ramps and rails).",
     "Playbook 2026-12-14e: golden rule 67, locked recipes. Once you approve the first rock wall (or boulder group, fence, bridge), every later one is made from that same recipe with new numbers, so they all get the approved look. Rock walls follow the lidar, have no gaps or floating stones and stay natural tan and grey.",

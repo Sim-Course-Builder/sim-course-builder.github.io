@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.3.4'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.3.5'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 10;
@@ -71,7 +71,7 @@
     installs: [],
     courses: [],
     current: null,          // course object
-    draft: { name: '', city: '', folderPath: '', pickedName: '', kind: 'new', phase: '', helperChat: false },
+    draft: { name: '', city: '', folderPath: '', pickedName: '', kind: 'new', phase: '', helperChat: false, speed: 'fast' },
     pickedHandle: null,
     setupLog: [],
     setupDone: false,
@@ -361,7 +361,7 @@
     const folderPath = d.folderPath || ('C:\\OPCD Projects\\' + folderName);
     const kind = d.kind || 'new';
     const phObj = S.phases.find(function (x) { return String(x.num) === String(d.phase); });
-    const v = { course: d.name.trim() || '[COURSE]', city: d.city.trim() || '[CITY, STATE/COUNTRY]', folder: folderPath, kind: kind, phase: kind === 'continue' ? (d.phase || '') : '', phaseName: phObj ? phObj.name : '', helper: !!d.helperChat };
+    const v = { course: d.name.trim() || '[COURSE]', city: d.city.trim() || '[CITY, STATE/COUNTRY]', folder: folderPath, kind: kind, phase: kind === 'continue' ? (d.phase || '') : '', phaseName: phObj ? phObj.name : '', helper: !!d.helperChat, speed: d.speed || 'fast' };
     const ready = d.name.trim() && d.city.trim();
     const done = S.installs.filter(function (x, i) { return ticks[i]; }).length;
     const starter = CB.starterMessage(S.pb, v);
@@ -412,6 +412,8 @@
       '<label class="field"><span>Full path of the course folder (as File Explorer shows it)</span><input type="text" data-bind="folderPath" value="' + esc(folderPath) + '"></label>' +
       '<p class="mute small" style="margin:0">Keep it on the PC\'s internal drive. You don\'t need to make any folders yourself: step 3 shows how. To use a folder that already exists: open it in File Explorer, click the address bar at the top, press Ctrl+C and paste it here.</p>' +
       '<p class="soft small" style="margin:0">Before you start, check the <a href="' + OPCD_IN_PROGRESS + '" target="_blank" rel="noopener">Course In Progress List</a> that nobody else is already building this course, and add yours to it. OPCD\'s full video list is the <a href="' + OPCD_NONE_TO_DONE + '" target="_blank" rel="noopener">None To Done checklist</a>; the playbook follows it.</p>' +
+      '<div class="row" style="max-width:760px;flex-wrap:wrap;gap:12px"><span><b>Build speed:</b></span><label class="radio"><input type="radio" name="spd" value="fast" data-act="draftSpeed"' + ((d.speed || 'fast') === 'fast' ? ' checked' : '') + '><span><b>Fast</b> (recommended): Claude Code only stops for the few things that need you, and you review each phase at the end.</span></label>' +
+      '<label class="radio"><input type="radio" name="spd" value="careful" data-act="draftSpeed"' + (d.speed === 'careful' ? ' checked' : '') + '><span><b>Careful</b>: it stops for your OK after every step.</span></label></div>' +
       '<label class="check" style="max-width:760px"><input type="checkbox" data-act="helperChat"' + (d.helperChat ? ' checked' : '') + '><span class="n"><b>I also want a separate helper chat</b> (optional, not needed). Claude Code already checks its own work with review agents and talks to you through this app. Tick this only if you want a second Claude chat as well; Claude Code then gives you the message for it.</span></label></section>';
     // 3 setup
     h += '<section class="panel"><h2>3 · Set up the course folder</h2>' +
@@ -604,7 +606,7 @@
     }).join('');
     const total = (S.phases.length || PHASE_COUNT) - optLeft;
     h += '<section class="panel" id="phases"><div class="row between"><h2>All phases</h2><span class="mute small">' + doneCount + ' of ' + total + ' done · tap a phase to see its steps</span></div>' +
-      '<div class="progress"><div style="width:' + Math.round(doneCount / total * 100) + '%"></div></div><div class="phases">' + cards + '</div></section>';
+      speedCard() + '<div class="progress"><div style="width:' + Math.round(doneCount / total * 100) + '%"></div></div><div class="phases">' + cards + '</div></section>';
     // columns
     h += '<div class="cols"><div class="main">' + phasePanel() + '</div><aside class="side">' + messagePanel() + reportsPanel() + helperPanel() + checksPanel() + '</aside></div>';
     return h;
@@ -620,6 +622,24 @@
   function treeMode() {
     const ch = ls.get('choices:' + (S.current ? S.current.id : '-'), {});
     return ch.treeMode || (S.status && S.status.tree_mode) || null;
+  }
+  // 1.3.5: build speed. Fast: Claude Code stops only for the short list and shows one review per phase.
+  const SPEEDS = {
+    fast: ['Fast (recommended)', 'Claude Code keeps going on its own and only stops for your own steps, the shape approval, export / Unity / Arborist / GSPro OKs, passwords, money and downloads. You get one review at the end of each phase.'],
+    careful: ['Careful', 'Claude Code stops for your OK after each step with pictures. Slower, but you see everything as it happens.']
+  };
+  function buildSpeed() {
+    const ch = ls.get('choices:' + (S.current ? S.current.id : '-'), {});
+    return ch.speed || (S.status && S.status.build_speed) || '';
+  }
+  function speedCard() {
+    const m = buildSpeed();
+    if (m && SPEEDS[m]) {
+      return '<div class="choice chosen"><div class="msg"><div class="kicker">Build speed</div><div class="title">' + esc(SPEEDS[m][0].replace(' (recommended)', '')) + '</div><div class="soft small">' + esc(SPEEDS[m][1]) + '</div></div>' +
+        '<button type="button" class="btn sm" data-act="setSpeed" data-m="' + (m === 'fast' ? 'careful' : 'fast') + '">Switch to ' + (m === 'fast' ? 'Careful' : 'Fast') + '</button></div>';
+    }
+    return '<div class="choice"><div class="msg"><div class="kicker">Build speed</div><div class="title">How should Claude Code work?</div><div class="soft small">You can switch any time. Claude Code is told your choice.</div></div>' +
+      '<div class="choices">' + Object.keys(SPEEDS).map(function (k) { return '<button type="button" class="opt" data-act="setSpeed" data-m="' + k + '"><b>' + esc(SPEEDS[k][0]) + '</b><span>' + esc(SPEEDS[k][1]) + '</span></button>'; }).join('') + '</div></div>';
   }
   function modeCard(pk) {
     if (pk === 3) return traceCard();
@@ -1636,7 +1656,8 @@
       const cDir = await courseDir(course, true);
       log(true, mode === 'course' ? 'Using the course folder you picked: ' + picked.name : 'Course folder ready: ' + picked.name + '\\' + folderName);
       const phObj = S.phases.find(function (x) { return String(x.num) === String(d.phase); });
-      const v = { course: name, city: city, folder: course.folderPath, kind: kind, phase: kind === 'continue' ? (d.phase || '') : '', phaseName: phObj ? phObj.name : '', helper: !!d.helperChat };
+      const v = { course: name, city: city, folder: course.folderPath, kind: kind, phase: kind === 'continue' ? (d.phase || '') : '', phaseName: phObj ? phObj.name : '', helper: !!d.helperChat, speed: d.speed || 'fast' };
+      try { const ck = 'choices:' + course.id; const ch0 = ls.get(ck, {}); if (!ch0.speed) { ch0.speed = v.speed; ls.set(ck, ch0); } } catch (e) {}
       const task = CB.startTask(v);
       // playbook
       if (await exists(cDir, 'COURSE_BUILD_PLAYBOOK.md')) log(true, 'COURSE_BUILD_PLAYBOOK.md already there (kept; the app offers updates)');
@@ -1874,6 +1895,19 @@
       render();
     },
     openView: function (el) { setView(el.dataset.v); },
+    setSpeed: async function (el) {
+      const m = el.dataset.m;
+      const key = 'choices:' + (S.current ? S.current.id : '-');
+      const ch = ls.get(key, {});
+      const body = m === 'fast' ? CB.FAST_MODE_TEXT + ' Set build_speed to "fast" in BUILD_STATUS.json.' :
+        'From my dashboard: switch to Careful mode. Stop for my OK after each step with its review pictures, as the step cards say. Set build_speed to "careful" in BUILD_STATUS.json.';
+      try {
+        const n = await writeInbox('CHOICE: Build speed - ' + (m === 'fast' ? 'Fast' : 'Careful'), body);
+        ch.speed = m; ls.set(key, ch);
+        toast(S.current.demo ? 'Sample: nothing was sent.' : 'Sent to Claude Code (inbox item ' + n + ').');
+      } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+      render();
+    },
     setTrace: async function (el) {
       const m = el.dataset.m;
       const key = 'choices:' + (S.current ? S.current.id : '-');
@@ -2228,6 +2262,7 @@
     else if (el.dataset.act === 'appApprovals') actions.appApprovals(el);
     else if (el.dataset.act === 'helperToggle') actions.helperToggle(el);
     else if (el.dataset.act === 'helperChat') { S.draft.helperChat = el.checked; render(); }
+    else if (el.dataset.act === 'draftSpeed') { S.draft.speed = el.value; render(); }
     else if (el.dataset.act === 'autoUpdate') { actions.mode({ value: el.checked ? 'auto' : 'ask' }); render(); }
     else if (el.id === 'attachFile') { addPictures(Array.from(el.files || [])); el.value = ''; }
   });

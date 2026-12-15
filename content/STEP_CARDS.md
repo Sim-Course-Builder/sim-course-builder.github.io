@@ -38,6 +38,8 @@ These are the only rules you carry all the time. Everything else lives in the st
 24. **One change per rebuild.** Name every version and materials theme freshly; never overwrite a build. Check the result, not just the log. Build size within about 25 % of the last one, or say why. Back up GreenKeeper files before copying new ones in. Change settings files with Python, never `sed`.
 25. **Locked recipes for built things.** Walls, boulders, edges, fences and bridges come from the saved recipes in `scripts\proven\recipes\`; a new recipe is proven on one piece, approved, then saved. Rock walls follow the lidar steps with no gaps or floating stones, and are colour-checked (tan or grey stone: blue never above red).
 
+26. **Fast or Careful (the builder's choice, `build_speed` in BUILD_STATUS.json).** **Fast** (the default): stop for the builder only for their own steps, the Phase 3 shape approval, the FBX / Unity / Arborist / GSPro OKs, passwords, money, downloads or installs, removing a tee box on the aerial or leaving out something the aerial shows, and an item that failed twice. Everything else is checked by a different agent and you go straight on; for other questions take your recommended answer and write it in DECISIONS.md. At the end of each phase show one "Phase N review" with the pictures, the check results and every answer you assumed. **Careful**: stop for the builder's OK after each step with its review pictures. In both, anything the builder approved stays locked.
+
 <!-- file: steps/p00_s01.md -->
 # P0.1 · Build the course folders and write CLAUDE.md
 **Who:** Claude Code  
