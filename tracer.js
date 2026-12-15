@@ -878,6 +878,25 @@
   }
   function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
   function fileBase() { return (P().name || 'course').replace(/[^\w-]+/g, '_'); }
+  // 1.3.33: send the hero features on their own, so a helper can start preparing them while the rest of the build carries on
+  async function sendFeatures() {
+    const api = T.api, c = api.S.current, feats = P().shapes.filter(isF);
+    if (!feats.length) return;
+    if (!c || c.demo) { download(fileBase() + '_features.json', JSON.stringify(featuresJson(), null, 2), 'application/json'); toast('No course folder open: downloaded the features file instead.'); return; }
+    try {
+      if (await api.permOf(c.handle, true) !== 'granted') throw new Error('folder access was not allowed');
+      const cDir = await api.courseDir(c, false);
+      const rel = 'tracer/' + fileBase() + '_features.json';
+      await api.writeFile(cDir, rel, new Blob([JSON.stringify(featuresJson(), null, 2)], { type: 'application/json' }));
+      await api.writeFile(cDir, 'tracer/' + fileBase() + '_tracer.json', new Blob([JSON.stringify(P())], { type: 'application/json' }));
+      const first = !T.st.featSentAt;
+      const n = await api.writeInbox('HERO FEATURES FROM THE TRACER' + (first ? '' : ' (updated)'),
+        'From my dashboard: I marked ' + feats.length + ' hero feature' + (feats.length === 1 ? '' : 's') + ' in the Tracer: ' + feats.map(function (f) { return (f.name || f.fkind) + ' (' + f.fkind + ', ' + (f.photos || []).length + ' photos)'; }).join(', ') + '. Details, exact positions and photos: ' + rel + ' and tracer/features/.\n' +
+        'Start now, in the background, without waiting for Phase 4 and without slowing the main build: one helper agent per feature (at most 3 at a time). Each one gathers references (my photos, reference_photos, the aerial, USGS lidar heights at the spot), writes the measurements, and makes a first build of the feature in its own test scene or .blend (never in the course file), checked against the photos, by the hero method and the locked recipes. Show it on my dashboard as prepared-ahead work on the Phase 4 step ("prep": "working", then "ready" with a prep_note). In Phase 4 the main build places the approved pieces. Ask me only for photos or answers you can\'t find.' + (first ? '' : ' This is an update: keep what you have, and only redo the features I changed or added.'));
+      T.st.featSentAt = Date.now(); side();
+      toast('Sent to Claude Code (inbox item ' + n + '). A helper starts on your hero features now.');
+    } catch (e) { toast('Could not send: ' + e.message); }
+  }
   async function saveToCourse(send) {
     const api = T.api, c = api.S.current;
     if (!c || c.demo) { download(fileBase() + '_traced.svg', exportSvg(false), 'image/svg+xml'); download(fileBase() + '_tracer.json', JSON.stringify(P()), 'application/json'); toast('No course folder open: downloaded the SVG and project instead.'); return; }
@@ -967,7 +986,9 @@
     const feats = P().shapes.filter(isF);
     h += '<section class="tr-card"><h3>Hero features ' + (feats.length ? '<span class="mute">(' + feats.length + ')</span>' : '') + '</h3><div class="small mute">Mark every bridge, wall, building, waterfall and other built thing you want made well, with photos. Claude Code uses them for the hero builds. They don\'t go into the SVG Jobs file.</div>' +
       '<div class="tr-fkinds">' + FKINDS.map(function (x) { return '<button type="button" class="tr-surf' + (T.st.tool === 'feature' && T.st.fkind === x[0] ? ' on' : '') + '" data-tr="fkind" data-k="' + x[0] + '"><i style="background:' + FCOL + '"></i>' + x[0] + '</button>'; }).join('') + '</div>' +
-      (feats.length ? '<div class="tr-flist">' + feats.map(function (f) { return '<div class="tr-frow' + (f.id === T.st.sel ? ' on' : '') + '"><span class="small">★ ' + esc(f.name || f.fkind) + ' <span class="mute">' + (f.photos || []).length + ' photo' + ((f.photos || []).length === 1 ? '' : 's') + '</span></span><button type="button" class="btn small-btn" data-tr="goF" data-id="' + f.id + '">Go</button></div>'; }).join('') + '</div>' : '') + '</section>';
+      (feats.length ? '<div class="tr-flist">' + feats.map(function (f) { return '<div class="tr-frow' + (f.id === T.st.sel ? ' on' : '') + '"><span class="small">★ ' + esc(f.name || f.fkind) + ' <span class="mute">' + (f.photos || []).length + ' photo' + ((f.photos || []).length === 1 ? '' : 's') + '</span></span><button type="button" class="btn small-btn" data-tr="goF" data-id="' + f.id + '">Go</button></div>'; }).join('') + '</div>' +
+        '<div class="row"><button type="button" class="btn small-btn primary" data-tr="sendFeat">' + (T.st.featSentAt ? 'Send changes to Claude Code' : 'Start these now') + '</button></div>' +
+        '<div class="small mute">' + (T.st.featSentAt ? 'Sent: a helper is preparing them in the background.' : 'A helper agent starts preparing them in the background straight away (photos, measurements, a test build of each), while the rest of the build carries on. You don\'t have to wait for Phase 4.') + '</div>' : '') + '</section>';
     const dr = P().shapes.filter(function (x) { return x.draft; }).length;
     h += '<section class="tr-card"><h3>Starting shapes</h3><div class="row"><button type="button" class="btn small-btn" data-tr="osm" title="Free: the greens, tees, fairways, bunkers, water and paths volunteers mapped on OpenStreetMap">Pull map shapes</button>' +
       (dr ? '<button type="button" class="btn small-btn" data-tr="nextDraft">Next draft (N)</button><button type="button" class="btn small-btn" data-tr="keepAll">Keep all ' + dr + '</button><button type="button" class="btn small-btn" data-tr="delDrafts">Delete all drafts</button>' : '') +
@@ -1054,6 +1075,7 @@
     else if (a === 'teeRetry') { const tees = P().shapes.filter(function (x) { return x.surface === 'Tee' && x.kind !== 'path'; }); T.st.checks = (T.st.checks || []).filter(function (c) { return c.k !== 'tee'; }); T.st.teeNote = 'Checking ' + tees.length + ' tee boxes against the lidar…'; side(); teeCheck(tees); }
     else if (a === 'goG') { T.st.curGroup = b.dataset.k; goGroup(b.dataset.k); }
     else if (a === 'send') saveToCourse(true);
+    else if (a === 'sendFeat') sendFeatures();
     else if (a === 'save') saveToCourse(false);
     else if (a === 'dlSvg') download(fileBase() + '_traced.svg', exportSvg(false), 'image/svg+xml');
     else if (a === 'dlProj') download(fileBase() + '_tracer.json', JSON.stringify(P()), 'application/json');
