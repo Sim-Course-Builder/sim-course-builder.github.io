@@ -186,8 +186,11 @@
     T.st = { proj: proj || blankProject(), tool: 'select', surface: 'Green', fkind: 'Bridge', sel: null, selPt: -1, draft: null, undo: [], redo: [], vb: null, mapOn: true, checks: null, showChecks: false };
     if (!T.st.proj.name && c && c.name) T.st.proj.name = c.name;
     build(); host.appendChild(T.root);
+    // 1.3.34: a Check you already ran stays (and keeps itself up to date) after a reload
+    if (T.st.proj.checkedAt) { T.st.checks = (T.st.proj.teeChecks || []).slice(); T.st.teeNote = T.st.proj.teeNote || ''; T.st.showChecks = true; }
     if (T.st.proj.square) { setupSvg(); fit(); } else showStart();
     side();
+    if (T.st.proj.checkedAt && T.st.proj.square) setTimeout(function () { runChecks(true); }, 0);
   }
   function build() {
     const r = document.createElement('div');
@@ -437,7 +440,7 @@
   function onUp() {
     const d = T.drag; T.drag = null; if (!d) return;
     if (d.kind === 'pan' && d.click && !d.moved && T.st.sel) { T.st.sel = null; T.st.selPt = -1; draw(); side(); return; }
-    if ((d.kind === 'pt' || d.kind === 'shape')) { if (d.moved) { T.st.checks = null; save(); side(); } else T.st.undo.pop(); }
+    if ((d.kind === 'pt' || d.kind === 'shape')) { if (d.moved) { save(); side(); } else T.st.undo.pop(); }
   }
   function onDbl(e) {
     if (T.st.tool === 'draw' || T.st.tool === 'path' || T.st.tool === 'feature') { finishDraft(); return; }
@@ -483,7 +486,7 @@
     snapshot();
     const sharp = surf(d.surface)[3] === 'sharp';
     const sh = { id: uid(), surface: d.surface, kind: d.kind, pts: d.pts, corners: d.pts.map(function () { return sharp && d.kind !== 'path'; }), width: d.width };
-    P().shapes.push(sh); T.st.sel = sh.id; T.st.checks = null; save(); draw(); side();
+    P().shapes.push(sh); T.st.sel = sh.id; save(); draw(); side();
   }
 
   // ---------------- OpenStreetMap drafts ----------------
@@ -518,7 +521,7 @@
     const have = P().shapes.filter(function (x) { return !isF(x); }).map(function (x) { return { s: x.surface, c: centroid(outline(x)) }; });
     const keep = made.filter(function (m) { const cc = centroid(m.kind === 'path' ? m.pts : m.pts); return !have.some(function (h) { return h.s === m.surface && dist(h.c, cc) < 3; }); });
     P().shapes = P().shapes.concat(keep);
-    T.st.checks = null; save(); draw(); side();
+    save(); draw(); side();
     const cnt = {}; keep.forEach(function (m) { cnt[m.surface] = (cnt[m.surface] || 0) + 1; });
     status('OpenStreetMap: ' + keep.length + ' drafts (dashed): ' + Object.keys(cnt).map(function (k) { return k + ' ' + cnt[k]; }).join(', ') + '. Check each one against the map, fix it, then Keep. © OpenStreetMap contributors (ODbL).');
   }
@@ -612,7 +615,9 @@
     const first = groups()[0]; if (first) { T.st.curGroup = first.key; goGroup(first.key); } else side();
     // tees should be flat: look them up in the USGS lidar (US only)
     const tees = shapes.filter(function (x) { return x.surface === 'Tee' && x.kind !== 'path'; });
+    P().checkedAt = Date.now();
     if (tees.length) { T.st.teeNote = 'Checking ' + tees.length + ' tee boxes against the lidar…'; side(); await teeCheck(tees); }
+    P().teeNote = T.st.teeNote || ''; save(true);
   }
   async function teeCheck(tees) {
     const s = sq(), pts = [], owner = [];
@@ -635,6 +640,7 @@
         let maxSlope = 0; for (let a = 1; a < idx.length; a++) { const d = dist(pts[idx[0]], pts[idx[a]]); if (d > 1) maxSlope = Math.max(maxSlope, Math.abs(z[idx[a]] - z[idx[0]]) / d); }
         if (!t.teeOk && (maxSlope > 0.04 || drop > 0.6)) { flagged++; T.st.checks.push({ k: 'tee', lv: 'warn', text: 'Tee box slopes ' + (maxSlope * 100).toFixed(1) + '% (drops ' + drop.toFixed(2) + ' m) on the lidar: real tee pads are flat, so it may be off the pad. Move it onto the flat ground.', id: t.id }); }
       });
+      P().teeChecks = T.st.checks.filter(function (c) { return c.k === 'tee'; });
       T.st.teeNote = tees.length + ' tee boxes checked against the USGS lidar: ' + (flagged ? flagged + ' look off the flat pad.' : 'all flat.');
     } catch (e) { T.st.teeNote = 'Couldn\'t check the tees against the lidar (outside the US, or the USGS server is busy).'; }
     side();
@@ -744,7 +750,7 @@
       P().shapes.forEach(function (x) { if (ids[x.id]) { untangle(x); n++; } });
       save(); draw(); toast('Untangled ' + n + ' shape' + (n === 1 ? '' : 's') + '. Undo (Ctrl+Z) if any look wrong.'); runChecks(true); return;
     }
-    if (key === 'tee') { P().shapes.forEach(function (x) { if (ids[x.id]) { x.teeOk = true; n++; } }); save(); draw(); T.st.checks = (T.st.checks || []).filter(function (c) { return c.k !== 'tee'; }); toast('Accepted ' + n + ' tee boxes as drawn. Claude Code lines them up in the terrain alignment check.'); side(); return; }
+    if (key === 'tee') { P().shapes.forEach(function (x) { if (ids[x.id]) { x.teeOk = true; n++; } }); save(); draw(); T.st.checks = (T.st.checks || []).filter(function (c) { return c.k !== 'tee'; }); P().teeChecks = []; save(true); toast('Accepted ' + n + ' tee boxes as drawn. Claude Code lines them up in the terrain alignment check.'); side(); return; }
     if (key === 'draft') { P().shapes.forEach(function (x) { if (x.draft) { delete x.draft; n++; } }); }
     else if (key === 'tiny' || key === 'few') { const before = P().shapes.length; P().shapes = P().shapes.filter(function (x) { return !ids[x.id]; }); n = before - P().shapes.length; }
     else if (key === 'edge' || key === 'outside') {
@@ -847,7 +853,7 @@
     });
     document.body.removeChild(tmp);
     if (!shapes.length) { toast('No OPCD-coloured shapes found in that SVG.'); return; }
-    snapshot(); P().shapes = P().shapes.concat(shapes); T.st.checks = null; save(); draw(); side();
+    snapshot(); P().shapes = P().shapes.concat(shapes); save(); draw(); side();
     status('Imported ' + shapes.length + ' shapes from ' + file.name + '. Each one is now an editable smooth curve.');
   }
   function exportSvg(withImagery) {
@@ -1046,7 +1052,7 @@
     const min = sh.kind === 'path' ? 2 : 3;
     if (T.st.selPt >= 0 && sh.pts.length > min) { sh.pts.splice(T.st.selPt, 1); if (sh.corners) sh.corners.splice(T.st.selPt, 1); T.st.selPt = -1; }
     else { P().shapes = P().shapes.filter(function (x) { return x !== sh; }); T.st.sel = null; T.st.selPt = -1; }
-    T.st.checks = null; save(); draw(); side();
+    save(); draw(); side();
   }
   function onClick(e) {
     const b = e.target.closest('[data-tr]'); if (!b) return;
