@@ -361,6 +361,12 @@
         g.appendChild(e);
       });
     });
+    (P().holes || []).forEach(function (h) {
+      if (h.pts.length < 1) return;
+      if (h.pts.length > 1) g.appendChild(el('path', { d: 'M' + h.pts.map(function (q) { return q[0] + ',' + q[1]; }).join(' L'), fill: 'none', stroke: '#ffffff', 'stroke-width': 1.2, 'stroke-opacity': 0.7, 'stroke-dasharray': '2 5', 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }));
+      const c = h.pts[0], tx = el('text', { x: c[0], y: c[1], 'font-size': pxToM(15), fill: '#ffe680', stroke: '#000', 'stroke-width': pxToM(3), 'paint-order': 'stroke', 'pointer-events': 'none', 'font-weight': 800, 'text-anchor': 'middle' });
+      tx.textContent = String(h.ref); g.appendChild(tx);
+    });
     P().shapes.filter(isF).forEach(function (f) {
       const sel1 = f.id === sel, lab = (f.name || f.fkind || 'Feature');
       let e;
@@ -514,17 +520,40 @@
       }
     }
     if (!js) { status('OpenStreetMap didn\'t answer (' + lastErr + '). Its servers are busy: try Pull map shapes again in a few minutes, or keep tracing by hand.'); return; }
+    const holes = osmHoles(js);
+    if (holes.length) { P().holes = holes; }
     const made = osmToShapes(js);
+    if (!made.length && holes.length) { assignHoles(); save(); draw(); side(); status('OpenStreetMap: ' + holes.length + ' hole lines (hole numbers) added. No new shapes.'); return; }
     if (!made.length) { status('OpenStreetMap has no golf shapes inside this square. Trace it by hand (or with Claude Code\'s help).'); return; }
     snapshot();
     // skip anything already drawn in the same place
     const have = P().shapes.filter(function (x) { return !isF(x); }).map(function (x) { return { s: x.surface, c: centroid(outline(x)) }; });
     const keep = made.filter(function (m) { const cc = centroid(m.kind === 'path' ? m.pts : m.pts); return !have.some(function (h) { return h.s === m.surface && dist(h.c, cc) < 3; }); });
     P().shapes = P().shapes.concat(keep);
+    assignHoles();
     save(); draw(); side();
     const cnt = {}; keep.forEach(function (m) { cnt[m.surface] = (cnt[m.surface] || 0) + 1; });
-    status('OpenStreetMap: ' + keep.length + ' drafts (dashed): ' + Object.keys(cnt).map(function (k) { return k + ' ' + cnt[k]; }).join(', ') + '. Check each one against the map, fix it, then Keep. © OpenStreetMap contributors (ODbL).');
+    status('OpenStreetMap: ' + keep.length + ' drafts (dashed): ' + Object.keys(cnt).map(function (k) { return k + ' ' + cnt[k]; }).join(', ') + '. Check each one against the map, fix it, then Keep.' + (holes.length ? ' Hole numbers: ' + holes.length + ' holes, put on every shape automatically.' : ' OpenStreetMap has no hole numbers for this course: Claude Code numbers them from the scorecard.') + ' © OpenStreetMap contributors (ODbL).');
   }
+  // 1.3.39: hole numbers. OpenStreetMap hole lines (golf=hole, tee to green, ref = hole number) put a hole on every shape
+  function osmHoles(js) {
+    const out = [];
+    (js.elements || []).forEach(function (e) {
+      const t = e.tags || {};
+      if (t.golf !== 'hole' || e.type !== 'way' || !e.geometry || !/^\d+$/.test(t.ref || '')) return;
+      out.push({ ref: +t.ref, par: t.par ? +t.par : null, hcp: t.handicap ? +t.handicap : null, name: t.name || '', pts: e.geometry.map(function (p) { return llToXY(p.lat, p.lon); }) });
+    });
+    return out.sort(function (a, b) { return a.ref - b.ref; });
+  }
+  function segDist(p, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy; let u = l ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l : 0; u = Math.max(0, Math.min(1, u)); return Math.hypot(p[0] - a[0] - u * dx, p[1] - a[1] - u * dy); }
+  function holeOf(sh) {
+    const hs = P().holes; if (!hs || !hs.length) return null;
+    const o = outline(sh); if (!o.length) return null;
+    const c = centroid(o); let best = null, bd = 1e9;
+    hs.forEach(function (h) { for (let i = 0; i < h.pts.length - 1; i++) { const d = segDist(c, h.pts[i], h.pts[i + 1]); if (d < bd) { bd = d; best = h.ref; } } if (h.pts.length === 1) { const d = dist(c, h.pts[0]); if (d < bd) { bd = d; best = h.ref; } } });
+    return bd <= 70 ? best : null;   // farther than 70 m from every hole line: leave it for Claude Code
+  }
+  function assignHoles() { if (!P().holes || !P().holes.length) return; P().shapes.forEach(function (sh) { if (!isF(sh)) sh.hole = holeOf(sh); }); }
   function centroid(p) { let x = 0, y = 0; p.forEach(function (q) { x += q[0]; y += q[1]; }); return [x / (p.length || 1), y / (p.length || 1)]; }
   function osmToShapes(js) {
     const s = sq(), out = [];
@@ -875,7 +904,7 @@
       list.forEach(function (sh) {
         const p = sh.kind === 'path' ? pathOutline(sh) : flatten(sh, 0.025);
         if (p.length < 3) return;
-        lines.push('<path id="' + esc(sh.id) + '" style="fill:' + colorOf(name) + ';fill-opacity:1;stroke:none" d="M' + p.map(function (q) { return q[0].toFixed(3) + ',' + q[1].toFixed(3); }).join(' L') + ' Z"/>');
+        lines.push('<path id="' + esc(sh.id) + '"' + (sh.hole ? ' data-hole="' + sh.hole + '"' : '') + ' style="fill:' + colorOf(name) + ';fill-opacity:1;stroke:none" d="M' + p.map(function (q) { return q[0].toFixed(3) + ',' + q[1].toFixed(3); }).join(' L') + ' Z"/>');
       });
       lines.push('</g>');
     });
@@ -885,6 +914,8 @@
   function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
   function fileBase() { return (P().name || 'course').replace(/[^\w-]+/g, '_'); }
   // 1.3.33: send the hero features on their own, so a helper can start preparing them while the rest of the build carries on
+  // 1.3.39: remember (in the project) that the hero features were sent, and what was sent
+  function featSig() { return JSON.stringify(P().shapes.filter(isF).map(function (f) { return [f.id, f.name || '', f.fkind, (f.photos || []).length, (f.notes || '').length, JSON.stringify(f.pts || f.points || f.x || '')]; })); }
   async function sendFeatures() {
     const api = T.api, c = api.S.current, feats = P().shapes.filter(isF);
     if (!feats.length) return;
@@ -895,16 +926,17 @@
       const rel = 'tracer/' + fileBase() + '_features.json';
       await api.writeFile(cDir, rel, new Blob([JSON.stringify(featuresJson(), null, 2)], { type: 'application/json' }));
       await api.writeFile(cDir, 'tracer/' + fileBase() + '_tracer.json', new Blob([JSON.stringify(P())], { type: 'application/json' }));
-      const first = !T.st.featSentAt;
+      const first = !P().featSentAt;
       const n = await api.writeInbox('HERO FEATURES FROM THE TRACER' + (first ? '' : ' (updated)'),
         'From my dashboard: I marked ' + feats.length + ' hero feature' + (feats.length === 1 ? '' : 's') + ' in the Tracer: ' + feats.map(function (f) { return (f.name || f.fkind) + ' (' + f.fkind + ', ' + (f.photos || []).length + ' photos)'; }).join(', ') + '. Details, exact positions and photos: ' + rel + ' and tracer/features/.\n' +
         'Start now, in the background, without waiting for Phase 4 and without slowing the main build: one helper agent per feature (at most 3 at a time). Each one gathers references (my photos, reference_photos, the aerial, USGS lidar heights at the spot), writes the measurements, and makes a first build of the feature in its own test scene or .blend (never in the course file), checked against the photos, by the hero method and the locked recipes. Show it on my dashboard as prepared-ahead work on the Phase 4 step ("prep": "working", then "ready" with a prep_note). In Phase 4 the main build places the approved pieces. Ask me only for photos or answers you can\'t find.' + (first ? '' : ' This is an update: keep what you have, and only redo the features I changed or added.'));
-      T.st.featSentAt = Date.now(); side();
+      P().featSentAt = Date.now(); P().featSig = featSig(); save(true); side();
       toast('Sent to Claude Code (inbox item ' + n + '). A helper starts on your hero features now.');
     } catch (e) { toast('Could not send: ' + e.message); }
   }
   async function saveToCourse(send) {
     const api = T.api, c = api.S.current;
+    assignHoles();
     if (!c || c.demo) { download(fileBase() + '_traced.svg', exportSvg(false), 'image/svg+xml'); download(fileBase() + '_tracer.json', JSON.stringify(P()), 'application/json'); toast('No course folder open: downloaded the SVG and project instead.'); return; }
     try {
       if (await api.permOf(c.handle, true) !== 'granted') throw new Error('folder access was not allowed');
@@ -925,7 +957,8 @@
         'Files: ' + svgRel + ' (OPCD colours, 1 mm = 1 m, square EPSG ' + sq().epsg + ' SW ' + sq().e0 + ', ' + sq().n0 + ', ' + sq().size + ' m; no imagery), Inkscape/' + fileBase() + '_traced_with_aerial.svg (same, with the aerial layer) and tracer/' + fileBase() + '_tracer.json (the editable project).\n' +
         (P().shapes.some(function (x) { return x.draft; }) ? 'Some shapes are still map drafts I have not checked; treat those as drafts.\n' : '') +
         (ch.length ? 'The tracer\'s check found: ' + ch.slice(0, 12).map(function (x) { return x.text; }).join(' | ') + '\n' : '') +
-        (P().shapes.some(function (x) { return x.teeOk; }) ? 'I accepted ' + P().shapes.filter(function (x) { return x.teeOk; }).length + ' tee boxes as drawn even though the lidar shows some slope: in the "Check the tracing lines up with the terrain" step, line each tee up with its flat pad on the lidar (move or trim it only to fit the pad, keep its size and direction) and show the changes in that one review.\n' : '') + (nf ? 'Hero features I marked (' + nf + '): tracer/' + fileBase() + '_features.json (kind, name, notes, exact position and size, photos in tracer/features). Use them for the Phase 4 hero builds: positions, sizes and photo sets come from there; ask me only for what is missing.\n' : '') + 'First, in BUILD_STATUS.json set Phase 3 back to the step where you bring my tracing in and finish it (status "now") and every Phase 3 step after it to "todo", so my dashboard doesn\'t show the SVG Jobs upload as my turn until you\'ve finished the file and I\'ve approved it.\n' + 'I already fixed the Tracer\'s checks in the app: don\'t re-check or redraw my shapes, and don\'t send me check items one by one. Do the finish by script in one pass (aim for about 10 minutes) and list anything you couldn\'t fix in one review.\n' + (/lidar/i.test(sq().from || '') ? '' : 'My tracing is on a map square from a name search (EPSG ' + sq().epsg + ', SW corner ' + sq().e0 + ', ' + sq().n0 + ', ' + sq().size + ' m), not the course lidar square. Move every shape onto the lidar square by its real ground position (E/N in this EPSG; reproject if the lidar uses another), using tracer/' + fileBase() + '_tracer.json, before you bring it into the course SVG. If the lidar square isn\'t made yet, make it first. Don\'t ask me to switch squares.\n') + 'Treat this as my tracing (Phase 3): bring it into the course SVG with the right layer names, add the in-between turf (collars, semi-rough, rough, deep rough, gap fill) by the playbook rules, join same-colour shapes, run the layer-order and SVG Jobs checks, and show me the result before SVG Jobs.');
+        (P().shapes.some(function (x) { return x.teeOk; }) ? 'I accepted ' + P().shapes.filter(function (x) { return x.teeOk; }).length + ' tee boxes as drawn even though the lidar shows some slope: in the "Check the tracing lines up with the terrain" step, line each tee up with its flat pad on the lidar (move or trim it only to fit the pad, keep its size and direction) and show the changes in that one review.\n' : '') + (P().holes && P().holes.length ? 'Hole numbers: the Tracer pulled ' + P().holes.length + ' hole lines from OpenStreetMap (tee to green, with par) and put a hole number on every shape: data-hole="N" on each path in the SVG, "hole" on each shape and the hole lines in "holes" in tracer/' + fileBase() + '_tracer.json. Use them for the Hole 1 to Hole 18 layers and don\'t ask me. ' + P().shapes.filter(function (x) { return !isF(x) && !x.hole; }).length + ' shapes are more than 70 m from every hole line (no number): place those yourself.\n' : 'Hole numbers: OpenStreetMap had no hole lines for this course, so the shapes have no hole numbers. Number them yourself from the scorecard and the course layout and show me the numbering in the one review; don\'t stop to ask.\n') + (nf ? 'Hero features I marked (' + nf + '): tracer/' + fileBase() + '_features.json (kind, name, notes, exact position and size, photos in tracer/features). Use them for the Phase 4 hero builds: positions, sizes and photo sets come from there; ask me only for what is missing.\n' : '') + 'First, in BUILD_STATUS.json set Phase 3 back to the step where you bring my tracing in and finish it (status "now") and every Phase 3 step after it to "todo", so my dashboard doesn\'t show the SVG Jobs upload as my turn until you\'ve finished the file and I\'ve approved it.\n' + 'I already fixed the Tracer\'s checks in the app: don\'t re-check or redraw my shapes, and don\'t send me check items one by one. Do the finish by script in one pass (aim for about 10 minutes) and list anything you couldn\'t fix in one review.\n' + (/lidar/i.test(sq().from || '') ? '' : 'My tracing is on a map square from a name search (EPSG ' + sq().epsg + ', SW corner ' + sq().e0 + ', ' + sq().n0 + ', ' + sq().size + ' m), not the course lidar square. Move every shape onto the lidar square by its real ground position (E/N in this EPSG; reproject if the lidar uses another), using tracer/' + fileBase() + '_tracer.json, before you bring it into the course SVG. If the lidar square isn\'t made yet, make it first. Don\'t ask me to switch squares.\n') + 'Treat this as my tracing (Phase 3): bring it into the course SVG with the right layer names, add the in-between turf (collars, semi-rough, rough, deep rough, gap fill) by the playbook rules, join same-colour shapes, run the layer-order and SVG Jobs checks, and show me the result before SVG Jobs.');
+      if (nf) { P().featSentAt = P().featSentAt || Date.now(); P().featSig = featSig(); save(true); }
       toast('Saved and sent to Claude Code (inbox item ' + n + '). Back to your Phase 3 dashboard.');
       if (T.api && T.api.goDash) setTimeout(function () { T.api.goDash(3); }, 600);
     } catch (e) { toast('Could not save to the course folder: ' + e.message); }
@@ -993,8 +1026,9 @@
     h += '<section class="tr-card"><h3>Hero features ' + (feats.length ? '<span class="mute">(' + feats.length + ')</span>' : '') + '</h3><div class="small mute">Mark every bridge, wall, building, waterfall and other built thing you want made well, with photos. Claude Code uses them for the hero builds. They don\'t go into the SVG Jobs file.</div>' +
       '<div class="tr-fkinds">' + FKINDS.map(function (x) { return '<button type="button" class="tr-surf' + (T.st.tool === 'feature' && T.st.fkind === x[0] ? ' on' : '') + '" data-tr="fkind" data-k="' + x[0] + '"><i style="background:' + FCOL + '"></i>' + x[0] + '</button>'; }).join('') + '</div>' +
       (feats.length ? '<div class="tr-flist">' + feats.map(function (f) { return '<div class="tr-frow' + (f.id === T.st.sel ? ' on' : '') + '"><span class="small">★ ' + esc(f.name || f.fkind) + ' <span class="mute">' + (f.photos || []).length + ' photo' + ((f.photos || []).length === 1 ? '' : 's') + '</span></span><button type="button" class="btn small-btn" data-tr="goF" data-id="' + f.id + '">Go</button></div>'; }).join('') + '</div>' +
-        '<div class="row"><button type="button" class="btn small-btn primary" data-tr="sendFeat">' + (T.st.featSentAt ? 'Send changes to Claude Code' : 'Start these now') + '</button></div>' +
-        '<div class="small mute">' + (T.st.featSentAt ? 'Sent: a helper is preparing them in the background.' : 'A helper agent starts preparing them in the background straight away (photos, measurements, a test build of each), while the rest of the build carries on. You don\'t have to wait for Phase 4.') + '</div>' : '') + '</section>';
+        (P().featSentAt && P().featSig === featSig() ? '<div class="small" style="color:#6fd08c">✓ Sent to Claude Code. A helper is preparing them in the background, nothing to do here.</div>' :
+        '<div class="row"><button type="button" class="btn small-btn primary" data-tr="sendFeat">' + (P().featSentAt ? 'Send my changes to Claude Code' : 'Start these now') + '</button></div>' +
+        '<div class="small mute">' + (P().featSentAt ? 'You changed or added features since you sent them.' : 'A helper agent starts preparing them in the background straight away (photos, measurements, a test build of each), while the rest of the build carries on. You don\'t have to wait for Phase 4.') + '</div>') : '') + '</section>';
     const dr = P().shapes.filter(function (x) { return x.draft; }).length;
     h += '<section class="tr-card"><h3>Starting shapes</h3><div class="row"><button type="button" class="btn small-btn" data-tr="osm" title="Free: the greens, tees, fairways, bunkers, water and paths volunteers mapped on OpenStreetMap">Pull map shapes</button>' +
       (dr ? '<button type="button" class="btn small-btn" data-tr="nextDraft">Next draft (N)</button><button type="button" class="btn small-btn" data-tr="keepAll">Keep all ' + dr + '</button><button type="button" class="btn small-btn" data-tr="delDrafts">Delete all drafts</button>' : '') +
@@ -1133,5 +1167,5 @@
     e.preventDefault();
   }
 
-  window.CourseTracer = { html: html, mount: mount, _t: { ll2utm: ll2utm, utm2ll: utm2ll, flatten: flatten, pathOutline: pathOutline, osmToShapes: osmToShapes, exportSvg: exportSvg, T: T } };
+  window.CourseTracer = { html: html, mount: mount, _t: { ll2utm: ll2utm, utm2ll: utm2ll, flatten: flatten, pathOutline: pathOutline, osmToShapes: osmToShapes, exportSvg: exportSvg, featSig: featSig, xyToLL: xyToLL, T: T } };
 })();
