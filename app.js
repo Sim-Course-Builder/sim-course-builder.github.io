@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.3.21'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.3.22'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 10;
@@ -848,9 +848,10 @@
       let note = '';
       if (m === 'skip') note = s.skipLabel ? 'Skipped.' : 'Skipped: not on your course. Claude Code was told to leave it out.';
       else if (isVoid) note = 'Cancelled. Claude Code was told to skip this step (or stop it if it had started).';
-      else if (m === 'sent') note = 'Sent to Claude Code\'s inbox. It picks it up within a minute while its wait loop runs.';
+      const gotIt = marks[key + '#n'] != null && st && st.inbox_seen != null && +st.inbox_seen >= +marks[key + '#n'];
+      if (!isVoid && m === 'sent') note = gotIt ? 'Claude Code got this and is working on it.' : 'Sent to Claude Code\'s inbox. It picks it up within a minute while its wait loop runs.';
       else if (m === 'told') note = 'Done. Claude Code was told and checks it before moving on.';
-      else if (m === 'forme') note = 'Claude Code is doing this part for you. This step shows what\'s left for you once it\'s ready.';
+      else if (m === 'forme') note = (gotIt ? '' : 'Sent. ') + 'Claude Code is doing this part for you. This step shows what\'s left for you once it\'s ready.';
       if (isReview && m === 'answered') note = 'Answered in the question box. Claude Code is working on your answer; the next step opens when it marks this one done.';
       else if (isReview && approved) note = 'Approved. Claude Code was told to carry on; the next step opens when it marks this one done.';
       else if (isReview && m === 'changes') note = 'Sent to Claude Code. It will make the changes and post a new review.';
@@ -1638,7 +1639,7 @@
     }
     try {
       const n = await writeInbox(title, body);
-      if (mark) { marks[key] = mark; marks[key + '#sig'] = stepSig(i.step); } else { delete marks[key]; delete marks[key + '#sig']; }
+      if (mark) { marks[key] = mark; marks[key + '#sig'] = stepSig(i.step); marks[key + '#n'] = n; } else { delete marks[key]; delete marks[key + '#sig']; delete marks[key + '#n']; }
       ls.set(marksKey(), marks);
       const w0 = S.status && S.status.waiting;
       if (kind === 'did' && w0 && !w0.approval && (w0.phase == null || +w0.phase === pk)) { setAnswered(w0, 'I did this: ' + i.step.text); }
