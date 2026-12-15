@@ -611,6 +611,72 @@
     goTo(gr.items[i]);
   }
 
+  // 1.3.6: one-click fixes in the browser, so simple check items never go to Claude Code
+  const FIX_LABEL = { edge: 'Fix all', outside: 'Fix all', tiny: 'Delete all', few: 'Delete all', bunkerGreen: 'Fix all', bunkerTee: 'Fix all', draft: 'Keep all' };
+  function nearestOn(p, poly) {
+    let best = null, bd = Infinity;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const a = poly[j], b = poly[i], dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy;
+      let t = l ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l : 0; t = Math.max(0, Math.min(1, t));
+      const q = [a[0] + t * dx, a[1] + t * dy], d = dist(p, q);
+      if (d < bd) { bd = d; best = q; }
+    }
+    return { q: best, d: bd };
+  }
+  function pullBunker(bk, others) {
+    // smoothed edges bulge, so push, measure the real gap, and push further until there is a strip of rough
+    for (let round = 0, GAP = 0.7; round < 8; round++, GAP += 0.4) {
+      const near = others.filter(function (o) { return polyGap(outline(bk), outline(o)) < 0.6; });
+      if (!near.length) return;
+      pullOnce(bk, near, GAP);
+    }
+  }
+  function pullOnce(bk, others, GAP) {
+    others.forEach(function (o) {
+      const op = outline(o), oc = centroid(op);
+      bk.pts = bk.pts.map(function (p) {
+        const n = nearestOn(p, op), ins = inside(p, op);
+        if (!ins && n.d >= GAP) return p;
+        let vx = p[0] - n.q[0], vy = p[1] - n.q[1], L = Math.hypot(vx, vy);
+        if (ins || L < 1e-6) { vx = n.q[0] - oc[0]; vy = n.q[1] - oc[1]; L = Math.hypot(vx, vy) || 1; }
+        else if (ins) { vx = -vx; vy = -vy; }
+        return [n.q[0] + vx / L * GAP, n.q[1] + vy / L * GAP];
+      });
+    });
+  }
+  function fixGroup(key) {
+    const gr = groups().find(function (x) { return x.key === key; }); if (!gr) return;
+    const ids = {}; gr.items.forEach(function (c) { ids[c.id] = 1; });
+    const S0 = sq(); let n = 0;
+    snapshot();
+    if (key === 'draft') { P().shapes.forEach(function (x) { if (x.draft) { delete x.draft; n++; } }); }
+    else if (key === 'tiny' || key === 'few') { const before = P().shapes.length; P().shapes = P().shapes.filter(function (x) { return !ids[x.id]; }); n = before - P().shapes.length; }
+    else if (key === 'edge' || key === 'outside') {
+      P().shapes.forEach(function (x) {
+        if (!ids[x.id]) return;
+        // smoothed edges bulge past the points, so clamp, measure the real outline, and clamp tighter until it's 5 m in
+        for (let m = 5; m < 20; m += 1.5) {
+          const lo = m, hi = S0.size - m;
+          x.pts = x.pts.map(function (q) { return [Math.min(hi, Math.max(lo, q[0])), Math.min(hi, Math.max(lo, q[1]))]; });
+          const b = bbox(outline(x));
+          if (b.x >= 5 && b.y >= 5 && b.x + b.w <= S0.size - 5 && b.y + b.h <= S0.size - 5) break;
+        }
+        n++;
+      });
+    } else if (key === 'bunkerGreen' || key === 'bunkerTee') {
+      const want = key === 'bunkerGreen' ? 'Green' : 'Tee';
+      const others = P().shapes.filter(function (x) { return x.surface === want && x.kind !== 'path'; });
+      P().shapes.forEach(function (x) {
+        if (!ids[x.id]) return;
+        const bb = bbox(outline(x));
+        pullBunker(x, others.filter(function (o) { const b = bbox(outline(o)); return !(bb.x > b.x + b.w + 2 || b.x > bb.x + bb.w + 2 || bb.y > b.y + b.h + 2 || b.y > bb.y + bb.h + 2); }));
+        n++;
+      });
+    }
+    save(); draw();
+    toast(key === 'draft' ? 'Kept ' + n + ' drafts.' : key === 'tiny' || key === 'few' ? 'Deleted ' + n + ' shapes.' : 'Fixed ' + n + ' shapes. Undo (Ctrl+Z) if any look wrong.');
+    runChecks();
+  }
   function lineLen(sh) { const p = flatten(sh, 0.05); let L = 0; for (let i = 1; i < p.length; i++) L += dist(p[i - 1], p[i]); return L; }
   async function courseDirOk() {
     const api = T.api, c = api.S.current;
@@ -736,7 +802,7 @@
         'Files: ' + svgRel + ' (OPCD colours, 1 mm = 1 m, square EPSG ' + sq().epsg + ' SW ' + sq().e0 + ', ' + sq().n0 + ', ' + sq().size + ' m; no imagery), Inkscape/' + fileBase() + '_traced_with_aerial.svg (same, with the aerial layer) and tracer/' + fileBase() + '_tracer.json (the editable project).\n' +
         (P().shapes.some(function (x) { return x.draft; }) ? 'Some shapes are still map drafts I have not checked; treat those as drafts.\n' : '') +
         (ch.length ? 'The tracer\'s check found: ' + ch.slice(0, 12).map(function (x) { return x.text; }).join(' | ') + '\n' : '') +
-        (nf ? 'Hero features I marked (' + nf + '): tracer/' + fileBase() + '_features.json (kind, name, notes, exact position and size, photos in tracer/features). Use them for the Phase 4 hero builds: positions, sizes and photo sets come from there; ask me only for what is missing.\n' : '') + 'Treat this as my tracing (Phase 3): bring it into the course SVG with the right layer names, add the in-between turf (collars, semi-rough, rough, deep rough, gap fill) by the playbook rules, join same-colour shapes, run the layer-order and SVG Jobs checks, and show me the result before SVG Jobs.');
+        (nf ? 'Hero features I marked (' + nf + '): tracer/' + fileBase() + '_features.json (kind, name, notes, exact position and size, photos in tracer/features). Use them for the Phase 4 hero builds: positions, sizes and photo sets come from there; ask me only for what is missing.\n' : '') + 'I already fixed the Tracer\'s checks in the app: don\'t re-check or redraw my shapes, and don\'t send me check items one by one. Do the finish by script in one pass (aim for about 10 minutes) and list anything you couldn\'t fix in one review.\n' + 'Treat this as my tracing (Phase 3): bring it into the course SVG with the right layer names, add the in-between turf (collars, semi-rough, rough, deep rough, gap fill) by the playbook rules, join same-colour shapes, run the layer-order and SVG Jobs checks, and show me the result before SVG Jobs.');
       toast('Saved and sent to Claude Code (inbox item ' + n + ').');
     } catch (e) { toast('Could not save to the course folder: ' + e.message); }
   }
@@ -802,9 +868,9 @@
         const t = GTEXT[g.key] || [g.items[0].text, g.items[0].text], n = g.items.length, at = T.st.gi && T.st.gi[g.key] != null ? T.st.gi[g.key] + 1 : 0;
         const txt = g.key in GTEXT ? n + ' ' + t[n === 1 ? 0 : 1] : g.items[0].text + (n > 1 ? ' (' + n + ')' : '');
         const tip = g.key === 'tee' && n === 1 ? g.items[0].text : '';
-        return '<div class="tr-chk ' + g.lv + (T.st.curGroup === g.key ? ' cur' : '') + '"><span class="small" title="' + esc(tip) + '">' + esc(txt) + '</span><button type="button" class="btn small-btn" data-tr="goG" data-k="' + g.key + '">' + (n > 1 ? (at ? at + ' of ' + n + ' · Next' : 'Go to 1 of ' + n) : 'Go') + '</button></div>';
+        return '<div class="tr-chk ' + g.lv + (T.st.curGroup === g.key ? ' cur' : '') + '"><span class="small" title="' + esc(tip) + '">' + esc(txt) + '</span><span class="row" style="gap:4px;flex-wrap:nowrap">' + (FIX_LABEL[g.key] ? '<button type="button" class="btn small-btn primary" data-tr="fixG" data-k="' + g.key + '" title="Fixes these here, so Claude Code doesn\'t have to">' + FIX_LABEL[g.key] + '</button>' : '') + (g.key === 'same' ? '<span class="small mute">No action needed</span>' : '<button type="button" class="btn small-btn" data-tr="goG" data-k="' + g.key + '">' + (n > 1 ? (at ? at + ' of ' + n + ' · Next' : 'Go to 1 of ' + n) : 'Go') + '</button>') + '</span></div>';
       }).join('') + '</div>';
-      if (T.st.teeNote) h += '<div class="small soft">' + esc(T.st.teeNote) + '</div>';
+      if (T.st.teeNote) h += '<div class="small soft">' + esc(T.st.teeNote) + (/Couldn't check/.test(T.st.teeNote) ? ' <button type="button" class="btn small-btn" data-tr="teeRetry">Try again</button>' : '') + '</div>';
     } else h += '<div class="small mute">Finds what SVG Jobs would reject (outside the square, crossed edges, tiny shapes, bunkers into greens) and checks the tees are flat on the lidar.</div>';
     h += '</section>';
     h += '<section class="tr-card"><h3>Finish</h3><div class="row"><button type="button" class="btn primary" data-tr="send">Save and send to Claude Code</button></div>' +
@@ -860,6 +926,8 @@
     else if (a === 'fkind') { T.st.fkind = b.dataset.k; if (T.st.draft) finishDraft(); T.st.tool = 'feature'; T.st.hover = null; drawBar(); side(); status('Hero feature (' + T.st.fkind + '): click once and press Enter for a pin, or click along it (bridge, wall) or around it (building) and press Enter.'); }
     else if (a === 'goF') { const f = P().shapes.find(function (x) { return x.id === b.dataset.id; }); if (f) { T.st.sel = f.id; T.st.selPt = -1; zoomTo(f.pts.length > 1 ? bbox(f.pts) : { x: f.pts[0][0] - 20, y: f.pts[0][1] - 20, w: 40, h: 40 }); draw(); side(); } }
     else if (a === 'delPhoto' && sh) { snapshot(); sh.photos.splice(+b.dataset.i, 1); save(); side(); }
+    else if (a === 'fixG') { const k = b.dataset.k; if (k === 'draft') { const n = P().shapes.filter(function (x) { return x.draft; }).length; if (!confirm('Keep all ' + n + ' drafts as they are? Only do this once you\'ve looked them over.')) return; } fixGroup(k); }
+    else if (a === 'teeRetry') { const tees = P().shapes.filter(function (x) { return x.surface === 'Tee' && x.kind !== 'path'; }); T.st.checks = (T.st.checks || []).filter(function (c) { return c.k !== 'tee'; }); T.st.teeNote = 'Checking ' + tees.length + ' tee boxes against the lidar…'; side(); teeCheck(tees); }
     else if (a === 'goG') { T.st.curGroup = b.dataset.k; goGroup(b.dataset.k); }
     else if (a === 'send') saveToCourse(true);
     else if (a === 'save') saveToCourse(false);
