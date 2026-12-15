@@ -878,16 +878,21 @@ These are the only rules you carry all the time. Everything else lives in the st
 <!-- file: steps/p04_s07.md -->
 # P4.7 · Waterfalls and cascades (only if the course has one)
 **Who:** Claude Code  
-**Goal:** A believable waterfall where the course has one.
+**Goal:** A waterfall that matches the builder's photos when laid over them.
 
 **How:**
-1. Place, don't make: OPCD tools first, then ready-made models (base project pieces, free CC0 models), custom builds only if the builder asks.
-2. Use the base project's waterfall pieces and ready-made rock models; place, scale and tint them. Never sculpt rocks.
+1. **Measure first:** from the photos, aerial and lidar, write down the footprint, the number of tiers, each drop's height and width, and where it meets the pond. A stepped cascade is a wide, short band at the pond edge, not a long chute up the slope.
+2. **Water:** each fall as its own short sheet using the base project's waterfall pieces and scrolling water (check they show in GSPro, rule 60); pools between tiers as flat water at their measured levels. See-through white streaks, never solid blue.
+3. **Rock:** place 5-8 ready-made scanned rock models (base project or free CC0), mixed sizes, rotated, sunk into the ground, tinted to the photos. Never generate or sculpt slabs.
+4. **Foam:** white foam strips at every lip and along the pond line.
+5. **Overlay check:** match a camera to a reference photo, render with the real materials, lay it over the photo at 50 %, and fix until the tiers, rocks and foam line up. Show the builder the overlay.
 
-**Done when:** You approve it, or the step is skipped.
+**Done when:** The builder approves the overlay; save it as a locked recipe (core rule 25).
 
 **Watch out:**
-- Time-box it (rule 10).
+- Flat-colour renders don't count as a check.
+- No floating rock, gaps behind the water, or one tall curtain where the photos show short drops.
+- One change per round; time-box it (rule 10).
 **More detail:** `99_REFERENCE.md` › Phase 4 › **Waterfalls and cascades**
 
 <!-- file: steps/p04_s08.md -->

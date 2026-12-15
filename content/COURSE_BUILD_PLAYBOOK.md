@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-15a** · Dec 15, 2026
+**Version 2026-12-15b** · Dec 15, 2026
 
 > **Read this first**
 >
@@ -2207,6 +2207,9 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - What not to flag: the editor's lighting or sky (judge those in GSPro), distant low detail, and a blocked camera (report it once as "camera blocked").
 
 ## What changed in this version
+
+**2026-12-15b**
+- Waterfall step card tightened: measure tiers first, short see-through falls with foam, placed scanned rocks (never generated slabs), and an overlay check against the builder's photo with real materials.
 
 **2026-12-15a**
 - Fast mode (app 1.3.5, golden rule 70, core rule 26): Claude Code only stops for a short list of things that need the builder and shows one review per phase; Careful mode keeps the old stop after every step. Pick it on the Start page or the dashboard.
