@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-16b** · Dec 15, 2026
+**Version 2026-12-16c** · Dec 15, 2026
 
 > **Read this first**
 >
@@ -1746,7 +1746,7 @@ Phase 9, realism. For each hole, compare fixed views with my photos and list wha
   - **Running triangle total:** keep a total for all walls so far, close up and at distance, and benchmark against the target frame rate (scores depend on the target and screen).
 - **Scripts: candidate before proven:** a new script is saved in scripts\candidates first and moves to scripts\proven only after it works unchanged on the next feature and the result passes the Unity and GSPro checks. Fold back only fixes that will be reused; leave one-off look scripts out. Keep every build step in scripts (not hand edits), so a fix found in the game can be re-run on every feature at once.
 - **Shared scripts touch only the current feature:** before a shared script runs, it lists what it will change, and it is limited to the feature being worked on. Approved features (and their textures, distance versions and colliders) are never rebuilt as a side effect.
-- **Disk space:** keep only named checkpoints (shape approved, detail approved, before a big change); move the copies in between to a backup drive. .blend copies pile up fast (about 1.9 GB each on a full course). Check free space before every large save and stop if it's low.
+- **Disk space:** keep only named checkpoints (shape approved, detail approved, before a big change). .blend copies pile up fast (about 1.9 GB each on a full course), so Claude Code deletes every draft it made as soon as a newer one is approved or replaces it (core rule 27): it keeps the originals, the last approved checkpoint, the current file and one backup from before the current change, and logs what it deleted. Check free space before every large save and stop if it's low.
 - **Waterfalls and cascades:** follow the waterfall method in the Waterfalls and cascades step (water shapes first, traced fall by fall from the photos and approved, then the rock around them). **Rock walls and bulkheads, and the rock around a waterfall:** build the stone from real rock models (the Unity project's rock assets, such as a Rocks and Boulders folder), placed and scaled to match the photos ledge by ledge; never sculpt natural rock by hand in a script unless the project has no suitable rock models (then ask the builder first). Water uses proper water, foam and wet-rock materials. Keep the measured parts (footprint, ledge heights, pond levels, lowered ground) from the lidar and imagery.
 - **Shape first, for every built feature:** (1) fix its exact location and size from the aerial and lidar; (2) build simple plain shapes only; (3) compare them with the photos (overlays, outlines, cut-aways); (4) get the builder's OK on the shape; (5) then add detail, materials and finish; (6) final check; (7) once it's approved, save the method that worked into this playbook, course-neutral, and remove what failed. What to get right first, by feature:
   - **Waterfalls:** each separate fall, the pool levels and the water connecting (see the waterfall method).
@@ -2216,6 +2216,9 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - What not to flag: the editor's lighting or sky (judge those in GSPro), distant low detail, and a blocked camera (report it once as "camera blocked").
 
 ## What changed in this version
+
+**2026-12-16c**
+- New core rule 27: Claude Code deletes the drafts it made as soon as a newer version is approved or replaces them, keeping only the originals, the last approved checkpoint, the current file and one backup. It logs what it deleted and the space freed.
 
 **2026-12-16b**
 - The Tracer lists the layers under step 2 in Inkscape's order (Concrete on top down to Deep Rough). Tick **Mapped** on a layer Fairway Mapper already has to bring it in as drafts; click a layer to trace only that one.
