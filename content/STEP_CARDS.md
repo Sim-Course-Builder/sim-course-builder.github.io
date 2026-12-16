@@ -424,7 +424,7 @@ These are the only rules you carry all the time. Everything else lives in the st
 
 **How:**
 1. Back up, then check your shapes (Build check list › Shapes) and list anything doubtful for you.
-2. Add collars, rough, deep rough, roads, pads and paths; join same-colour shapes; check layer order.
+2. Keep your shapes as drawn (deep rough and paving are yours); add collars and semi-rough, fill rough to the course boundary; join same-colour shapes; check layer order.
 
 **Done when:** The file passes the checks and is in the app for review.
 
