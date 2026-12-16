@@ -896,7 +896,8 @@
     return '<div class="tr-shapes0"><div class="row"><button type="button" class="btn small-btn' + (P().shapes.length ? '' : ' primary') + '" data-tr="osm" title="Brings in every shape Fairway Mapper (OpenStreetMap) has for this course, plus the hole numbers. Shapes you already have are never copied twice.">Get from Fairway Mapper</button>' +
       (P().osmAt ? '<button type="button" class="btn small-btn" data-tr="osmFresh" title="Downloaded ' + new Date(P().osmAt).toLocaleString() + '. Download again, for example after you fixed the course in Fairway Mapper.">Refresh</button>' : '') +
       '<label class="btn small-btn">Import an SVG<input type="file" id="trImport" accept=".svg" hidden></label>' +
-      '<label class="btn small-btn' + (P().sentAt && !P().reviewFile ? ' primary' : '') + '" title="Load the finished course SVG Claude Code made (rough, collars and all) to look it over and fix it here. Your own tracing is kept.">Review Claude Code\'s file<input type="file" id="trReview" accept=".svg" hidden></label>' +
+      '<button type="button" class="btn small-btn' + (P().sentAt && !P().reviewFile ? ' primary' : '') + '" data-tr="reviewAuto" title="Loads the finished course SVG Claude Code made (rough, collars and all) straight from your course folder, to look it over and fix it here. Your own tracing is kept.">Review Claude Code\'s file</button>' +
+      '<label class="btn small-btn" title="Pick the finished SVG yourself">…<input type="file" id="trReview" accept=".svg" hidden></label>' +
       (P().myTracing ? '<button type="button" class="btn small-btn" data-tr="backMine" title="Put your own tracing back in place of Claude Code\'s file">Back to my tracing</button>' : '') + '</div>' +
       (P().reviewFile ? '<div class="small soft">Reviewing Claude Code\'s file: <b>' + esc(P().reviewFile) + '</b>. Fix anything, then Save and send.</div>' : '') +
       (dr ? '<div class="row"><span class="small soft">' + dr + ' dashed shapes to check:</span><button type="button" class="btn small-btn" data-tr="nextDraft">Next (N)</button><button type="button" class="btn small-btn" data-tr="keepAll">Keep all</button><button type="button" class="btn small-btn" data-tr="delDrafts">Delete all</button></div>' : '') +
@@ -1272,6 +1273,30 @@
     pal.forEach(function (p) { const q = rgb(p[1]); const d = Math.hypot(c[0] - q[0], c[1] - q[1], c[2] - q[2]); if (d < bd) { bd = d; best = p[0]; } });
     return best;
   }
+  // 1.3.82: find Claude Code's finished course SVG in the course folder (BUILD_STATUS svg_file, else the newest SVG in Inkscape that isn't the Tracer's own export or a backup)
+  async function reviewAuto() {
+    const api = T.api, c = api.S.current;
+    if (!c || c.demo) { toast('Open your course on the Start page first.'); return; }
+    try {
+      if (await api.permOf(c.handle, true) !== 'granted') throw new Error('folder access was not allowed');
+      const cDir = await api.courseDir(c, false);
+      let file = null;
+      const st = api.S.status || {};
+      if (st.svg_file) { try { file = await api.getByRel0(cDir, null, api.relFromAbs(cDir, null, st.svg_file).replace(/\\/g, '/')); } catch (e) {} }
+      if (file && /_traced/i.test(file.name)) file = null;
+      if (!file) {
+        for (const dn of ['Inkscape', 'inkscape', '']) {
+          let d = cDir; try { if (dn) d = await cDir.getDirectoryHandle(dn); } catch (e) { continue; }
+          for await (const [name, h] of d.entries()) {
+            if (h.kind !== 'file' || !/\.svg$/i.test(name) || /backup|_bak|pause|template|_traced|draft/i.test(name)) continue;
+            const f = await h.getFile(); if (!file || f.lastModified > file.lastModified) file = f;
+          }
+        }
+      }
+      if (!file) { toast('No finished course SVG from Claude Code in the course folder yet. Use … to pick it.'); return; }
+      await importSvg(file, true);
+    } catch (e) { toast('Could not read the course folder (' + (e.message || e) + '). Use … to pick the file.'); }
+  }
   async function importSvg(file, review) {
     const s = sq(); if (!s) { toast('Set the map square first.'); return; }
     const doc = new DOMParser().parseFromString(await file.text(), 'image/svg+xml');
@@ -1555,6 +1580,7 @@
     else if (a === 'cancelDraft') { T.st.draft = null; T.st.extend = null; drawUi(); }
     else if (a === 'layer') { const k = b.dataset.s; T.st.surface = k; T.st.only = T.st.only === k ? null : k; if (T.st.only && (T.st.tool === 'select' || T.st.tool === 'hand')) setTool('draw'); draw(); side(); }
     else if (a === 'lyrEye') { const k = b.dataset.s; P().hidden = P().hidden || {}; P().hidden[k] = !P().hidden[k]; if (P().hidden[k] && selShape() && selShape().surface === k) { T.st.sel = null; T.st.selPt = -1; } save(true); draw(); side(); status(k + (P().hidden[k] ? ' hidden on the map (still saved and sent).' : ' shown again.')); }
+    else if (a === 'reviewAuto') { reviewAuto(); }
     else if (a === 'backMine') { snapshot(); P().shapes = P().shapes.filter(isF).concat(P().myTracing || []); delete P().myTracing; delete P().reviewFile; save(); draw(); side(); drawUi(); status('Your own tracing is back.'); }
     else if (a === 'layerSlab') { T.st.surface = b.dataset.s; setTool('draw'); side(); status('Slab: click around the car park, drive or pad. Corners stay sharp; click the first point (or Enter) to close it.'); }
     else if (a === 'layerPath') { T.st.surface = b.dataset.s; setTool('path'); side(); status('Cart path: click along the middle of the path, Enter to finish. It is a smooth line (BSpline if you chose it); slabs and pads stay sharp.'); }
