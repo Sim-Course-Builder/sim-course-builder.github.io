@@ -1497,6 +1497,10 @@
       ];
       const next = steps.findIndex(function (x) { return !x[0]; });
       // 1.3.67: how to use the Tracer, open the first time, then folded away
+      // 1.3.84: the review of Claude Code's finished file sits at the top, above the help, so it can't be missed
+      if (P().sentAt || P().reviewFile) h += '<div class="tr-shapes0" style="margin-bottom:10px"><div class="small"><b>' + (P().reviewFile ? 'Reviewing Claude Code\'s file' : 'Claude Code\'s finished file') + '</b>' + (P().reviewFile ? ': ' + esc(P().reviewFile) + '. Fix anything, press Check, then Save and send.' : ': load it here to look it over and fix it.') + '</div><div class="row">' +
+        '<button type="button" class="btn small-btn' + (P().reviewFile ? '' : ' primary') + '" data-tr="reviewAuto">' + (P().reviewFile ? 'Load it again' : 'Review Claude Code\'s file') + '</button>' +
+        (P().myTracing ? '<button type="button" class="btn small-btn" data-tr="backMine">Back to my tracing</button>' : '') + '</div></div>';
       h += '<details class="tr-help"' + (P().helpSeen ? '' : ' open') + '><summary>How to use the Tracer</summary>' +
         '<ol class="small">' +
         '<li><b>Get from Fairway Mapper</b> (step 2) brings in what is already mapped, plus the hole numbers. It comes in <b>dashed</b>: check each one against the photo, fix it, then Keep.</li>' +
