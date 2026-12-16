@@ -500,7 +500,8 @@
     const d = T.st.draft;
     if (d && d.pts.length) {
       // 1.3.53: an area is drawn as an open line (like Inkscape) until you close it on the first point or press Enter
-      const tmp = { pts: d.pts.concat(T.st.hover ? [T.st.hover] : []), corners: [], kind: d.kind === 'feature' || d.kind === 'area' ? 'line' : d.kind, width: d.width };
+      const tpts = d.pts.concat(T.st.hover ? [T.st.hover] : []), sharpD = d.kind === 'area' && surf(d.surface)[3] === 'sharp';   // 1.3.69: Concrete, Tees and other sharp surfaces draw straight lines while you draw
+      const tmp = { pts: tpts, corners: tpts.map(function () { return sharpD; }), kind: d.kind === 'feature' || d.kind === 'area' ? 'line' : d.kind, width: d.width };
       g.appendChild(el('path', { d: pathD(tmp), fill: d.kind === 'path' || d.kind === 'area' ? 'none' : colorOf(d.surface), 'fill-opacity': 0.3, stroke: d.kind === 'path' ? colorOf(d.surface) : '#ffffff', 'stroke-width': d.kind === 'path' ? (d.width || 2.5) : 1.5, 'vector-effect': d.kind === 'path' ? '' : 'non-scaling-stroke', 'pointer-events': 'none', 'stroke-opacity': 0.8 }));
       d.pts.forEach(function (p) { g.appendChild(el('circle', { cx: p[0], cy: p[1], r: r * 0.8, class: 'tr-pt draft', 'pointer-events': 'none' })); });
       if (d.kind === 'area' && d.pts.length >= 3) { const f = d.pts[0], near = T.st.hover && dist(T.st.hover, f) < pxToM(12); g.appendChild(el('circle', { cx: f[0], cy: f[1], r: r * (near ? 2 : 1.4), fill: near ? '#6fd08c' : 'none', stroke: '#6fd08c', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' })); }
