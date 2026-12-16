@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.85",
+  "app_version": "1.3.86",
   "playbook_version": "2026-12-16f",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
   "playbook_md5": "c638b890aec01480ace62bbe3216127e",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.86: loading an SVG into the Tracer splits paths that hold many pieces (all the roads in one path, a rough with holes) into separate shapes instead of joining them with long straight lines, drops the holes, and brings stroke-only lines in as lines.",
     "App 1.3.85: loading Claude Code's finished file into the Tracer no longer freezes the app (it reads in steps and shows its progress). The review card's button now opens Map review (Look it over), where you note anything wrong and Approve; Fix it in the Tracer is only for redrawing shapes yourself.",
     "App 1.3.84: Review Claude Code's file is at the top of the Tracer panel, above the help.",
     "App 1.3.83: reviewing Claude Code's finished file is faster. The review card's \"Review it in the Tracer\" loads the file and checks it at once: creeks put on Concrete, deep rough you didn't draw, rough outside the course boundary, and your own shapes that were changed or are missing. The file view shows a finished file as it is, with one Approve button and a note on any shape that's wrong.",

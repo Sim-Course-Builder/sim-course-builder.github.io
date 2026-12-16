@@ -1353,16 +1353,28 @@
       const lay = e.closest('g'); let hidden = false; let p = e; while (p && p !== tmp) { if ((p.getAttribute && /display:\s*none/.test(p.getAttribute('style') || '')) || (p.getAttribute && p.getAttribute('display') === 'none')) hidden = true; p = p.parentNode; }
       const fill = (getComputedStyle(e).fill || '').match(/\d+/g);
       const hex = fill && fill.length >= 3 ? '#' + fill.slice(0, 3).map(function (v) { return (+v).toString(16).padStart(2, '0'); }).join('') : null;
-      const name = nearestSurface(hex); if (!name) return;
+      // 1.3.86: a line drawn with a stroke and no fill (a cart path or creek line) comes in as a line at its stroke width
+      let strokeW = 0, name = nearestSurface(hex);
+      if (!name) { const sc = (getComputedStyle(e).stroke || '').match(/\d+/g); if (sc && sc.length >= 3) { name = nearestSurface('#' + sc.slice(0, 3).map(function (v) { return (+v).toString(16).padStart(2, '0'); }).join('')); strokeW = parseFloat(getComputedStyle(e).strokeWidth) || 2; } }
+      if (!name) return;
       let len = 0; try { len = e.getTotalLength(); } catch (er) { return; }
       if (!len) return;
       const m = tmp.getCTM() ? tmp.getScreenCTM().inverse().multiply(e.getScreenCTM()) : null;
-      const n = Math.min(review ? 300 : 4000, Math.max(12, Math.ceil(len / (review ? 1 : 0.25)))), raw = [];
-      for (let k = 0; k < n; k++) { let q = e.getPointAtLength(len * k / n); if (m) q = q.matrixTransform(m); raw.push([q.x, q.y]); }
-      const sharp = surf(name)[3] === 'sharp';
-      let pts = simplify(raw.concat([raw[0]]), sharp ? 0.08 : 0.3); pts.pop();
-      if (pts.length < 3) return;
-      shapes.push({ id: e.id && !P().shapes.some(function (x) { return x.id === e.id; }) ? e.id : uid(), surface: name, kind: 'area', pts: pts, corners: pts.map(function () { return sharp; }), src: 'imported ' + file.name });
+      const stepL = review ? 1.5 : 0.25, n = Math.min(review ? 8000 : 20000, Math.max(12, Math.ceil(len / stepL))), dl = len / n;
+      // 1.3.86: one SVG path can hold many separate pieces (all the roads, a rough with holes). A jump between samples marks a new piece;
+      // each piece becomes its own shape, and holes (pieces inside a bigger piece of the same path) are dropped
+      const rings = [[]]; let prev = null;
+      for (let k = 0; k <= n; k++) { let q = e.getPointAtLength(Math.min(len, dl * k)); if (m) q = q.matrixTransform(m); const pt = [q.x, q.y]; if (prev && dist(prev, pt) > Math.max(2.5 * dl, 0.6)) rings.push([]); rings[rings.length - 1].push(pt); prev = pt; }
+      const sharp = surf(name)[3] === 'sharp', id0 = e.id && !P().shapes.some(function (x) { return x.id === e.id; }) ? e.id : null;
+      const good = rings.filter(function (r) { return r.length >= 3; });
+      const big = strokeW ? null : good.slice().sort(function (a, b) { return area(b) - area(a); })[0];
+      good.forEach(function (raw, ri) {
+        if (strokeW) { const pts = simplify(raw, 0.3); if (pts.length < 2) return; shapes.push({ id: ri === 0 && id0 ? id0 : uid(), surface: name, kind: 'path', pts: pts, corners: pts.map(function () { return false; }), width: strokeW, src: 'imported ' + file.name }); return; }
+        if (raw !== big && big && inside(raw[Math.floor(raw.length / 2)], big)) return;   // a hole
+        let pts = simplify(raw.concat([raw[0]]), sharp ? 0.08 : 0.3); pts.pop();
+        if (pts.length < 3 || area(pts) < 0.5) return;
+        shapes.push({ id: ri === 0 && id0 ? id0 : uid(), surface: name, kind: 'area', pts: pts, corners: pts.map(function () { return sharp; }), src: 'imported ' + file.name });
+      });
       })(els[ei]);
     }
     document.body.removeChild(tmp);
