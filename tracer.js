@@ -1003,7 +1003,7 @@
       if (m.kind === 'path' || isF(m) || !/^(Green|Fairway|Tee|Bunker|Lake|Concrete)$/.test(m.surface)) return;
       const mp = m.pts, mc = pcen(mp), ma = area(mp);
       const ok = rv.some(function (x) { if (x.surface !== m.surface) return false; const p = polys[x.id], a = area(p); if (dist(pcen(p), mc) > Math.max(3, 0.1 * Math.sqrt(ma))) return false; return Math.abs(a - ma) <= 0.15 * Math.max(a, ma) || a >= ma && inside(mc, p) && m.surface === 'Concrete'; });
-      if (!ok) { const n = near(m.surface, mc); out.push({ k: 'revChanged', lv: 'warn', text: 'Your ' + m.surface.toLowerCase() + (m.hole ? ' (hole ' + m.hole + ')' : '') + ' was changed or is missing in Claude Code\'s file.', id: n ? n.id : null, at: mc }); }
+      if (!ok) { const n = near(m.surface, mc); out.push({ k: 'revChanged', lv: 'warn', text: 'Your ' + m.surface.toLowerCase() + (m.hole ? ' (hole ' + m.hole + ')' : '') + ' was changed or is missing in Claude Code\'s file.', id: n ? n.id : null, at: mc, mine: m.id }); }
     });
   }
   async function runChecks(quiet) {
@@ -1153,7 +1153,7 @@
   }
 
   // 1.3.6: one-click fixes in the browser, so simple check items never go to Claude Code
-  const FIX_LABEL = { pathGap: 'Join all', cross: 'Fix all', tee: 'Accept all', edge: 'Fix all', outside: 'Fix all', tiny: 'Delete all', few: 'Delete all', bunkerGreen: 'Fix all', bunkerTee: 'Fix all', draft: 'Keep all' };
+  const FIX_LABEL = { revDeep: 'Use my deep rough', revChanged: 'Put mine back', revOut: 'Trim all', revCreek: 'Delete all', pathGap: 'Join all', cross: 'Fix all', tee: 'Accept all', edge: 'Fix all', outside: 'Fix all', tiny: 'Delete all', few: 'Delete all', bunkerGreen: 'Fix all', bunkerTee: 'Fix all', draft: 'Keep all' };
   function nearestOn(p, poly) {
     let best = null, bd = Infinity;
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -1224,6 +1224,30 @@
     const ids = {}; gr.items.forEach(function (c) { ids[c.id] = 1; });
     const S0 = sq(); let n = 0;
     snapshot();
+    // 1.3.92: one-click fixes for the checks on Claude Code's file
+    if (key === 'revDeep' || key === 'revCreek') {
+      P().shapes = P().shapes.filter(function (x) { if (ids[x.id]) { n++; return false; } return true; });
+      let added = 0;
+      if (key === 'revCreek') (P().myTracing || []).forEach(function (m) { if (m.surface !== 'Creek' || P().shapes.some(function (x) { return x.id === m.id; })) return; P().shapes.push(JSON.parse(JSON.stringify(m))); added++; });
+      if (key === 'revDeep') (P().myTracing || []).forEach(function (m) { if (m.surface !== 'Deep Rough') return; const c = pcen(m.pts); if (P().shapes.some(function (x) { return x.surface === 'Deep Rough' && inside(c, x.pts); })) return; P().shapes.push(JSON.parse(JSON.stringify(m))); added++; });
+      save(); draw(); side(); runChecks(true); toast('Removed ' + n + ' shape' + (n === 1 ? '' : 's') + (added ? ' and put back ' + added + ' of your own ' + (key === 'revDeep' ? 'deep rough' : 'creek lines') : '') + '. Undo (Ctrl+Z) if it looks wrong.'); return;
+    }
+    if (key === 'revChanged') {
+      gr.items.forEach(function (c) {
+        const m = (P().myTracing || []).find(function (x) { return x.id === c.mine; }); if (!m) return;
+        const mc = pcen(m.pts), ma = area(m.pts);
+        const o = c.id && P().shapes.find(function (x) { return x.id === c.id; });
+        if (o && o.surface === m.surface && dist(pcen(o.pts), mc) < 15 && area(o.pts) < 2 * ma && area(o.pts) > 0.5 * ma) P().shapes = P().shapes.filter(function (x) { return x !== o; });
+        const cp = JSON.parse(JSON.stringify(m)); if (P().shapes.some(function (x) { return x.id === cp.id; })) cp.id = uid(); P().shapes.push(cp); n++;
+      });
+      save(); draw(); side(); runChecks(true); toast('Put ' + n + ' of your own shapes back. Undo (Ctrl+Z) if it looks wrong.'); return;
+    }
+    if (key === 'revOut') {
+      const bnd = (P().boundary || []).filter(function (r) { return r.length > 3; });
+      const snap = function (q) { let best = q, bd = 1e12; bnd.forEach(function (r) { for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[j], b = r[i], dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy; let t = L ? ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L : 0; t = Math.max(0, Math.min(1, t)); const p = [a[0] + t * dx, a[1] + t * dy], d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2; if (d < bd) { bd = d; best = p; } } }); return best; };
+      P().shapes.forEach(function (x) { if (!ids[x.id]) return; x.pts = x.pts.map(function (q) { return bnd.some(function (r) { return inside(q, r); }) ? q : snap(q); }); if (x.holes) x.holes = x.holes.filter(function (h) { return bnd.some(function (r) { return inside(h[0], r); }); }); n++; });
+      save(); draw(); side(); runChecks(true); toast('Trimmed ' + n + ' rough shape' + (n === 1 ? '' : 's') + ' to the course boundary. Undo (Ctrl+Z) if it looks wrong.'); return;
+    }
     if (key === 'cross') {
       P().shapes.forEach(function (x) { if (ids[x.id]) { untangle(x); n++; } });
       save(); draw(); toast('Untangled ' + n + ' shape' + (n === 1 ? '' : 's') + '. Undo (Ctrl+Z) if any look wrong.'); runChecks(true); return;
@@ -1369,7 +1393,19 @@
   function thinPts(r, d) { const o = [r[0]]; for (let k = 1; k < r.length; k++) if (dist(o[o.length - 1], r[k]) >= d) o.push(r[k]); return o; }
   async function importSvg(file, review) {
     const s = sq(); if (!s) { toast('Set the map square first.'); return; }
-    const doc = new DOMParser().parseFromString(await file.text(), 'image/svg+xml');
+    const txt = await file.text();
+    const doc = new DOMParser().parseFromString(txt, 'image/svg+xml');
+    // 1.3.92: the file may be on another map square (Claude Code moves the tracing onto the course lidar square). Read its square and move every point onto this one.
+    let fromSq = null;
+    { const mm = txt.slice(0, 40000).match(/EPSG\s*(\d{4,5})[^\d]+SW(?: corner)?(?: E)?\s*([\d.]+)(?:,\s*| N\s*)([\d.]+),?\s*(?:size\s*)?([\d.]+)\s*m/i);
+      if (mm) fromSq = { epsg: +mm[1], e0: +mm[2], n0: +mm[3], size: +mm[4] };
+      const md = doc.querySelector('cbtracer'); if (!fromSq && md) { try { fromSq = JSON.parse(md.getAttribute('square')); } catch (e) {} } }
+    let reproj = null;
+    if (fromSq && (fromSq.epsg !== s.epsg || Math.abs(fromSq.e0 - s.e0) > 0.01 || Math.abs(fromSq.n0 - s.n0) > 0.01 || Math.abs(fromSq.size - s.size) > 0.01)) {
+      const zf = epsgZone(fromSq.epsg), zt = epsgZone(s.epsg);
+      if (zf && zt && zf.zone === zt.zone && zf.south === zt.south) reproj = function (q) { return [fromSq.e0 + q[0] - s.e0, s.n0 + s.size - (fromSq.n0 + fromSq.size - q[1])]; };   // same UTM zone (NAD83 and WGS84 differ by about a metre)
+      else if (zf && zt) reproj = function (q) { const ll = utm2ll(fromSq.e0 + q[0], fromSq.n0 + fromSq.size - q[1], zf.zone, zf.south); const u = ll2utm(ll.lat, ll.lon, zt.zone); return [u.e - s.e0, s.size - (u.n - s.n0)]; };
+    }
     const root = doc.documentElement;
     const tmp = document.createElementNS(NS, 'svg');
     tmp.style.cssText = 'position:absolute;left:-99999px;width:10px;height:10px'; document.body.appendChild(tmp);
@@ -1404,6 +1440,7 @@
       for (let k = 0; k <= n; k++) { let q = e.getPointAtLength(Math.min(len, dl * k)); if (m) q = q.matrixTransform(m); const pt = [q.x, q.y]; if (prev && dist(prev, pt) > Math.max(2.5 * dl, 0.6)) rings.push([]); rings[rings.length - 1].push(pt); prev = pt; }
       }
       const sharp = surf(name)[3] === 'sharp', id0 = e.id && !P().shapes.some(function (x) { return x.id === e.id; }) ? e.id : null;
+      if (reproj) rings = rings.map(function (r) { return r.map(reproj); });
       const good = rings.filter(function (r) { return r.length >= 3; });
       const info = good.map(function (r) { return { r: r, a: area(r), b: bbox(r) }; });
       const isHole = function (k) { if (strokeW) return false; const me = info[k], q = me.r[0]; return info.some(function (o, j) { return j !== k && o.a > me.a && q[0] >= o.b.x && q[0] <= o.b.x + o.b.w && q[1] >= o.b.y && q[1] <= o.b.y + o.b.h && inside(q, o.r); }); };
@@ -1422,6 +1459,7 @@
     }
     document.body.removeChild(tmp);
     if (!shapes.length) { toast('No OPCD-coloured shapes found in that SVG.'); return; }
+    if (reproj) toast('That file is on another map square (EPSG ' + fromSq.epsg + ', ' + fromSq.size + ' m): every shape was moved onto this square by its real ground position.');
     if (review) {
       // 1.3.78: review Claude Code's finished file: it replaces the shapes (your hero features stay); your own tracing is kept so you can go back
       snapshot(); if (!P().myTracing) P().myTracing = P().shapes.filter(function (x) { return !isF(x); });
