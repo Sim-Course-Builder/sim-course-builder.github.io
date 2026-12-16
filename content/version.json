@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.46",
-  "playbook_version": "2026-12-15m",
+  "app_version": "1.3.47",
+  "playbook_version": "2026-12-16a",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
-  "playbook_md5": "5e555766c61a4b36119d589a389983c3",
+  "playbook_md5": "5e753f18b620561ac6ff74913befc9ad",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook 2026-12-16a / app 1.3.47: GreenKeeper hard file limits, hedge LOD, Arborist hang fix, Inkscape BSpline pitfall, a milder turf colour rule, and the second review agent back on every whole-course write in Fast mode.",
     "Playbook 2026-12-15m / app 1.3.46: Claude Code thinks briefly, then acts (runs the next step after about 5 minutes of thinking, and starts fresh at each phase). The dashboard explains how to spot a stuck \"Thinking\" and unstick it.",
     "Playbook 2026-12-15l / app 1.3.45: Claude Code drafts the woods and brush while you trace (OpenStreetMap where mapped, otherwise lidar and a winter photo); the Tracer's Woods draft button brings them in as drafts to keep or fix. Pull map shapes also brings the course boundary, and Claude Code clips deep rough to it.",
     "Playbook 2026-12-15k / app 1.3.44: Tracer Summer and Winter photos (Esri World Imagery Wayback; Winter shows the ground under the trees). You mark woods and brush as Deep Rough (Pull map shapes adds mapped woods as drafts, and Check reminds you); Claude Code uses them as drawn and makes the rest rough.",
