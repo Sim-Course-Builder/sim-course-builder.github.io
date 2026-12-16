@@ -513,7 +513,7 @@
     if (d && d.pts.length) {
       // 1.3.53: an area is drawn as an open line (like Inkscape) until you close it on the first point or press Enter
       // 1.3.71: the placed points are drawn as they will be; the stretch to the mouse is a plain straight line, so the preview never hooks or overshoots
-      const tpts = d.pts.slice(), sharpD = d.kind === 'area' && surf(d.surface)[3] === 'sharp';   // 1.3.69: Concrete, Tees and other sharp surfaces draw straight lines while you draw
+      const tpts = d.pts.slice(), sharpD = true;   // 1.3.76: every surface draws straight lines between your clicks while you draw (like Inkscape's pen); smooth surfaces are smoothed once you close or finish the shape
       const tmp = { pts: tpts, corners: tpts.map(function () { return sharpD; }), kind: d.kind === 'feature' || d.kind === 'area' ? 'line' : d.kind, width: d.width };
       g.appendChild(el('path', { d: pathD(tmp), fill: d.kind === 'path' || d.kind === 'area' ? 'none' : colorOf(d.surface), 'fill-opacity': 0.3, stroke: d.kind === 'path' ? colorOf(d.surface) : '#ffffff', 'stroke-width': d.kind === 'path' ? (d.width || 2.5) : 1.5, 'vector-effect': d.kind === 'path' ? '' : 'non-scaling-stroke', 'pointer-events': 'none', 'stroke-opacity': 0.8 }));
       if (T.st.hover && d.pts.length) { const a = d.pts[d.pts.length - 1], hv = T.st.hover; g.appendChild(el('line', { x1: a[0], y1: a[1], x2: hv[0], y2: hv[1], stroke: d.kind === 'path' ? colorOf(d.surface) : '#ffffff', 'stroke-width': d.kind === 'path' ? (d.width || 2.5) : 1.5, 'stroke-opacity': 0.8, 'stroke-dasharray': d.kind === 'path' ? '' : '4 3', 'stroke-linecap': 'round', 'vector-effect': d.kind === 'path' ? '' : 'non-scaling-stroke', 'pointer-events': 'none' })); }
