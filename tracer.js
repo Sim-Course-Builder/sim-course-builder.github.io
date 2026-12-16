@@ -742,7 +742,7 @@
     const map = function (t) {
       const g = t.golf, ww = t.waterway;
       if (g === 'green') return ['Green', 'area']; if (g === 'fairway') return ['Fairway', 'area']; if (g === 'tee') return ['Tee', 'area'];
-      if (g === 'bunker') return ['Bunker', 'area']; if (g === 'rough') return ['Rough', 'area'];
+      if (g === 'bunker') return ['Bunker', 'area']; if (g === 'rough') return null;   // 1.3.61: rough is never brought in: Claude Code fills it
       if (g === 'water_hazard' || g === 'lateral_water_hazard' || t.natural === 'water') return ['Lake', 'area'];
       if (g === 'cartpath' || g === 'path' || t.golf_cart || t.service === 'golf_cart') return ['Concrete', 'path'];
       if (t.building) return ['Concrete', 'pad', 'building'];   // 1.3.48: building footprints become pad drafts
@@ -840,7 +840,7 @@
         '<button type="button" class="tr-lyrtog" data-tr="lyrOpen" data-s="' + esc(k) + '"' + (all.length ? '' : ' disabled') + '>' + (open ? '▾' : '▸') + '</button>' +
         '<button type="button" class="tr-lyrbtn" data-tr="layer" data-s="' + esc(k) + '" title="Draw this layer"><i style="background:' + colorOf(k) + '"></i><b>' + (ok ? '✓ ' : '') + esc(L[1]) + '</b> <span class="mute">' + kept + '</span>' + (dr ? ' <span class="tr-chk">' + dr + ' to check</span>' : '') + '</button></div>' +
         (open && all.length ? objList(k, all) : '');
-    }).join('') + '<div class="small mute">Rough: draw it only where you want it; Claude Code fills every empty space up to the course boundary.</div>' + (T.st.only ? '<div class="row"><button type="button" class="btn small-btn" data-tr="layerAll">Show all layers</button></div>' : '') + '</div>';
+    }).join('') + '<div class="small mute">Rough: you don\'t need to draw it. Claude Code fills every empty space up to the course boundary with rough. Draw it only to force rough somewhere specific.</div>' + (T.st.only ? '<div class="row"><button type="button" class="btn small-btn" data-tr="layerAll">Show all layers</button></div>' : '') + '</div>';
   }
   // 1.3.54: each layer opens into a list of its shapes (like Inkscape's Objects panel): click one to select it, ✕ deletes it
   function objList(k, all) {
