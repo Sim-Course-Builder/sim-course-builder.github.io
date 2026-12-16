@@ -592,7 +592,7 @@
   function finishDraft() {
     const d = T.st.draft; T.st.draft = null; T.st.hover = null;
     if (!d) { drawUi(); return; }
-    if (T.st.extend) { const s = P().shapes.find(function (x) { return x.id === T.st.extend; }); T.st.extend = null; if (s && d.pts.length) { s.pts = s.pts.concat(d.pts); save(); draw(); side(); } return; }
+    if (T.st.extend) { const s = P().shapes.find(function (x) { return x.id === T.st.extend; }); T.st.extend = null; if (s && d.pts.length) { s.pts = s.pts.concat(d.pts); T.st.tool = 'select'; save(); draw(); side(); drawBar(); } return; }
     if (d.kind === 'feature') {
       const fk = FKINDS.find(function (x) { return x[0] === T.st.fkind; }) || FKINDS[7];
       let kind = d.pts.length === 1 ? 'pin' : fk[1] === 'area' && d.pts.length >= 3 ? 'area' : 'line';
@@ -609,7 +609,9 @@
     snapshot();
     const sharp = surf(d.surface)[3] === 'sharp';
     const sh = { id: uid(), surface: d.surface, kind: d.kind, pts: d.pts, corners: d.pts.map(function () { return sharp && d.kind !== 'path'; }), width: d.width };
-    P().shapes.push(sh); T.st.sel = sh.id; save(); draw(); side();
+    // 1.3.55: back to Select when a shape is finished, so the next click moves the map instead of starting a new shape
+    P().shapes.push(sh); T.st.sel = sh.id; T.st.tool = 'select'; save(); draw(); side(); drawBar();
+    status(d.surface + ' added. Press P (or Draw) for the next one; drag to move the map.');
   }
 
   // ---------------- OpenStreetMap drafts ----------------
