@@ -455,7 +455,7 @@
         const col = colorOf(s.surface);
         let e;
         if (s.kind === 'path') e = el('path', { d: pathD(s), fill: 'none', stroke: col, 'stroke-width': s.width || 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-opacity': 0.85 });
-        else e = el('path', { d: pathD(s), fill: col, 'fill-opacity': T.st.outlines ? 0 : 0.55, stroke: s.draft ? '#ffffff' : col, 'stroke-width': s.draft ? 1.6 : 1.2, 'vector-effect': 'non-scaling-stroke' });
+        else e = el('path', { d: pathD(s), fill: col, 'fill-opacity': T.st.outlines ? 0 : (s.draft ? Math.min(0.6, opa()) : opa()), stroke: s.draft ? '#ffffff' : col, 'stroke-width': s.draft ? 1.6 : 1.2, 'vector-effect': 'non-scaling-stroke' });
         if (s.draft && s.kind !== 'path') e.setAttribute('stroke-dasharray', '6 4');
         if (s.draft && s.kind === 'path') e.setAttribute('stroke-dasharray', (s.width || 2.5) * 1.5 + ' ' + (s.width || 2.5));
         e.dataset.id = s.id;
@@ -517,6 +517,8 @@
     const html = '<button type="button" class="btn small-btn" data-tr="undoPt">Undo last point (Backspace)</button>' + (d.pts.length >= (d.kind === 'area' ? 3 : 2) ? '<button type="button" class="btn small-btn primary" data-tr="finishDraft">' + (d.kind === 'area' ? 'Close and finish (Enter)' : 'Finish (Enter)') + '</button>' : '') + '<button type="button" class="btn small-btn" data-tr="cancelDraft">Cancel (Esc)</button>';
     if (b.innerHTML !== html) b.innerHTML = html;   // only when it changes, so a click isn't lost to a redraw
   }
+  // 1.3.63: shapes are solid like Inkscape by default; the Opacity slider lets the aerial show through when you want it
+  function opa() { const v = P().opacity; return v == null ? 1 : +v; }
   function pxToM(px) { if (!T.svg) return 1; const m = T.svg.getScreenCTM(); return m ? px / m.a : px; }
   function status(t) { const s = T.root && T.root.querySelector('#trStatus'); if (s) s.textContent = t; }
 
@@ -1323,6 +1325,7 @@
       '<button type="button" class="btn small-btn" data-tr="undo" title="Ctrl+Z">Undo</button><button type="button" class="btn small-btn" data-tr="redo" title="Ctrl+Y">Redo</button>' +
       '<span class="tr-sep"></span>' + Object.keys(MAPS).map(function (k) { return '<button type="button" class="btn small-btn' + ((P().map || 'esri') === k && T.st.mapOn ? ' on' : '') + '" data-tr="map" data-m="' + k + '" title="' + esc(MAPS[k].note) + '">' + MAPS[k].label + (MAPS[k].wayback && seasonsReady() && P().seasons[MAPS[k].wayback] ? ' \'' + P().seasons[MAPS[k].wayback].date.slice(2, 4) : '') + '</button>'; }).join('') +
       '<label class="small soft"><input type="checkbox" id="trOutl"' + (T.st.outlines ? ' checked' : '') + '> Outlines</label>' +
+      '<label class="small soft" title="How solid the shapes are (like Inkscape\'s layer opacity). 100 % hides the aerial under them.">Opacity <input type="range" id="trOpa" min="0" max="100" step="5" value="' + Math.round(opa() * 100) + '" style="width:80px;vertical-align:middle"> <span id="trOpaV">' + Math.round(opa() * 100) + '%</span></label>' +
       '<button type="button" class="btn small-btn" data-tr="fit" title="F">Fit</button>';
   }
   function side() {
@@ -1490,6 +1493,7 @@
     else if (t.id === 'trImport' && t.files[0]) { await importSvg(t.files[0]); t.value = ''; }
     else if (t.id === 'trGpl' && t.files[0]) { await loadGpl(t.files[0]); }
     else if (t.id === 'trOutl') { T.st.outlines = t.checked; draw(); }
+    else if (t.id === 'trOpa') { P().opacity = (+t.value) / 100; save(true); draw(); const v = T.root.querySelector('#trOpaV'); if (v) v.textContent = t.value + '%'; }
     else if (t.id === 'trFName') { const sh = selShape(); if (sh) { sh.name = t.value; save(); draw(); side(); } }
     else if (t.id === 'trFNotes') { const sh = selShape(); if (sh) { sh.notes = t.value; save(); } }
     else if (t.id === 'trFKind') { const sh = selShape(); if (sh) { sh.fkind = t.value; save(); draw(); side(); } }
