@@ -816,11 +816,27 @@
     const fm = P().fm || {};
     return startShapesHtml() + '<div class="tr-layers"><div class="small soft">Trace by layer (top layer first, like Inkscape). Tick “Mapped” if Fairway Mapper already has that layer drawn: it comes in as drafts to check.</div>' + LAYERS.map(function (L) {
       const all = P().shapes.filter(function (x) { return x.surface === L[0]; }), dr = all.filter(function (x) { return x.draft; }).length, kept = all.length - dr;
-      const ok = kept > 0 && !dr, on = T.st.only === L[0];
+      const ok = kept > 0 && !dr, on = T.st.only === L[0], open = (T.st.lyrOpen || {})[L[0]];
       return '<div class="tr-lyr' + (ok ? ' ok' : '') + (on ? ' on' : '') + '">' +
+        '<button type="button" class="tr-lyrtog" data-tr="lyrOpen" data-s="' + esc(L[0]) + '" title="Show this layer\'s shapes, like Inkscape\'s Objects panel"' + (all.length ? '' : ' disabled') + '>' + (open ? '▾' : '▸') + '</button>' +
         '<button type="button" class="tr-lyrbtn" data-tr="layer" data-s="' + esc(L[0]) + '" title="Trace this layer: the others go faint until you click it again or Show all layers"><i style="background:' + colorOf(L[0]) + '"></i><b>' + (ok ? '✓ ' : '') + esc(L[1]) + '</b> <span class="mute">' + kept + (dr ? ' + ' + dr + ' to check' : '') + '</span>' + (L[2] ? '<span class="small mute">' + esc(L[2]) + '</span>' : '') + '</button>' +
-        '<label class="small tr-fm" title="Fairway Mapper (OpenStreetMap) already has this layer drawn: bring it in as drafts to check"><input type="checkbox" data-fm="' + esc(L[0]) + '"' + (fm[L[0]] || all.some(function (x) { return /^OpenStreetMap/.test(x.src || ''); }) ? ' checked' : '') + '> Mapped</label></div>';
+        '<label class="small tr-fm" title="Fairway Mapper (OpenStreetMap) already has this layer drawn: bring it in as drafts to check"><input type="checkbox" data-fm="' + esc(L[0]) + '"' + (fm[L[0]] || all.some(function (x) { return x.draft && /^OpenStreetMap/.test(x.src || ''); }) ? ' checked' : '') + '> Mapped</label></div>' + (open && all.length ? objList(L[0], all) : '');
     }).join('') + (T.st.only ? '<div class="row"><button type="button" class="btn small-btn" data-tr="layerAll">Show all layers</button></div>' : '') + '</div>';
+  }
+  // 1.3.54: each layer opens into a list of its shapes (like Inkscape's Objects panel): click one to select it, ✕ deletes it
+  function objList(k, all) {
+    const sorted = all.slice().sort(function (a, b) { return (a.hole || 99) - (b.hole || 99) || (a.draft ? 0 : 1) - (b.draft ? 0 : 1); });
+    return '<div class="tr-objs">' + sorted.map(function (x, i) {
+      const o = outline(x), ar = x.kind === 'path' ? 0 : area(o);
+      const label = (x.name || (k + ' ' + (i + 1))) + (x.hole ? ' · Hole ' + x.hole : '') + (x.kind === 'path' ? ' · path' : ' · ' + (ar >= 10000 ? (ar / 10000).toFixed(1) + ' ha' : Math.round(ar) + ' m²')) + (x.draft ? ' · draft' : '');
+      return '<div class="tr-obj' + (x.id === T.st.sel ? ' sel' : '') + '"><button type="button" class="tr-objgo" data-tr="objGo" data-id="' + esc(x.id) + '">' + esc(label) + '</button><button type="button" class="tr-objdel" data-tr="objDel" data-id="' + esc(x.id) + '" title="Delete this shape">✕</button></div>';
+    }).join('') + '<div class="row"><button type="button" class="btn small-btn" data-tr="lyrDelAll" data-s="' + esc(k) + '">Delete all ' + all.length + ' ' + esc(k) + '</button>' + (all.some(function (x) { return x.draft; }) ? '<button type="button" class="btn small-btn" data-tr="lyrDelDrafts" data-s="' + esc(k) + '">Delete the ' + all.filter(function (x) { return x.draft; }).length + ' drafts</button>' : '') + '</div></div>';
+  }
+  function delWhere(fn, what) {
+    const n0 = P().shapes.length; snapshot();
+    P().shapes = P().shapes.filter(function (x) { return !fn(x); });
+    if (T.st.sel && !P().shapes.some(function (x) { return x.id === T.st.sel; })) { T.st.sel = null; T.st.selPt = -1; }
+    save(); draw(); side(); toast('Deleted ' + (n0 - P().shapes.length) + ' ' + what + '. Undo (Ctrl+Z) brings them back.');
   }
   function setFm(k, on) {
     P().fm = P().fm || {}; P().fm[k] = on; save(true);
@@ -1387,6 +1403,11 @@
     else if (a === 'finishDraft') finishDraft();
     else if (a === 'cancelDraft') { T.st.draft = null; T.st.extend = null; drawUi(); }
     else if (a === 'layer') { const k = b.dataset.s; T.st.surface = k; T.st.only = T.st.only === k ? null : k; if (T.st.only && (T.st.tool === 'select' || T.st.tool === 'hand')) setTool('draw'); draw(); side(); }
+    else if (a === 'lyrOpen') { T.st.lyrOpen = T.st.lyrOpen || {}; T.st.lyrOpen[b.dataset.s] = !T.st.lyrOpen[b.dataset.s]; side(); }
+    else if (a === 'objGo') goTo({ id: b.dataset.id });
+    else if (a === 'objDel') { const id = b.dataset.id; delWhere(function (x) { return x.id === id; }, 'shape'); }
+    else if (a === 'lyrDelAll') { const k = b.dataset.s, n = P().shapes.filter(function (x) { return x.surface === k; }).length; if (confirm('Delete all ' + n + ' ' + k + ' shapes? Ctrl+Z brings them back.')) delWhere(function (x) { return x.surface === k; }, k + ' shapes'); }
+    else if (a === 'lyrDelDrafts') { const k = b.dataset.s; delWhere(function (x) { return x.surface === k && x.draft; }, k + ' drafts'); }
     else if (a === 'layerAll') { T.st.only = null; draw(); side(); }
     else if (a === 'nextDraft') nextDraft();
     else if (a === 'keepAll') { const n = P().shapes.filter(function (x) { return x.draft; }).length; if (confirm('Keep all ' + n + ' drafts as they are? Only do this once you\'ve looked them over.')) { snapshot(); P().shapes.forEach(function (x) { delete x.draft; }); save(); draw(); side(); } }
