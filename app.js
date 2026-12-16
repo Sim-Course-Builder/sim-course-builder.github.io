@@ -693,7 +693,7 @@
   }
   function stepOpenBtn(s, mine, isDone) {
     if (!mine || isDone) return '';
-    if (/^review the file/i.test(s.text || '') && /tracer/i.test(s.text || '')) return '<button type="button" class="btn sm primary" data-act="openView" data-v="map" title="Shows Claude Code\'s finished file as it is: note anything wrong, then Approve">Look it over</button>';
+    if (/^review the file/i.test(s.text || '') && /tracer/i.test(s.text || '')) return '<button type="button" class="btn sm primary" data-act="openView" data-v="map" title="Opens the Reviewer (Map review) with Claude Code\'s finished file: approve it, or go to the Tracer to fix anything">Open the Reviewer</button>';
     if (/tracer tab|in the tracer/i.test(s.text || '')) return '<button type="button" class="btn sm primary" data-act="openView" data-v="trace">Open the Tracer</button>';
     if (/map review/i.test(s.text || '')) return '<button type="button" class="btn sm" data-act="openView" data-v="map">Open Map review</button>';
     return '';
@@ -1322,7 +1322,7 @@
   function viewMap() { return window.MapReview ? window.MapReview.html() : '<section class="panel"><p>The map review could not load. Reload the app.</p></section>'; }
   function mountMap() {
     if (!window.MapReview) return;
-    window.MapReview.mount({ S: S, ls: ls, toast: toast, permOf: permOf, courseDir: courseDir, getByRel0: getByRel0, findByName: findByName, relFromAbs: relFromAbs, joinRel: joinRel, findTracingSvg: findTracingSvg, writeFile: writeFile, writeInbox: writeInbox });
+    window.MapReview.mount({ goTrace: function (id) { setView('trace'); setTimeout(function () { if (window.CourseTracer && window.CourseTracer.reviewAuto) window.CourseTracer.reviewAuto(id); }, 600); }, S: S, ls: ls, toast: toast, permOf: permOf, courseDir: courseDir, getByRel0: getByRel0, findByName: findByName, relFromAbs: relFromAbs, joinRel: joinRel, findTracingSvg: findTracingSvg, writeFile: writeFile, writeInbox: writeInbox });
   }
   function viewPlaybook() {
     const nav = S.phases.map(function (p) { return '<a href="#phase-' + p.num + '" data-act="jump" data-id="phase-' + p.num + '">' + p.num + ' · ' + esc(p.name) + '</a>'; }).join('');

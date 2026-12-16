@@ -1317,7 +1317,7 @@
     return best;
   }
   // 1.3.82: find Claude Code's finished course SVG in the course folder (BUILD_STATUS svg_file, else the newest SVG in Inkscape that isn't the Tracer's own export or a backup)
-  async function reviewAuto() {
+  async function reviewAuto(focusId) {
     const api = T.api, c = api.S.current;
     if (!c || c.demo) { toast('Open your course on the Start page first.'); return; }
     try {
@@ -1338,6 +1338,7 @@
       }
       if (!file) { toast('No finished course SVG from Claude Code in the course folder yet. Use … to pick it.'); return; }
       await importSvg(file, true);
+      if (focusId) { const sh = P().shapes.find(function (x) { return x.id === focusId; }); if (sh) { goTo({ id: sh.id }); status('Here is the shape you picked in the Reviewer. Fix it, then Save and send.'); } }
     } catch (e) { toast('Could not read the course folder (' + (e.message || e) + '). Use … to pick the file.'); }
   }
   // 1.3.87: read a path's d straight into point rings (one per M ... piece). getPointAtLength is far too slow on a whole course's paths (millions of points).
@@ -1558,7 +1559,7 @@
       const next = steps.findIndex(function (x) { return !x[0]; });
       // 1.3.67: how to use the Tracer, open the first time, then folded away
       // 1.3.84: the review of Claude Code's finished file sits at the top, above the help, so it can't be missed
-      if (P().sentAt || P().reviewFile) h += '<div class="tr-shapes0" style="margin-bottom:10px"><div class="small"><b>' + (P().reviewFile ? 'Reviewing Claude Code\'s file' : 'Claude Code\'s finished file') + '</b>' + (P().reviewFile ? ': ' + esc(P().reviewFile) + '. Fix anything, then Save and send.' : ': to just look it over and approve, use Map review. Load it here only if you want to fix shapes yourself.') + '</div><div class="row">' +
+      if (P().sentAt || P().reviewFile) h += '<div class="tr-shapes0" style="margin-bottom:10px"><div class="small"><b>' + (P().reviewFile ? 'Reviewing Claude Code\'s file' : 'Claude Code\'s finished file') + '</b>' + (P().reviewFile ? ': ' + esc(P().reviewFile) + '. Fix anything, then Save and send.' : ': look it over and approve it in the Reviewer. Load it here to fix shapes yourself.') + '</div><div class="row">' +
         '<button type="button" class="btn small-btn' + (P().reviewFile ? '' : ' primary') + '" data-tr="reviewAuto">' + (P().reviewFile ? 'Load it again' : 'Fix it in the Tracer') + '</button>' +
         (P().myTracing ? '<button type="button" class="btn small-btn" data-tr="backMine">Back to my tracing</button>' : '') + '</div></div>';
       h += '<details class="tr-help"' + (P().helpSeen ? '' : ' open') + '><summary>How to use the Tracer</summary>' +
@@ -1767,5 +1768,5 @@
     e.preventDefault();
   }
 
-  window.CourseTracer = { html: html, mount: mount, reviewAuto: function () { return reviewAuto(); }, _t: { runChecks: runChecks, draw: draw, side: side, ll2utm: ll2utm, utm2ll: utm2ll, flatten: flatten, pathOutline: pathOutline, osmToShapes: osmToShapes, exportSvg: exportSvg, featSig: featSig, xyToLL: xyToLL, T: T } };
+  window.CourseTracer = { html: html, mount: mount, reviewAuto: function (id) { return reviewAuto(id); }, _t: { runChecks: runChecks, draw: draw, side: side, ll2utm: ll2utm, utm2ll: utm2ll, flatten: flatten, pathOutline: pathOutline, osmToShapes: osmToShapes, exportSvg: exportSvg, featSig: featSig, xyToLL: xyToLL, T: T } };
 })();

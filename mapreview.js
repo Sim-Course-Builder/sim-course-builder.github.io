@@ -206,58 +206,13 @@
     cl.remove('mr-draft', 'mr-keep', 'mr-fix', 'mr-delete', 'mr-done', 'mr-warn', 'mr-sel', 'mr-dim');
     cl.add('mr-s');
     // 1.3.80: a finished file (no Map review list from Claude Code for it) is shown as it is, solid like Inkscape, not as dashed drafts to check
-    if (M.plain) { if (M.sel === it) cl.add('mr-sel'); return; }
-    const d = decOf(it);
-    if (d && d.d) cl.add('mr-' + d.d);
-    else if (done(it)) cl.add('mr-done');
-    else if (it.warn) cl.add('mr-warn');
-    else cl.add('mr-draft');
-    if (M.sel === it) cl.add('mr-sel');
-    const vis = M.show === 'all' || (M.show === 'todo' && !checked(it)) || (M.show === 'warn' && it.warn) || (M.show === 'fix' && d && d.d === 'fix');
-    if (!vis && M.sel !== it) cl.add('mr-dim');
-  }
-  function restyle() { (M.items || []).forEach(styleOne); }
-  function counts() {
-    const n = { all: M.items.length, keep: 0, fix: 0, delete: 0, done: 0, todo: 0 };
-    M.items.forEach(function (it) { const d = decOf(it); if (d && d.d) n[d.d]++; else if (done(it)) n.done++; else n.todo++; });
-    return n;
-  }
-
-  // ---------------- drawing the panels ----------------
-  function drawBar() {
-    const when = new Date(M.svgSaved).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-    M.root.querySelector('#mrBar').innerHTML =
-      '<span class="soft small" title="' + esc(M.svgRel) + '">' + esc(M.svgRel.split('/').pop()) + ' · saved ' + esc(when) + '</span>' +
-      '<label class="small soft">Show <select id="mrShow">' +
-      [['all', 'Everything'], ['todo', 'Still to check'], ['warn', 'Warnings'], ['fix', 'Needs fixing']].map(function (o) { return '<option value="' + o[0] + '"' + (M.show === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
-      '<label class="small soft"><input type="checkbox" id="mrOutline"' + (M.outline ? ' checked' : '') + '> Outlines only (O)</label>' +
-      (M.aerials.length ? '<label class="small soft">Aerial <input type="range" id="mrAerial" min="0" max="1" step="0.05" value="' + M.aerialOpacity + '"></label>' : '') +
-      '<button type="button" class="btn small-btn" data-mr="zoomOut" title="Zoom out">−</button><button type="button" class="btn small-btn" data-mr="zoomIn" title="Zoom in">+</button>' +
-      '<button type="button" class="btn small-btn" data-mr="fit" title="Whole course (A)">Fit</button>' +
-      '<button type="button" class="btn small-btn" data-mr="reload" title="Read the file again">Reload</button>';
-  }
-  function drawProgress() {
-    const el = M.root.querySelector('#mrProg');
-    if (!el) return;
-    const n = counts();
-    const pct = n.all ? Math.round(100 * (n.all - n.todo) / n.all) : 0;
-    el.innerHTML = '<div class="mr-progbar"><span style="width:' + pct + '%"></span></div>' +
-      '<div class="small soft"><b>' + (n.all - n.todo) + ' of ' + n.all + '</b> checked · ' + n.keep + ' keep · ' + n.fix + ' fix · ' + n.delete + ' delete' + (n.done ? ' · ' + n.done + ' already done' : '') + '</div>';
-  }
-  function drawSide() {
-    const side = M.root.querySelector('#mrSide');
-    if (!M.items) return;
-    const n = counts();
-    const it = M.sel;
     if (M.plain) {
-      // 1.3.83: a finished file: no Keep or Fix shape by shape. Look it over, leave a note on any shape that's wrong, then Approve once.
-      const notes = M.items.filter(function (x) { const d = decOf(x); return d && (d.note || '').trim(); }).length;
-      let h2 = '<section class="mr-card"><h2>Look over the finished file</h2><p class="small soft">This is Claude Code\'s finished file, shown as it is. Click any shape that\'s wrong and write what to change. When you\'re happy, press Approve. <b>O</b> shows outlines only, <b>A</b> the whole course. Drag to move, scroll to zoom.</p>' +
-        '<div class="row"><button type="button" class="btn primary" data-mr="approve">' + (notes ? 'Send my ' + notes + ' note' + (notes > 1 ? 's' : '') : 'Approve the file') + '</button></div>' +
-        (notes ? '<p class="small mute">Claude Code fixes only what you noted and shows you just those spots.</p>' : '') + '</section>';
-      if (it) { const d = decOf(it) || {}; h2 += '<section class="mr-card mr-selcard"><div class="row between"><b>' + esc(it.layer) + (it.hole ? ' · hole ' + esc(it.hole) : '') + '</b><span class="mute small">' + esc(it.id) + '</span></div>' +
-        '<textarea id="mrNote" rows="3" placeholder="What should change on this shape? (for example: follow the aerial edge on the left side)">' + esc(d.note || '') + '</textarea>' +
-        '<div class="row"><button type="button" class="btn small-btn" data-mr="noteDone">Save note</button><button type="button" class="btn small-btn" data-mr="clear">Remove note</button></div></section>'; }
+      // 1.3.89: the Reviewer for a finished file: approve it, or go to the Tracer to fix anything (it opens there with the file loaded)
+      let h2 = '<section class="mr-card"><h2>Review the finished file</h2><p class="small soft">This is Claude Code\'s finished file, shown as it is. Look it over against the aerial (<b>O</b> outlines only, <b>A</b> whole course; drag to move, scroll to zoom).</p>' +
+        '<div class="row"><button type="button" class="btn primary" data-mr="approve">Looks good: approve</button><button type="button" class="btn" data-mr="toTracer">Something needs fixing</button></div>' +
+        '<p class="small mute">Something needs fixing opens the Tracer with this file loaded. Fix it there, then Save and send. Click a shape first to go straight to it.</p></section>';
+      if (it) h2 += '<section class="mr-card mr-selcard"><div class="row between"><b>' + esc(it.layer) + (it.hole ? ' · hole ' + esc(it.hole) : '') + '</b><span class="mute small">' + esc(it.id) + '</span></div>' +
+        '<div class="row"><button type="button" class="btn primary" data-mr="toTracer">Fix this in the Tracer</button></div></section>';
       side.innerHTML = h2; return;
     }
     let h = '<section class="mr-card"><h2>Map review</h2><p class="small soft">' +
@@ -393,7 +348,7 @@
   }
   async function approveFile() {
     const api = M.api;
-    const noted = M.items.filter(function (x) { const d = decOf(x); return d && (d.note || '').trim(); });
+    const noted = [];
     if (!confirm(noted.length ? 'Send your ' + noted.length + ' note' + (noted.length > 1 ? 's' : '') + ' to Claude Code? It fixes only those and shows you just those spots.' : 'Approve Claude Code\'s finished file as it is?')) return;
     try {
       const lines = noted.slice(0, 60).map(function (it) { return '- ' + it.layer + (it.hole ? ' hole ' + it.hole : '') + ' (' + it.id + '): ' + decOf(it).note.trim(); });
@@ -418,6 +373,7 @@
     else if (a === 'clear' && M.sel) { const it = M.sel; delete M.dec[it.id]; M.api.ls.set(key(), M.dec); styleOne(it); drawSide(); }
     else if (a === 'noteDone') { M.sel = null; restyle(); drawSide(); }
     else if (a === 'approve') { approveFile(); }
+    else if (a === 'toTracer') { if (M.api.goTrace) M.api.goTrace(M.sel ? M.sel.id : null); }
     else if (a === 'keepAll') {
       const list = M.items.filter(function (x) { return !checked(x); });
       if (!list.length) { M.api.toast('Nothing left to check.'); return; }
