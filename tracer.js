@@ -73,6 +73,16 @@
     const get = function (i) { return closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]; };
     const cor = function (i) { return closed ? !!corners[(i + n) % n] : (i <= 0 || i >= n - 1 || !!corners[i]); };
     const last = closed ? n : n - 1;
+    // 1.3.72: BSpline mode (like Inkscape's BSpline tool): the curve is pulled towards each point instead of passing through it,
+    // so it is always smooth and never bulges past your points. Corner points (C) are still hit exactly.
+    if (T.st && T.st.proj && T.st.proj.curve === 'bspline' && n >= 3) {
+      const ends = function (i) { const p = get(i); if (cor(i)) return p; const a = get(i - 1), b = get(i + 1); return [(a[0] + 4 * p[0] + b[0]) / 6, (a[1] + 4 * p[1] + b[1]) / 6]; };
+      for (let i = 0; i < last; i++) {
+        const p1 = get(i), p2 = get(i + 1);
+        out.push([ends(i), [(2 * p1[0] + p2[0]) / 3, (2 * p1[1] + p2[1]) / 3], [(p1[0] + 2 * p2[0]) / 3, (p1[1] + 2 * p2[1]) / 3], ends(i + 1)]);
+      }
+      return out;
+    }
     for (let i = 0; i < last; i++) {
       const p0 = get(i - 1), p1 = get(i), p2 = get(i + 1), p3 = get(i + 2);
       const k = 1 / 6;
@@ -86,7 +96,7 @@
     const pts = sh.pts; if (!pts.length) return '';
     if (pts.length < 3 && sh.kind === 'area') return 'M' + pts.map(function (p) { return p[0].toFixed(3) + ' ' + p[1].toFixed(3); }).join(' L');
     const closed = sh.kind === 'area', ss = segs(pts, sh.corners || [], closed);
-    let d = 'M' + f(pts[0]);
+    let d = 'M' + f(ss.length ? ss[0][0] : pts[0]);
     ss.forEach(function (s) { d += ' C' + f(s[1]) + ' ' + f(s[2]) + ' ' + f(s[3]); });
     return d + (closed ? ' Z' : '');
     function f(p) { return p[0].toFixed(3) + ' ' + p[1].toFixed(3); }
@@ -96,8 +106,9 @@
     tol = tol || 0.02;
     const pts = sh.pts, closed = sh.kind === 'area';
     if (pts.length < 2) return pts.slice();
-    const out = [pts[0].slice()];
-    segs(pts, sh.corners || [], closed).forEach(function (s) {
+    const ss0 = segs(pts, sh.corners || [], closed);
+    const out = [(ss0.length ? ss0[0][0] : pts[0]).slice()];
+    ss0.forEach(function (s) {
       const len = dist(s[0], s[1]) + dist(s[1], s[2]) + dist(s[2], s[3]);
       const n = Math.max(1, Math.min(400, Math.ceil(Math.sqrt(len / (8 * tol)) * 2)));
       for (let k = 1; k <= n; k++) {
@@ -1353,6 +1364,7 @@
       '<button type="button" class="btn small-btn" data-tr="undo" title="Ctrl+Z">Undo</button><button type="button" class="btn small-btn" data-tr="redo" title="Ctrl+Y">Redo</button>' +
       '<span class="tr-sep"></span>' + Object.keys(MAPS).map(function (k) { return '<button type="button" class="btn small-btn' + ((P().map || 'esri') === k && T.st.mapOn ? ' on' : '') + '" data-tr="map" data-m="' + k + '" title="' + esc(MAPS[k].note) + '">' + MAPS[k].label + (MAPS[k].wayback && seasonsReady() && P().seasons[MAPS[k].wayback] ? ' \'' + P().seasons[MAPS[k].wayback].date.slice(2, 4) : '') + '</button>'; }).join('') +
       '<label class="small soft"><input type="checkbox" id="trOutl"' + (T.st.outlines ? ' checked' : '') + '> Outlines</label>' +
+      '<label class="small soft" title="Smooth edges: Through points = the curve goes through every point you click. BSpline = like Inkscape\'s BSpline tool, the curve is pulled towards each point, always smooth, never bulges past your points. Corners (C) stay sharp either way."><select id="trCurve"><option value="through"' + (P().curve === 'bspline' ? '' : ' selected') + '>Curves: through points</option><option value="bspline"' + (P().curve === 'bspline' ? ' selected' : '') + '>Curves: BSpline</option></select></label>' +
       '<label class="small soft" title="How solid the shapes are (like Inkscape\'s layer opacity). 100 % hides the aerial under them.">Opacity <input type="range" id="trOpa" min="0" max="100" step="5" value="' + Math.round(opa() * 100) + '" style="width:80px;vertical-align:middle"> <span id="trOpaV">' + Math.round(opa() * 100) + '%</span></label>' +
       '<button type="button" class="btn small-btn" data-tr="fit" title="F">Fit</button>';
   }
@@ -1538,6 +1550,7 @@
     else if (t.id === 'trGpl' && t.files[0]) { await loadGpl(t.files[0]); }
     else if (t.id === 'trOutl') { T.st.outlines = t.checked; draw(); }
     else if (t.id === 'trCreekW') { snapshot(); const w = +t.value; P().shapes.forEach(function (x) { if (x.surface === 'Creek' && x.kind === 'path') x.width = w; }); save(); draw(); const v = T.root.querySelector('#trCreekWV'); if (v) v.textContent = w + ' m'; status('Every creek is now ' + w + ' m wide. Claude Code fits the real banks from the lidar when it finishes the file.'); }
+    else if (t.id === 'trCurve') { P().curve = t.value; save(true); draw(); drawUi(); status(t.value === 'bspline' ? 'BSpline curves: smooth, pulled towards your points (like Inkscape\'s BSpline). Corners (C) stay sharp.' : 'Curves go through every point you click.'); }
     else if (t.id === 'trOpa') { P().opacity = (+t.value) / 100; save(true); draw(); const v = T.root.querySelector('#trOpaV'); if (v) v.textContent = t.value + '%'; }
     else if (t.id === 'trFName') { const sh = selShape(); if (sh) { sh.name = t.value; save(); draw(); side(); } }
     else if (t.id === 'trFNotes') { const sh = selShape(); if (sh) { sh.notes = t.value; save(); } }
