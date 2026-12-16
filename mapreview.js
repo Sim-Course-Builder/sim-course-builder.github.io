@@ -251,11 +251,14 @@
     const it = M.sel;
     if (M.plain) {
       // 1.3.89: the Reviewer for a finished file: approve it, or go to the Tracer to fix anything (it opens there with the file loaded)
+      // 1.3.95: fixes go to Claude Code from here (the Tracer can't load a finished file reliably yet)
+      const notes = M.items.filter(function (x) { const d = decOf(x); return d && (d.note || '').trim(); }).length;
       let h2 = '<section class="mr-card"><h2>Review the finished file</h2><p class="small soft">This is Claude Code\'s finished file, shown as it is. Look it over against the aerial (<b>O</b> outlines only, <b>A</b> whole course; drag to move, scroll to zoom).</p>' +
-        '<div class="row"><button type="button" class="btn primary" data-mr="approve">Looks good: approve</button><button type="button" class="btn" data-mr="toTracer">Something needs fixing</button></div>' +
-        '<p class="small mute">Something needs fixing opens the Tracer with this file loaded. Fix it there, then Save and send. Click a shape first to go straight to it.</p></section>';
-      if (it) h2 += '<section class="mr-card mr-selcard"><div class="row between"><b>' + esc(it.layer) + (it.hole ? ' · hole ' + esc(it.hole) : '') + '</b><span class="mute small">' + esc(it.id) + '</span></div>' +
-        '<div class="row"><button type="button" class="btn primary" data-mr="toTracer">Fix this in the Tracer</button></div></section>';
+        (notes ? '<div class="row"><button type="button" class="btn primary" data-mr="approve">Send ' + notes + ' fix' + (notes > 1 ? 'es' : '') + ' to Claude Code</button></div><p class="small mute">Claude Code fixes only these spots, then shows you the file again.</p>'
+          : '<div class="row"><button type="button" class="btn primary" data-mr="approve">Looks good: approve</button></div><p class="small mute">Something wrong? Click the shape and write what to fix.</p>') + '</section>';
+      if (it) { const d = decOf(it) || {}; h2 += '<section class="mr-card mr-selcard"><div class="row between"><b>' + esc(it.layer) + (it.hole ? ' · hole ' + esc(it.hole) : '') + '</b><span class="mute small">' + esc(it.id) + '</span></div>' +
+        '<textarea id="mrNote" rows="3" placeholder="What\'s wrong with this shape? (for example: rough missing here, follow the aerial edge)">' + esc(d.note || '') + '</textarea>' +
+        '<div class="row"><button type="button" class="btn small-btn" data-mr="noteDone">Add this fix</button><button type="button" class="btn small-btn" data-mr="clear">Remove</button></div></section>'; }
       side.innerHTML = h2; return;
     }
     let h = '<section class="mr-card"><h2>Map review</h2><p class="small soft">' +
@@ -391,7 +394,7 @@
   }
   async function approveFile() {
     const api = M.api;
-    const noted = [];
+    const noted = M.items.filter(function (x) { const d = decOf(x); return d && (d.note || '').trim(); });
     if (!confirm(noted.length ? 'Send your ' + noted.length + ' note' + (noted.length > 1 ? 's' : '') + ' to Claude Code? It fixes only those and shows you just those spots.' : 'Approve Claude Code\'s finished file as it is?')) return;
     try {
       const lines = noted.slice(0, 60).map(function (it) { return '- ' + it.layer + (it.hole ? ' hole ' + it.hole : '') + ' (' + it.id + '): ' + decOf(it).note.trim(); });
