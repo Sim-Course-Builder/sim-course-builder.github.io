@@ -91,6 +91,8 @@
       if (!svgFile) { const t = await api.findTracingSvg(cDir); if (t) { svgFile = t.file; M.svgRel = t.rel; } }
       if (!svgFile) throw new Error('No tracing SVG in the course folder yet. The map draft is made at the start of Phase 3 (the existing map check).');
       M.plain = !M.infoRel || !M.info.svg || api.relFromAbs(cDir, null, M.info.svg).replace(/\\/g, '/') !== M.svgRel;
+      M.gate = null;
+      for (const rel of ['map_review/FINISH_CHECK.json', 'phase3/FINISH_CHECK.json']) { try { const gf = await api.getByRel0(cDir, null, rel); if (gf) { M.gate = JSON.parse(await gf.text()); M.gateRel = rel; break; } } catch (e) {} }
       M.svgFile = svgFile;
       M.svgSaved = svgFile.lastModified;
       await buildSvg(await svgFile.text(), cDir);
@@ -253,7 +255,11 @@
       // 1.3.89: the Reviewer for a finished file: approve it, or go to the Tracer to fix anything (it opens there with the file loaded)
       // 1.3.95: fixes go to Claude Code from here (the Tracer can't load a finished file reliably yet)
       const notes = M.items.filter(function (x) { const d = decOf(x); return d && (d.note || '').trim(); }).length;
-      let h2 = '<section class="mr-card"><h2>Review the finished file</h2><p class="small soft">This is Claude Code\'s finished file, shown as it is. Look it over against the aerial (<b>O</b> outlines only, <b>A</b> whole course; drag to move, scroll to zoom).</p>' +
+      const gate = M.gate && Array.isArray(M.gate.checks) ? M.gate.checks : null, bad = gate ? gate.filter(function (g) { return !g.ok; }) : [];
+      const gateH = '<section class="mr-card"><h2>Claude Code\'s checks</h2>' + (!gate ? '<p class="small" style="color:var(--gold)">Claude Code hasn\'t posted its checks for this file yet (map_review/FINISH_CHECK.json). Wait for them before you approve.</p>'
+        : gate.map(function (g, gi) { return '<div class="row between small" style="margin:4px 0"><span>' + (g.ok ? '✓ ' : '✗ ') + esc(g.name || 'Check') + (g.ok ? '' : ': ' + esc(g.text || ((g.items || []).length + ' to fix'))) + '</span>' + (g.ok ? '' : '<span class="row" style="gap:4px">' + ((g.items || []).length ? '<button type="button" class="btn small-btn" data-mr="gateGo" data-g="' + gi + '">Show</button>' : '') + '<button type="button" class="btn small-btn primary" data-mr="gateFix" data-g="' + gi + '">Fix all</button></span>') + '</div>'; }).join('') +
+          (bad.length > 1 ? '<div class="row"><button type="button" class="btn primary" data-mr="gateFixAll">Fix all ' + bad.length + ' problems</button></div>' : '')) + '</section>';
+      let h2 = gateH + '<section class="mr-card"><h2>Review the finished file</h2><p class="small soft">This is Claude Code\'s finished file, shown as it is. Look it over against the aerial (<b>O</b> outlines only, <b>A</b> whole course; drag to move, scroll to zoom).</p>' +
         (notes ? '<div class="row"><button type="button" class="btn primary" data-mr="approve">Send ' + notes + ' fix' + (notes > 1 ? 'es' : '') + ' to Claude Code</button></div><p class="small mute">Claude Code fixes only these spots, then shows you the file again.</p>'
           : '<div class="row"><button type="button" class="btn primary" data-mr="approve">Looks good: approve</button></div><p class="small mute">Something wrong? Click the shape and write what to fix.</p>') + '</section>';
       if (it) { const d = decOf(it) || {}; h2 += '<section class="mr-card mr-selcard"><div class="row between"><b>' + esc(it.layer) + (it.hole ? ' · hole ' + esc(it.hole) : '') + '</b><span class="mute small">' + esc(it.id) + '</span></div>' +
@@ -392,6 +398,15 @@
       api.toast('Sent to Claude Code (inbox item ' + k + ').');
     } catch (e) { api.toast('Could not send: ' + e.message); }
   }
+  async function gateFix(list) {
+    try {
+      const body = 'From the Reviewer in the app (' + M.svgRel + '): fix all of these, by script, on a backed-up copy. Don\'t change anything else, don\'t rebuild and don\'t redraw my shapes:\n' +
+        list.map(function (g) { return '- ' + (g.name || 'Check') + ': ' + (g.text || '') + ((g.items || []).length ? ' (' + (g.items || []).slice(0, 30).map(function (x) { return x.id || x; }).join(', ') + ((g.items || []).length > 30 ? ', …' : '') + ')' : ''); }).join('\n') +
+        '\nThen run the finish gate again, write map_review/FINISH_CHECK.json and show me the file in the Reviewer.';
+      const k = await M.api.writeInbox('FIX ALL FROM THE REVIEWER', body);
+      M.api.toast('Sent to Claude Code (inbox item ' + k + '). The Reviewer shows the new checks when it\'s done.');
+    } catch (e) { M.api.toast('Could not send: ' + e.message); }
+  }
   async function approveFile() {
     const api = M.api;
     const noted = M.items.filter(function (x) { const d = decOf(x); return d && (d.note || '').trim(); });
@@ -419,6 +434,8 @@
     else if (a === 'clear' && M.sel) { const it = M.sel; delete M.dec[it.id]; M.api.ls.set(key(), M.dec); styleOne(it); drawSide(); }
     else if (a === 'noteDone') { M.sel = null; restyle(); drawSide(); }
     else if (a === 'approve') { approveFile(); }
+    else if (a === 'gateGo') { const g = M.gate.checks[+b.dataset.g], ids = (g.items || []).map(function (x) { return x.id || x; }); M.gi = ((M.gi || 0) + 1) % Math.max(1, ids.length); const it = M.items.find(function (x) { return x.id === ids[M.gi]; }) || M.items.find(function (x) { return ids.indexOf(x.id) >= 0; }); if (it) { select(it, true); drawSide(); } else M.api.toast('Those shapes are not in this file.'); }
+    else if (a === 'gateFix' || a === 'gateFixAll') { gateFix(a === 'gateFix' ? [M.gate.checks[+b.dataset.g]] : M.gate.checks.filter(function (g) { return !g.ok; })); }
     else if (a === 'toTracer') { if (M.api.goTrace) M.api.goTrace(M.sel ? M.sel.id : null); }
     else if (a === 'keepAll') {
       const list = M.items.filter(function (x) { return !checked(x); });

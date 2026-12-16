@@ -198,6 +198,8 @@
     let proj = null; try { proj = JSON.parse(localStorage.getItem(key()) || 'null'); } catch (e) {}
     T.st = { proj: proj || blankProject(), tool: 'select', surface: 'Green', fkind: 'Bridge', sel: null, selPt: -1, draft: null, undo: [], redo: [], vb: null, mapOn: true, checks: null, showChecks: false };
     if (!T.st.proj.name && c && c.name) T.st.proj.name = c.name;
+    // 1.3.96: the finished file is checked in the Reviewer, not here: if it was loaded into the Tracer before, put your own tracing back
+    if (T.st.proj.myTracing) { const pj = T.st.proj; pj.shapes = pj.shapes.filter(isF).concat(pj.myTracing); delete pj.myTracing; delete pj.reviewFile; delete pj.reviewAt; try { localStorage.setItem(key(), JSON.stringify(pj)); } catch (e) {} }
     build(); host.appendChild(T.root);
     // 1.3.34: a Check you already ran stays (and keeps itself up to date) after a reload
     if (T.st.proj.checkedAt) { T.st.checks = (T.st.proj.teeChecks || []).slice(); T.st.teeNote = T.st.proj.teeNote || ''; T.st.showChecks = true; }

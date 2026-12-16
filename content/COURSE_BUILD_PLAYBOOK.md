@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-16i** · Dec 16, 2026
+**Version 2026-12-16j** · Dec 16, 2026
 
 > **Read this first**
 >
@@ -2217,6 +2217,9 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - What not to flag: the editor's lighting or sky (judge those in GSPro), distant low detail, and a blocked camera (report it once as "camera blocked").
 
 ## What changed in this version
+
+**2026-12-16j**
+- The finish gate's results go to map_review/FINISH_CHECK.json. The builder checks the finished file in the app's Reviewer, sees each check, and can press Fix all (Claude Code fixes those by script, runs the gate again and shows the file again).
 
 **2026-12-16i**
 - Finish gate (tracer mode): before the builder sees the finished file, Claude Code checks it by script and fixes every failure itself: all the builder's shapes there and unchanged, every hole's tee and green, no deep rough but the builder's, no empty spots inside the course edge, layer order and SVG Jobs checks. The review shows the five results. No rebuilds unless the builder asks.
