@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.67",
-  "playbook_version": "2026-12-16d",
+  "app_version": "1.3.68",
+  "playbook_version": "2026-12-16e",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
-  "playbook_md5": "aadc892d17b9c93fdd5e1d60a5242712",
+  "playbook_md5": "289ccd4ce38967d80e2c33a91f7e604b",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook 2026-12-16e / app 1.3.68: an All creeks width slider in the Creek layer (match it by eye); Claude Code widens each creek to the real channel from lidar cross-sections when it finishes the file (10-minute time-box).",
     "App 1.3.67: How to use the Tracer: short directions and the keys at the top of the Tracer (open the first time, then one click away).",
     "App 1.3.66: a point you add on a straight edge (or on Concrete, Tees and other sharp surfaces) is a corner, so the edge stays straight instead of bending.",
     "App 1.3.65: a shape no longer moves when you click or drag inside it by accident; hold Shift and drag to move a whole shape.",

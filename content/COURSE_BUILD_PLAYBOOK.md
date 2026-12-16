@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-16d** · Dec 15, 2026
+**Version 2026-12-16e** · Dec 15, 2026
 
 > **Read this first**
 >
@@ -2186,6 +2186,7 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - From a green toward a wall: collar, then at least 1 m of rough, then the wall.
 - **Deep rough comes from the builder (tracer mode).** The Deep Rough shapes in the tracing are the woods and brush the builder outlined (often on the Tracer's Winter photo). Use them as drawn: they are the only deep rough inside the course. **Rough fills every empty space up to the course boundary** (the Fairway Mapper boundary in the tracing; if the course has none, ask the builder to draw it): everything not already a fairway, green, tee, bunker, water, paving or the builder's deep rough, including the ground under single trees. Never make deep rough from tree canopy on your own. Never draw deep rough yourself, from the lidar, the aerial or anything else: it's a builder job. If the builder marked none, ask once in the review whether the course has woods or brush to add; until then everything in play is rough.
 - **Tracing order (tracer mode): Fairway Mapper first, then trace the rest.** OpenStreetMap (what Fairway Mapper edits) is the starting truth for every layer it has; the builder traces the rest, always including the concrete. Claude Code never generates paving from the aerial or the lidar: it uses the builder's Concrete shapes as drawn, and makes a missing building pad from the footprint (OpenStreetMap, else Microsoft's open US Building Footprints) grown 1 m with sharp corners.
+- **Creek width (tracer mode):** creek lines are channel centre lines; Claude Code widens each to the real channel from lidar cross-sections every 3 m (bank top each side, smoothed, never narrower than the builder's width, centre line unchanged, 10-minute time-box, builder's width kept where no clear banks).
 - **Finished course SVG (run on the written file, not the shapes in memory):** no stacked duplicate nodes; deep rough stops at the course boundary (OpenStreetMap golf course outline or the property line on the aerial) and never covers houses, yards or roads outside it; mown grass between holes (even stripes on the aerial, smooth on the lidar) is rough, not deep rough; no bare aerial left inside the boundary, including strips along creeks and bayous; the clubhouse, cart barn and maintenance yard each sit on a smooth pad (from the building footprint, no spikes); car parks, drives and roads are Concrete, not rough; every tee and green is in a hole layer (a tee by another hole's green is asked about, not guessed); cart paths are unbroken across bridges.
 
 **Tees, pins, out of bounds and hazards (Phase 10)**
@@ -2216,6 +2217,9 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - What not to flag: the editor's lighting or sky (judge those in GSPro), distant low detail, and a blocked camera (report it once as "camera blocked").
 
 ## What changed in this version
+
+**2026-12-16e**
+- Creeks: the Tracer's Creek layer has one width slider for all creeks (set it by eye on the photo), and Claude Code widens each creek to the real channel from lidar cross-sections when it finishes the file.
 
 **2026-12-16d**
 - You draw the deep rough; Claude Code fills every empty space up to the course boundary with rough.
