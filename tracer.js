@@ -496,11 +496,24 @@
     }
     const d = T.st.draft;
     if (d && d.pts.length) {
-      const tmp = { pts: d.pts.concat(T.st.hover ? [T.st.hover] : []), corners: [], kind: d.kind === 'feature' ? 'line' : d.kind, width: d.width };
-      g.appendChild(el('path', { d: pathD(tmp), fill: d.kind === 'path' ? 'none' : colorOf(d.surface), 'fill-opacity': 0.3, stroke: d.kind === 'path' ? colorOf(d.surface) : '#ffffff', 'stroke-width': d.kind === 'path' ? (d.width || 2.5) : 1.5, 'vector-effect': d.kind === 'path' ? '' : 'non-scaling-stroke', 'pointer-events': 'none', 'stroke-opacity': 0.8 }));
+      // 1.3.53: an area is drawn as an open line (like Inkscape) until you close it on the first point or press Enter
+      const tmp = { pts: d.pts.concat(T.st.hover ? [T.st.hover] : []), corners: [], kind: d.kind === 'feature' || d.kind === 'area' ? 'line' : d.kind, width: d.width };
+      g.appendChild(el('path', { d: pathD(tmp), fill: d.kind === 'path' || d.kind === 'area' ? 'none' : colorOf(d.surface), 'fill-opacity': 0.3, stroke: d.kind === 'path' ? colorOf(d.surface) : '#ffffff', 'stroke-width': d.kind === 'path' ? (d.width || 2.5) : 1.5, 'vector-effect': d.kind === 'path' ? '' : 'non-scaling-stroke', 'pointer-events': 'none', 'stroke-opacity': 0.8 }));
       d.pts.forEach(function (p) { g.appendChild(el('circle', { cx: p[0], cy: p[1], r: r * 0.8, class: 'tr-pt draft', 'pointer-events': 'none' })); });
+      if (d.kind === 'area' && d.pts.length >= 3) { const f = d.pts[0], near = T.st.hover && dist(T.st.hover, f) < pxToM(12); g.appendChild(el('circle', { cx: f[0], cy: f[1], r: r * (near ? 2 : 1.4), fill: near ? '#6fd08c' : 'none', stroke: '#6fd08c', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' })); }
     }
+    draftBar();
     if (T.st.flash) { const b = T.st.flash; g.appendChild(el('circle', { cx: b[0], cy: b[1], r: pxToM(18), fill: 'none', stroke: '#FF6BD6', 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' })); }
+  }
+  // 1.3.53: while drawing, two buttons on the map: take back the last point, or finish
+  function draftBar() {
+    const st = T.root && T.root.querySelector('#trStage'); if (!st) return;
+    let b = st.querySelector('.tr-draftbar');
+    const d = T.st.draft;
+    if (!d || !d.pts.length || d.kind === 'feature' && !d.pts.length) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.className = 'tr-draftbar'; st.appendChild(b); }
+    const html = '<button type="button" class="btn small-btn" data-tr="undoPt">Undo last point (Backspace)</button>' + (d.pts.length >= (d.kind === 'area' ? 3 : 2) ? '<button type="button" class="btn small-btn primary" data-tr="finishDraft">' + (d.kind === 'area' ? 'Close and finish (Enter)' : 'Finish (Enter)') + '</button>' : '') + '<button type="button" class="btn small-btn" data-tr="cancelDraft">Cancel (Esc)</button>';
+    if (b.innerHTML !== html) b.innerHTML = html;   // only when it changes, so a click isn't lost to a redraw
   }
   function pxToM(px) { if (!T.svg) return 1; const m = T.svg.getScreenCTM(); return m ? px / m.a : px; }
   function status(t) { const s = T.root && T.root.querySelector('#trStatus'); if (s) s.textContent = t; }
@@ -516,6 +529,7 @@
   // ---------------- mouse ----------------
   function onDown(e) {
     if (!T.svg) return;
+    if (e.target.closest && e.target.closest('.tr-draftbar')) return;   // the draw buttons on the map aren't map clicks
     T.root.querySelector('#trStage').focus({ preventScroll: true });
     const m = toM(e.clientX, e.clientY);
     const pan = e.button === 1 || e.button === 2 || T.space || T.st.tool === 'hand';
@@ -562,7 +576,7 @@
   }
 
   // ---------------- drawing tools ----------------
-  function setTool(t) { if (T.st.draft && t !== T.st.tool) finishDraft(); T.st.tool = t; T.st.hover = null; drawBar(); status(t === 'draw' ? 'Click around the edge of the ' + T.st.surface.toLowerCase() + '. Enter or double-click finishes, Backspace removes the last point, Esc cancels.' : t === 'path' ? 'Click along the CENTRE of the path. Enter or double-click finishes.' : t === 'feature' ? 'Hero feature (' + T.st.fkind + '): click on the map where it is. (Optional: hold Shift and click along or around it to outline it, then press Enter.)' : 'Click a shape to select it, drag its points, double-click its edge to add a point, C makes a point sharp.'); }
+  function setTool(t) { if (T.st.draft && t !== T.st.tool) finishDraft(); T.st.tool = t; T.st.hover = null; drawBar(); status(t === 'draw' ? 'Click around the edge of the ' + T.st.surface.toLowerCase() + '. Click the first point again (or Enter) to close it. Backspace or Ctrl+Z takes back the last point, Esc cancels.' : t === 'path' ? 'Click along the CENTRE of the path. Enter or double-click finishes.' : t === 'feature' ? 'Hero feature (' + T.st.fkind + '): click on the map where it is. (Optional: hold Shift and click along or around it to outline it, then press Enter.)' : 'Click a shape to select it, drag its points, double-click its edge to add a point, C makes a point sharp.'); }
   function addDraftPoint(m) {
     if (!T.st.draft) T.st.draft = T.st.tool === 'feature' ? { surface: 'Feature', kind: 'feature', pts: [] } : { surface: T.st.surface, kind: T.st.tool === 'path' ? 'path' : 'area', pts: [], width: T.st.tool === 'path' ? (T.st.surface === 'Creek' ? 2 : +(P().pathWidth || 2.5)) : undefined };
     const d = T.st.draft;
@@ -572,6 +586,7 @@
       if (near) { snapshot(); if (dist(near.pts[0], m) < 1.5) near.pts.reverse(); T.st.extend = near.id; d.pts = []; }
     }
     if (d.pts.length && dist(d.pts[d.pts.length - 1], m) < pxToM(3)) return;
+    if (d.kind === 'area' && d.pts.length >= 3 && dist(d.pts[0], m) < pxToM(12)) { finishDraft(); return; }   // 1.3.53: click the first point to close it
     d.pts.push(m); drawUi();
   }
   function finishDraft() {
@@ -1368,6 +1383,9 @@
     else if (a === 'del') delSel();
     else if (a === 'corner') toggleCorner();
     else if (a === 'osm') pullOsm();
+    else if (a === 'undoPt') { if (T.st.draft) { T.st.draft.pts.pop(); if (!T.st.draft.pts.length) T.st.draft = null; drawUi(); } }
+    else if (a === 'finishDraft') finishDraft();
+    else if (a === 'cancelDraft') { T.st.draft = null; T.st.extend = null; drawUi(); }
     else if (a === 'layer') { const k = b.dataset.s; T.st.surface = k; T.st.only = T.st.only === k ? null : k; if (T.st.only && (T.st.tool === 'select' || T.st.tool === 'hand')) setTool('draw'); draw(); side(); }
     else if (a === 'layerAll') { T.st.only = null; draw(); side(); }
     else if (a === 'nextDraft') nextDraft();
@@ -1414,7 +1432,7 @@
     const tg = e.target;
     if (tg && /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)) { if (e.key === 'Escape' || (e.key === 'Enter' && tg.tagName === 'INPUT')) tg.blur(); return; }
     const k = e.key;
-    if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'Z')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+    if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'Z')) { e.preventDefault(); if (!e.shiftKey && T.st.draft && T.st.draft.pts.length) { T.st.draft.pts.pop(); if (!T.st.draft.pts.length) T.st.draft = null; drawUi(); return; } if (e.shiftKey) redo(); else undo(); return; }
     if ((e.ctrlKey || e.metaKey) && (k === 'y' || k === 'Y')) { e.preventDefault(); redo(); return; }
     if ((e.ctrlKey || e.metaKey) && (k === 's' || k === 'S')) { e.preventDefault(); saveToCourse(false); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1426,7 +1444,7 @@
     else if (lk === 'v') setTool('select'); else if (lk === 'p') setTool('draw'); else if (lk === 'l') setTool('path'); else if (lk === 'h') setTool('hand');
     else if (k === 'Enter') finishDraft();
     else if (k === 'Escape') { if (T.st.draft) { T.st.draft = null; T.st.extend = null; drawUi(); } else { T.st.sel = null; T.st.selPt = -1; draw(); side(); } }
-    else if (k === 'Backspace' && T.st.draft) { T.st.draft.pts.pop(); drawUi(); }
+    else if ((k === 'Backspace' || k === 'Delete') && T.st.draft) { T.st.draft.pts.pop(); if (!T.st.draft.pts.length) T.st.draft = null; drawUi(); }
     else if (k === 'Delete' || k === 'Backspace') delSel();
     else if (lk === 'k') { const sh = selShape(); if (sh && sh.draft) { snapshot(); delete sh.draft; save(); draw(); nextDraftOrStay(); } }
     else if (lk === 'n') nextDraft();
