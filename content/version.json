@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.44",
-  "playbook_version": "2026-12-15k",
+  "app_version": "1.3.45",
+  "playbook_version": "2026-12-15l",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
-  "playbook_md5": "4678bfaf6150f4cbb5ecde6195e6c3f9",
+  "playbook_md5": "4c6ad91756db1634e033b4ed34cec725",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "Playbook 2026-12-15l / app 1.3.45: Claude Code drafts the woods and brush while you trace (OpenStreetMap where mapped, otherwise lidar and a winter photo); the Tracer's Woods draft button brings them in as drafts to keep or fix. Pull map shapes also brings the course boundary, and Claude Code clips deep rough to it.",
     "Playbook 2026-12-15k / app 1.3.44: Tracer Summer and Winter photos (Esri World Imagery Wayback; Winter shows the ground under the trees). You mark woods and brush as Deep Rough (Pull map shapes adds mapped woods as drafts, and Check reminds you); Claude Code uses them as drawn and makes the rest rough.",
     "App 1.3.43: when you answer a question about one of Claude Code's steps, that step switches to Answered (Claude Code is working on it) straight away.",
     "Playbook 2026-12-15j / app 1.3.42: the Tracer Check now finds tees or greens on the wrong hole (pick the hole in the shape box), cart path gaps at bridges (Join all) and a missing car park; Pull map shapes brings car parks, roads and hole numbers; no duplicate nodes in the saved SVG. Claude Code checks the finished SVG for deep rough outside the course, mown grass drawn as deep rough, bare aerial and spiky pads. Fast mode skips the second review agent when these checks pass.",

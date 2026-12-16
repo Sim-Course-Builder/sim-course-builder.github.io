@@ -645,6 +645,7 @@ These are the only rules you carry all the time. Everything else lives in the st
 **How:**
 1. Check calibration.json (unity_origin_SW_utm) and course_config.json (utm_epsg, terrain_size_m) exist and agree with the Phase 2 terrain.
 2. If either is missing, make it from the Phase 2 lidar data, then tell the builder the Tracer is ready.
+3. **Woods and brush draft (do it while the builder traces, so it is ready early):** write `tracer/woods_draft.json`: `{"epsg": <the square's EPSG>, "source": "OpenStreetMap" or "lidar + winter photo", "made": "<time>", "shapes": [{"kind": "woods" or "brush", "ring": [[E, N], ...]}]}` with ground positions (E/N). First use OpenStreetMap where the course is mapped (natural=wood or scrub, landuse=forest, clipped to the leisure=golf_course boundary); it's one small download, and the Starter message allows it. Otherwise use solid woods (lidar class 5 canopy over about 70 % of a 10-15 m area, with no mown grass between the trees on a winter photo) and brush (class 3/4 returns more than about 5 in / 0.13 m above the ground, smoothed). Smooth every outline. Never count single trees over mown grass. Tell the builder in one line that the Tracer's **Woods draft** button is ready; the builder keeps or fixes each draft.
 
 **Done when:** The Tracer's "Use my course square" opens the right square.
 
@@ -659,9 +660,10 @@ These are the only rules you carry all the time. Everything else lives in the st
 
 **How:**
 1. Open Tracer › Use my course square. Pull the OpenStreetMap drafts in, then keep or fix each one.
-2. Draw the rest with the surface keys (1-0). Press Check and fix what it finds.
-3. Mark every bridge, wall, building, waterfall and other built thing with the ★ tool: name, notes and photos.
-4. Press Save and send to Claude Code.
+2. Press **Woods draft from Claude Code** when it lights up, and keep or fix each woods and brush draft (the **Winter** photo shows them best). Outline any woods or brush it missed in Deep Rough (7).
+3. Draw the rest with the surface keys (1-0). Press Check and fix what it finds.
+4. Mark every bridge, wall, building, waterfall and other built thing with the ★ tool: name, notes and photos.
+5. Press Save and send to Claude Code.
 
 **Done when:** A "TRACING FROM THE TRACER" inbox item is in.
 

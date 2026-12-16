@@ -192,6 +192,7 @@
     side();
     if (T.st.proj.checkedAt && T.st.proj.square) setTimeout(function () { runChecks(true); }, 0);
     knownSends(c, cid);
+    setTimeout(function () { woodsDraft(true); }, 500);
   }
   // 1.3.40: remember sends made before this was saved in the project: the app's "tracing sent" mark, or the files in the course folder
   async function knownSends(c, cid) {
@@ -461,6 +462,7 @@
         g.appendChild(e);
       });
     });
+    (P().boundary || []).forEach(function (b) { g.appendChild(el('path', { d: 'M' + b.map(function (q) { return q[0] + ',' + q[1]; }).join(' L') + ' Z', fill: 'none', stroke: '#ffffff', 'stroke-width': 2.5, 'stroke-opacity': 0.8, 'stroke-dasharray': '10 6', 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' })); });
     (P().holes || []).forEach(function (h) {
       if (h.pts.length < 1) return;
       if (h.pts.length > 1) g.appendChild(el('path', { d: 'M' + h.pts.map(function (q) { return q[0] + ',' + q[1]; }).join(' L'), fill: 'none', stroke: '#ffffff', 'stroke-width': 1.2, 'stroke-opacity': 0.7, 'stroke-dasharray': '2 5', 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }));
@@ -601,7 +603,7 @@
     const c = [xyToLL(0, 0), xyToLL(s.size, s.size), xyToLL(0, s.size), xyToLL(s.size, 0)];
     const lats = c.map(function (p) { return p.lat; }), lons = c.map(function (p) { return p.lon; });
     const bb = [Math.min.apply(null, lats), Math.min.apply(null, lons), Math.max.apply(null, lats), Math.max.apply(null, lons)].map(function (v) { return v.toFixed(6); }).join(',');
-    const q = '[out:json][timeout:90];(way["golf"](' + bb + ');relation["golf"](' + bb + ');way["natural"="water"](' + bb + ');relation["natural"="water"](' + bb + ');way["waterway"~"stream|ditch|drain|river|canal"](' + bb + ');way["highway"]["golf_cart"](' + bb + ');way["highway"="service"]["service"="golf_cart"](' + bb + ');way["amenity"="parking"](' + bb + ');way["natural"~"^(wood|scrub|heath)$"](' + bb + ');relation["natural"="wood"](' + bb + ');way["landuse"="forest"](' + bb + ');relation["landuse"="forest"](' + bb + ');way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service)$"](' + bb + '););out geom;';
+    const q = '[out:json][timeout:90];(way["golf"](' + bb + ');relation["golf"](' + bb + ');way["natural"="water"](' + bb + ');relation["natural"="water"](' + bb + ');way["waterway"~"stream|ditch|drain|river|canal"](' + bb + ');way["highway"]["golf_cart"](' + bb + ');way["highway"="service"]["service"="golf_cart"](' + bb + ');way["amenity"="parking"](' + bb + ');way["natural"~"^(wood|scrub|heath)$"](' + bb + ');way["leisure"="golf_course"](' + bb + ');relation["leisure"="golf_course"](' + bb + ');relation["natural"="wood"](' + bb + ');way["landuse"="forest"](' + bb + ');relation["landuse"="forest"](' + bb + ');way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service)$"](' + bb + '););out geom;';
     status('Asking OpenStreetMap for the course features… (can take up to a minute)');
     let js = null;
     // 1.3.28: more OpenStreetMap servers, tried in turn, and a second round after a short wait (they are often busy)
@@ -622,6 +624,7 @@
     if (!js) { status('OpenStreetMap didn\'t answer (' + lastErr + '). Its servers are busy: try Pull map shapes again in a few minutes, or keep tracing by hand.'); return; }
     const holes = osmHoles(js);
     if (holes.length) { P().holes = holes; }
+    const bnd = osmBoundary(js); if (bnd.length) P().boundary = bnd;   // 1.3.45: the course boundary, when it's mapped
     const made = osmToShapes(js);
     if (!made.length && holes.length) { assignHoles(); save(); draw(); side(); status('OpenStreetMap: ' + holes.length + ' hole lines (hole numbers) added. No new shapes.'); return; }
     if (!made.length) { status('OpenStreetMap has no golf shapes inside this square. Trace it by hand (or with Claude Code\'s help).'); return; }
@@ -646,6 +649,45 @@
     return out.sort(function (a, b) { return a.ref - b.ref; });
   }
   function segDist(p, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy; let u = l ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l : 0; u = Math.max(0, Math.min(1, u)); return Math.hypot(p[0] - a[0] - u * dx, p[1] - a[1] - u * dy); }
+  function osmBoundary(js) {
+    const s = sq(), out = [];
+    (js.elements || []).forEach(function (e) {
+      const t = e.tags || {}; if (t.leisure !== 'golf_course') return;
+      const rings = [];
+      if (e.type === 'way' && e.geometry) rings.push(e.geometry);
+      if (e.type === 'relation' && e.members) e.members.forEach(function (m) { if (m.role === 'outer' && m.geometry) rings.push(m.geometry); });
+      rings.forEach(function (g) { const pts = g.map(function (p) { return llToXY(p.lat, p.lon); }); if (pts.length > 3 && pts.some(function (p) { return p[0] > 0 && p[1] > 0 && p[0] < s.size && p[1] < s.size; })) out.push(pts); });
+    });
+    return out;
+  }
+  // 1.3.45: Claude Code's woods-and-brush draft (tracer/woods_draft.json, ground positions E/N), brought in as Deep Rough drafts
+  async function woodsDraft(quietCheck) {
+    const api = T.api, c = api.S.current;
+    if (!c || c.demo || !c.handle) { if (!quietCheck) toast('Open your course folder first.'); return; }
+    try {
+      if (await api.permOf(c.handle, !quietCheck) !== 'granted') return;
+      const cDir = await api.courseDir(c, false);
+      const txt = api.readText ? await api.readText(cDir, 'tracer/woods_draft.json') : null;
+      if (!txt) { if (!quietCheck) toast('Not ready yet: Claude Code makes the woods draft in Phase 2. This button lights up when it\'s there.'); return; }
+      const js = JSON.parse(txt);
+      if (quietCheck) { if ((js.made || txt.length) !== P().woodsIn) { T.st.woodsReady = true; side(); } return; }
+      const s = sq(), zs = epsgZone(s.epsg), zf = epsgZone(js.epsg || s.epsg);
+      const toXY = function (q) { if (+js.epsg === +s.epsg || !js.epsg) return [q[0] - s.e0, s.size - (q[1] - s.n0)]; if (!zf || !zs) throw new Error('unknown map projection EPSG ' + js.epsg); const ll = utm2ll(q[0], q[1], zf.zone, zf.south); return llToXY(ll.lat, ll.lon); };
+      const have = P().shapes.filter(function (x) { return x.surface === 'Deep Rough'; }).map(function (x) { return centroid(outline(x)); });
+      const clamp = function (p) { return [Math.max(6, Math.min(s.size - 6, p[0])), Math.max(6, Math.min(s.size - 6, p[1]))]; };
+      snapshot(); let n = 0;
+      (js.shapes || []).forEach(function (sh) {
+        const ring = (sh.ring || sh.points || []).map(toXY).map(clamp); if (ring.length < 4) return;
+        if (dist(ring[0], ring[ring.length - 1]) < 0.01) ring.pop();
+        const cc = centroid(ring); if (have.some(function (h) { return dist(h, cc) < 3; })) return;
+        P().shapes.push({ id: uid(), surface: 'Deep Rough', kind: 'area', pts: ring, corners: ring.map(function () { return false; }), draft: true, src: 'Claude Code woods draft (' + (sh.kind || 'woods') + (js.source ? ', ' + js.source : '') + ')' });
+        n++;
+      });
+      P().woodsIn = js.made || txt.length; T.st.woodsReady = false;
+      save(); draw(); side();
+      status('Claude Code\'s woods draft: ' + n + ' Deep Rough drafts (dashed). Check each against the Winter photo, fix it, then Keep.');
+    } catch (e) { if (!quietCheck) toast('Could not read the woods draft: ' + e.message); }
+  }
   function holeOf(sh) {
     const hs = P().holes; if (!hs || !hs.length) return null;
     const o = outline(sh); if (!o.length) return null;
@@ -1108,7 +1150,7 @@
         'Files: ' + svgRel + ' (OPCD colours, 1 mm = 1 m, square EPSG ' + sq().epsg + ' SW ' + sq().e0 + ', ' + sq().n0 + ', ' + sq().size + ' m; no imagery), Inkscape/' + fileBase() + '_traced_with_aerial.svg (same, with the aerial layer) and tracer/' + fileBase() + '_tracer.json (the editable project).\n' +
         (P().shapes.some(function (x) { return x.draft; }) ? 'Some shapes are still map drafts I have not checked; treat those as drafts.\n' : '') +
         (ch.length ? 'The tracer\'s check found: ' + ch.slice(0, 12).map(function (x) { return x.text; }).join(' | ') + '\n' : '') +
-        (P().shapes.some(function (x) { return x.teeOk; }) ? 'I accepted ' + P().shapes.filter(function (x) { return x.teeOk; }).length + ' tee boxes as drawn even though the lidar shows some slope: in the "Check the tracing lines up with the terrain" step, line each tee up with its flat pad on the lidar (move or trim it only to fit the pad, keep its size and direction) and show the changes in that one review.\n' : '') + (P().holes && P().holes.length ? 'Hole numbers: the Tracer pulled ' + P().holes.length + ' hole lines from OpenStreetMap (tee to green, with par) and put a hole number on every shape: data-hole="N" on each path in the SVG, "hole" on each shape and the hole lines in "holes" in tracer/' + fileBase() + '_tracer.json. Use them for the Hole 1 to Hole 18 layers and don\'t ask me. ' + P().shapes.filter(function (x) { return !isF(x) && !x.hole; }).length + ' shapes are more than 70 m from every hole line (no number): place those yourself.\n' : 'Hole numbers: OpenStreetMap had no hole lines for this course, so the shapes have no hole numbers. Number them yourself from the scorecard and the course layout and show me the numbering in the one review; don\'t stop to ask.\n') + (P().shapes.some(function (x) { return x.surface === 'Deep Rough'; }) ? 'Deep rough: I outlined the woods and brush myself (Deep Rough shapes). Use them as drawn: they are the only deep rough inside the course. Everything else in play outside the fairways, greens, tees, bunkers, water and paving is rough, including the ground under single trees. Outside the course boundary use deep rough only up to the boundary, never over houses or roads. Don\'t add deep rough from tree canopy; ask me if a big area looks wrong.\n' : 'Deep rough: I didn\'t mark any woods or brush. Make everything in play rough, and add deep rough only for solid woods (continuous canopy, no mown grass between the trees on the winter photo) and brush taller than about 5 in on the lidar; show me those areas in the one review.\n') + (nf ? 'Hero features I marked (' + nf + '): tracer/' + fileBase() + '_features.json (kind, name, notes, exact position and size, photos in tracer/features). Use them for the Phase 4 hero builds: positions, sizes and photo sets come from there; ask me only for what is missing.\n' : '') + 'First, in BUILD_STATUS.json set Phase 3 back to the step where you bring my tracing in and finish it (status "now") and every Phase 3 step after it to "todo", so my dashboard doesn\'t show the SVG Jobs upload as my turn until you\'ve finished the file and I\'ve approved it.\n' + 'I already fixed the Tracer\'s checks in the app: don\'t re-check or redraw my shapes, and don\'t send me check items one by one. Do the finish by script in one pass (aim for about 10 minutes) and list anything you couldn\'t fix in one review.\n' + (/lidar/i.test(sq().from || '') ? '' : 'My tracing is on a map square from a name search (EPSG ' + sq().epsg + ', SW corner ' + sq().e0 + ', ' + sq().n0 + ', ' + sq().size + ' m), not the course lidar square. Move every shape onto the lidar square by its real ground position (E/N in this EPSG; reproject if the lidar uses another), using tracer/' + fileBase() + '_tracer.json, before you bring it into the course SVG. If the lidar square isn\'t made yet, make it first. Don\'t ask me to switch squares.\n') + 'Treat this as my tracing (Phase 3): bring it into the course SVG with the right layer names, add the in-between turf (collars, semi-rough, rough, deep rough, gap fill) by the playbook rules, join same-colour shapes, run the layer-order and SVG Jobs checks, and show me the result before SVG Jobs.');
+        (P().shapes.some(function (x) { return x.teeOk; }) ? 'I accepted ' + P().shapes.filter(function (x) { return x.teeOk; }).length + ' tee boxes as drawn even though the lidar shows some slope: in the "Check the tracing lines up with the terrain" step, line each tee up with its flat pad on the lidar (move or trim it only to fit the pad, keep its size and direction) and show the changes in that one review.\n' : '') + (P().holes && P().holes.length ? 'Hole numbers: the Tracer pulled ' + P().holes.length + ' hole lines from OpenStreetMap (tee to green, with par) and put a hole number on every shape: data-hole="N" on each path in the SVG, "hole" on each shape and the hole lines in "holes" in tracer/' + fileBase() + '_tracer.json. Use them for the Hole 1 to Hole 18 layers and don\'t ask me. ' + P().shapes.filter(function (x) { return !isF(x) && !x.hole; }).length + ' shapes are more than 70 m from every hole line (no number): place those yourself.\n' : 'Hole numbers: OpenStreetMap had no hole lines for this course, so the shapes have no hole numbers. Number them yourself from the scorecard and the course layout and show me the numbering in the one review; don\'t stop to ask.\n') + ((P().boundary || []).length ? 'Course boundary: from OpenStreetMap, in "boundary" in tracer/' + fileBase() + '_tracer.json (square x/y in metres, y down). Clip all deep rough to it: nothing over houses, yards or roads outside it.\n' : '') + (P().shapes.some(function (x) { return x.surface === 'Deep Rough'; }) ? 'Deep rough: I outlined the woods and brush myself (Deep Rough shapes). Use them as drawn: they are the only deep rough inside the course. Everything else in play outside the fairways, greens, tees, bunkers, water and paving is rough, including the ground under single trees. Outside the course boundary use deep rough only up to the boundary, never over houses or roads. Don\'t add deep rough from tree canopy; ask me if a big area looks wrong.\n' : 'Deep rough: I didn\'t mark any woods or brush. Make everything in play rough, and add deep rough only for solid woods (continuous canopy, no mown grass between the trees on the winter photo) and brush taller than about 5 in on the lidar; show me those areas in the one review.\n') + (nf ? 'Hero features I marked (' + nf + '): tracer/' + fileBase() + '_features.json (kind, name, notes, exact position and size, photos in tracer/features). Use them for the Phase 4 hero builds: positions, sizes and photo sets come from there; ask me only for what is missing.\n' : '') + 'First, in BUILD_STATUS.json set Phase 3 back to the step where you bring my tracing in and finish it (status "now") and every Phase 3 step after it to "todo", so my dashboard doesn\'t show the SVG Jobs upload as my turn until you\'ve finished the file and I\'ve approved it.\n' + 'I already fixed the Tracer\'s checks in the app: don\'t re-check or redraw my shapes, and don\'t send me check items one by one. Do the finish by script in one pass (aim for about 10 minutes) and list anything you couldn\'t fix in one review.\n' + (/lidar/i.test(sq().from || '') ? '' : 'My tracing is on a map square from a name search (EPSG ' + sq().epsg + ', SW corner ' + sq().e0 + ', ' + sq().n0 + ', ' + sq().size + ' m), not the course lidar square. Move every shape onto the lidar square by its real ground position (E/N in this EPSG; reproject if the lidar uses another), using tracer/' + fileBase() + '_tracer.json, before you bring it into the course SVG. If the lidar square isn\'t made yet, make it first. Don\'t ask me to switch squares.\n') + 'Treat this as my tracing (Phase 3): bring it into the course SVG with the right layer names, add the in-between turf (collars, semi-rough, rough, deep rough, gap fill) by the playbook rules, join same-colour shapes, run the layer-order and SVG Jobs checks, and show me the result before SVG Jobs.');
       if (nf) { P().featSentAt = P().featSentAt || Date.now(); P().featSig = featSig(); save(true); }
       toast('Saved and sent to Claude Code (inbox item ' + n + '). Back to your Phase 3 dashboard.');
       if (T.api && T.api.goDash) setTimeout(function () { T.api.goDash(3); }, 600);
@@ -1185,7 +1227,7 @@
     const dr = P().shapes.filter(function (x) { return x.draft; }).length;
     h += '<section class="tr-card"><h3>Starting shapes</h3><div class="row"><button type="button" class="btn small-btn" data-tr="osm" title="Free: the greens, tees, fairways, bunkers, water and paths volunteers mapped on OpenStreetMap">Pull map shapes</button>' +
       (dr ? '<button type="button" class="btn small-btn" data-tr="nextDraft">Next draft (N)</button><button type="button" class="btn small-btn" data-tr="keepAll">Keep all ' + dr + '</button><button type="button" class="btn small-btn" data-tr="delDrafts">Delete all drafts</button>' : '') +
-      '</div><div class="row"><label class="btn small-btn">Import an SVG<input type="file" id="trImport" accept=".svg" hidden></label></div>' +
+      '</div><div class="row"><button type="button" class="btn small-btn' + (T.st.woodsReady ? ' primary' : '') + '" data-tr="woods" title="Claude Code drafts the woods and brush in Phase 2 (from OpenStreetMap where mapped, otherwise the lidar and a winter photo)">' + (T.st.woodsReady ? 'Bring in the woods draft (ready)' : 'Woods draft from Claude Code') + '</button></div><div class="row"><label class="btn small-btn">Import an SVG<input type="file" id="trImport" accept=".svg" hidden></label></div>' +
       '<div class="small mute">Map shapes come in dashed: check, fix, then Keep. Shapes you drew are never changed by a pull.</div></section>';
     const ch = T.st.checks;
     h += '<section class="tr-card"><div class="row between"><h3>Check (SVG Jobs rules)</h3><button type="button" class="btn small-btn" data-tr="check">Check</button></div>';
@@ -1269,6 +1311,7 @@
     else if (a === 'teeRetry') { const tees = P().shapes.filter(function (x) { return x.surface === 'Tee' && x.kind !== 'path'; }); T.st.checks = (T.st.checks || []).filter(function (c) { return c.k !== 'tee'; }); T.st.teeNote = 'Checking ' + tees.length + ' tee boxes against the lidar…'; side(); teeCheck(tees); }
     else if (a === 'goG') { T.st.curGroup = b.dataset.k; goGroup(b.dataset.k); }
     else if (a === 'send') saveToCourse(true);
+    else if (a === 'woods') woodsDraft(false);
     else if (a === 'featAlready') { P().featSentAt = Date.now(); P().featSig = featSig(); save(true); side(); toast('Marked as sent. Claude Code already has your hero features.'); }
     else if (a === 'sendFeat') sendFeatures();
     else if (a === 'save') saveToCourse(false);

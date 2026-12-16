@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-15k** · Dec 15, 2026
+**Version 2026-12-15l** · Dec 15, 2026
 
 > **Read this first**
 >
@@ -2209,6 +2209,10 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - What not to flag: the editor's lighting or sky (judge those in GSPro), distant low detail, and a blocked camera (report it once as "camera blocked").
 
 ## What changed in this version
+
+**2026-12-15l**
+- Claude Code drafts the woods and brush while you trace (from OpenStreetMap where the course is mapped, otherwise from the lidar and a winter photo). The Tracer's **Woods draft** button lights up when it's ready, and you keep or fix each draft, so this works on any course.
+- Pull map shapes also brings the course boundary when it's mapped (white dashed line). Claude Code clips the deep rough to it.
 
 **2026-12-15k**
 - You mark the woods and brush yourself in the Tracer as Deep Rough (Pull map shapes brings mapped woods and scrub in as drafts). Claude Code uses your Deep Rough as drawn and makes everything else in play rough, so it no longer guesses deep rough from trees.
