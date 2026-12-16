@@ -1009,6 +1009,9 @@
   async function runChecks(quiet) {
     const s = sq(), out = [], shapes = P().shapes.filter(function (x) { return !isF(x); });
     T.inCheck = true; setTimeout(function () { T.inCheck = false; }, 0);
+    // 1.3.88: while you review Claude Code's finished file, only the quick review checks run (the full SVG Jobs check on a whole finished file
+    // takes many seconds and ran after every edit, which froze the app). The full check runs again once you go back to your tracing.
+    if (P().reviewFile && P().myTracing) { try { reviewChecks(shapes, out); } catch (e) {} T.st.checks = out; if (!quiet) { T.st.showChecks = true; T.st.gi = {}; const first = groups()[0]; if (first) { T.st.curGroup = first.key; goGroup(first.key); } else side(); } else side(); return; }
     const polys = shapes.map(function (sh) { return outline(sh); });
     const drafts = shapes.filter(function (x) { return x.draft; });
     drafts.forEach(function (d) { out.push({ k: 'draft', lv: 'warn', text: 'Draft', id: d.id }); });
@@ -1071,7 +1074,6 @@
     // 1.3.42: car park and drive
     if (shapes.length > 30 && !shapes.some(function (x) { return x.surface === 'Concrete' && x.kind !== 'path'; })) out.push({ k: 'noPark', lv: 'warn', text: 'No car park or drive drawn: Pull map shapes adds car parks and roads, or draw them in Concrete. Otherwise they end up as rough.', id: shapes[0].id });
     // 1.3.83: checks on Claude Code's finished file, against your own tracing
-    if (P().reviewFile && P().myTracing) { try { reviewChecks(shapes, out); } catch (e) {} }
     if (quiet) {
       // keep the lidar tee results for tees that are still there and unchanged
       const ids = {}; shapes.forEach(function (x) { ids[x.id] = 1; });
@@ -1371,6 +1373,7 @@
     const tmp = document.createElementNS(NS, 'svg');
     tmp.style.cssText = 'position:absolute;left:-99999px;width:10px;height:10px'; document.body.appendChild(tmp);
     tmp.setAttribute('viewBox', root.getAttribute('viewBox') || ('0 0 ' + s.size + ' ' + s.size));
+    Array.from(root.querySelectorAll('image')).forEach(function (n) { n.parentNode.removeChild(n); });   // 1.3.88: the embedded aerial isn't needed (and is big)
     Array.from(root.childNodes).forEach(function (n) { tmp.appendChild(document.importNode(n, true)); });
     const shapes = [];
     const els = Array.from(tmp.querySelectorAll('path,rect,ellipse,circle,polygon'));
@@ -1764,5 +1767,5 @@
     e.preventDefault();
   }
 
-  window.CourseTracer = { html: html, mount: mount, reviewAuto: function () { return reviewAuto(); }, _t: { ll2utm: ll2utm, utm2ll: utm2ll, flatten: flatten, pathOutline: pathOutline, osmToShapes: osmToShapes, exportSvg: exportSvg, featSig: featSig, xyToLL: xyToLL, T: T } };
+  window.CourseTracer = { html: html, mount: mount, reviewAuto: function () { return reviewAuto(); }, _t: { runChecks: runChecks, draw: draw, side: side, ll2utm: ll2utm, utm2ll: utm2ll, flatten: flatten, pathOutline: pathOutline, osmToShapes: osmToShapes, exportSvg: exportSvg, featSig: featSig, xyToLL: xyToLL, T: T } };
 })();
