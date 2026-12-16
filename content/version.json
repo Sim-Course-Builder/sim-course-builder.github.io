@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.57",
+  "app_version": "1.3.58",
   "playbook_version": "2026-12-16d",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
   "playbook_md5": "aadc892d17b9c93fdd5e1d60a5242712",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.58: an eye on every layer hides or shows it on the map, like Inkscape (nothing is deleted, and hidden layers are still saved and sent).",
     "App 1.3.57: ticking Mapped no longer brings in a second copy of shapes you already kept; duplicate drafts already there are removed when the Tracer opens.",
     "App 1.3.56: Get hole numbers puts the right hole on every shape you already have (all layers and hero features) from OpenStreetMap's hole lines; each layer's list is grouped by hole.",
     "App 1.3.55: finishing or closing a shape goes back to Select, so the next click moves the map instead of starting a new shape.",

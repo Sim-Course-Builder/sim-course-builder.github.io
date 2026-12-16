@@ -450,6 +450,7 @@
     const g = T.gShapes; g.innerHTML = '';
     const sel = T.st.sel;
     ORDER.concat(SURF.map(function (s) { return s[0]; })).filter(function (v, i, a) { return a.indexOf(v) === i; }).forEach(function (name) {
+      if ((P().hidden || {})[name]) return;   // 1.3.58: layer switched off with its eye
       P().shapes.filter(function (s) { return s.surface === name; }).forEach(function (s) {
         const col = colorOf(s.surface);
         let e;
@@ -827,13 +828,14 @@
     const fm = P().fm || {};
     const nh = (P().holes || []).length, unNum = P().shapes.filter(function (x) { return !x.hole; }).length;
     const holeRow = '<div class="row">' + (nh ? '<span class="small soft">Hole numbers: ' + nh + ' holes' + (unNum ? ', ' + unNum + ' shapes without one' : ', every shape numbered') + '</span>' : '') + (!nh || unNum ? '<button type="button" class="btn small-btn' + (nh ? '' : ' primary') + '" data-tr="getHoles" title="Downloads the hole lines (tee to green) from OpenStreetMap and puts the right hole number on every shape">' + (nh ? 'Renumber holes' : 'Get hole numbers') + '</button>' : '') + '</div>';
-    return startShapesHtml() + holeRow + '<div class="tr-layers"><div class="small soft">Trace by layer (top layer first, like Inkscape). Tick “Mapped” if Fairway Mapper already has that layer drawn: it comes in as drafts to check.</div>' + LAYERS.map(function (L) {
+    return startShapesHtml() + holeRow + '<div class="tr-layers"><div class="small soft">Trace by layer (top layer first, like Inkscape). Tick “Mapped” if Fairway Mapper already has that layer drawn: it comes in as drafts to check. The eye hides or shows a layer on the map.</div>' + LAYERS.map(function (L) {
       const all = P().shapes.filter(function (x) { return x.surface === L[0]; }), dr = all.filter(function (x) { return x.draft; }).length, kept = all.length - dr;
       const ok = kept > 0 && !dr, on = T.st.only === L[0], open = (T.st.lyrOpen || {})[L[0]];
       return '<div class="tr-lyr' + (ok ? ' ok' : '') + (on ? ' on' : '') + '">' +
+        '<button type="button" class="tr-eye' + ((P().hidden || {})[L[0]] ? ' off' : '') + '" data-tr="lyrEye" data-s="' + esc(L[0]) + '" title="' + ((P().hidden || {})[L[0]] ? 'Layer hidden: click to show it' : 'Click to hide this layer on the map (like Inkscape\'s eye). Nothing is deleted.') + '">' + ((P().hidden || {})[L[0]] ? '◌' : '👁') + '</button>' +
         '<button type="button" class="tr-lyrtog" data-tr="lyrOpen" data-s="' + esc(L[0]) + '" title="Show this layer\'s shapes, like Inkscape\'s Objects panel"' + (all.length ? '' : ' disabled') + '>' + (open ? '▾' : '▸') + '</button>' +
         '<button type="button" class="tr-lyrbtn" data-tr="layer" data-s="' + esc(L[0]) + '" title="Trace this layer: the others go faint until you click it again or Show all layers"><i style="background:' + colorOf(L[0]) + '"></i><b>' + (ok ? '✓ ' : '') + esc(L[1]) + '</b> <span class="mute">' + kept + (dr ? ' + ' + dr + ' to check' : '') + '</span>' + (L[2] ? '<span class="small mute">' + esc(L[2]) + '</span>' : '') + '</button>' +
-        '<label class="small tr-fm" title="Fairway Mapper (OpenStreetMap) already has this layer drawn: bring it in as drafts to check"><input type="checkbox" data-fm="' + esc(L[0]) + '"' + (fm[L[0]] || all.some(function (x) { return x.draft && /^OpenStreetMap/.test(x.src || ''); }) ? ' checked' : '') + '> Mapped</label></div>' + (open && all.length ? objList(L[0], all) : '');
+        '<label class="small tr-fm" title="Fairway Mapper (OpenStreetMap) already has this layer drawn: bring it in as drafts to check. Unticking removes only the drafts still to check; the eye hides the layer"><input type="checkbox" data-fm="' + esc(L[0]) + '"' + (fm[L[0]] || all.some(function (x) { return x.draft && /^OpenStreetMap/.test(x.src || ''); }) ? ' checked' : '') + '> Mapped</label></div>' + (open && all.length ? objList(L[0], all) : '');
     }).join('') + (T.st.only ? '<div class="row"><button type="button" class="btn small-btn" data-tr="layerAll">Show all layers</button></div>' : '') + '</div>';
   }
   // 1.3.54: each layer opens into a list of its shapes (like Inkscape's Objects panel): click one to select it, ✕ deletes it
@@ -1443,6 +1445,7 @@
     else if (a === 'finishDraft') finishDraft();
     else if (a === 'cancelDraft') { T.st.draft = null; T.st.extend = null; drawUi(); }
     else if (a === 'layer') { const k = b.dataset.s; T.st.surface = k; T.st.only = T.st.only === k ? null : k; if (T.st.only && (T.st.tool === 'select' || T.st.tool === 'hand')) setTool('draw'); draw(); side(); }
+    else if (a === 'lyrEye') { const k = b.dataset.s; P().hidden = P().hidden || {}; P().hidden[k] = !P().hidden[k]; if (P().hidden[k] && selShape() && selShape().surface === k) { T.st.sel = null; T.st.selPt = -1; } save(true); draw(); side(); status(k + (P().hidden[k] ? ' hidden on the map (still saved and sent).' : ' shown again.')); }
     else if (a === 'lyrOpen') { T.st.lyrOpen = T.st.lyrOpen || {}; T.st.lyrOpen[b.dataset.s] = !T.st.lyrOpen[b.dataset.s]; side(); }
     else if (a === 'objGo') goTo({ id: b.dataset.id });
     else if (a === 'objDel') { const id = b.dataset.id; delWhere(function (x) { return x.id === id; }, 'shape'); }
