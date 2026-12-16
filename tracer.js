@@ -192,6 +192,7 @@
     side();
     if (T.st.proj.checkedAt && T.st.proj.square) setTimeout(function () { runChecks(true); }, 0);
     knownSends(c, cid);
+    setTimeout(function () { const n = dropDupDrafts(); if (n) { draw(); side(); toast('Removed ' + n + ' duplicate drafts that sat on top of shapes you already kept. Your kept shapes are untouched.'); } }, 300);
   }
   // 1.3.40: remember sends made before this was saved in the project: the app's "tracing sent" mark, or the files in the course folder
   async function knownSends(c, cid) {
@@ -661,8 +662,9 @@
     if (!made.length) { status('OpenStreetMap has no golf shapes inside this square. Trace it by hand (or with Claude Code\'s help).'); return; }
     snapshot();
     // skip anything already drawn in the same place
-    const have = P().shapes.filter(function (x) { return !isF(x); }).map(function (x) { return { s: x.surface, c: centroid(outline(x)) }; });
-    const keep = made.filter(function (m) { const cc = centroid(m.kind === 'path' ? m.pts : m.pts); return !have.some(function (h) { return h.s === m.surface && dist(h.c, cc) < 3; }); });
+    // 1.3.57: the same map shape (same OpenStreetMap id), or one in the same place and about the same size, is never brought in twice
+    const have = P().shapes.filter(function (x) { return !isF(x); });
+    const keep = made.filter(function (m) { return !have.some(function (h) { return sameShape(h, m); }); });
     P().shapes = P().shapes.concat(keep);
     assignHoles();
     save(); draw(); side();
@@ -851,6 +853,29 @@
     P().shapes = P().shapes.filter(function (x) { return !fn(x); });
     if (T.st.sel && !P().shapes.some(function (x) { return x.id === T.st.sel; })) { T.st.sel = null; T.st.selPt = -1; }
     save(); draw(); side(); toast('Deleted ' + (n0 - P().shapes.length) + ' ' + what + '. Undo (Ctrl+Z) brings them back.');
+  }
+  function osmKey(x) { const m = /^OpenStreetMap (\w+ \d+)/.exec(x.src || ''); return m ? m[1] : null; }
+  function sameShape(a, b) {
+    if (a.surface !== b.surface) return false;
+    const ka = osmKey(a), kb = osmKey(b);
+    if (ka && kb) return ka === kb && (a.kind !== 'path' || dist(a.pts[0], b.pts[0]) < 5);   // a mapped line can be split into pieces at the square's edge
+    if (dist(centroid(a.pts), centroid(b.pts)) > 6) return false;
+    if (a.kind === 'path' || b.kind === 'path') return a.kind === b.kind;
+    const aa = area(a.pts), ab = area(b.pts); return Math.abs(aa - ab) <= 0.25 * Math.max(aa, ab);
+  }
+  // drafts that sit on top of a shape you already have (from an earlier pull): removed
+  function dropDupDrafts() {
+    const kept = P().shapes.filter(function (x) { return !x.draft && !isF(x); }), n0 = P().shapes.length;
+    const drafts = P().shapes.filter(function (x) { return x.draft; });
+    const gone = {};
+    drafts.forEach(function (d, i) {
+      if (kept.some(function (k) { return sameShape(k, d); })) gone[d.id] = 1;
+      else if (drafts.slice(0, i).some(function (e) { return !gone[e.id] && sameShape(e, d); })) gone[d.id] = 1;
+    });
+    if (!Object.keys(gone).length) return 0;
+    P().shapes = P().shapes.filter(function (x) { return !gone[x.id]; });
+    save(true);
+    return n0 - P().shapes.length;
   }
   function setFm(k, on) {
     P().fm = P().fm || {}; P().fm[k] = on; save(true);
