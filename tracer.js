@@ -92,6 +92,8 @@
     }
     return out;
   }
+  // 1.3.87: holes (a rough around fairways, roads around city blocks) kept from an imported file, drawn and exported with even-odd fill
+  function holesD(sh) { return (sh.holes || []).map(function (h) { return ' M' + h.map(function (q) { return q[0].toFixed(3) + ' ' + q[1].toFixed(3); }).join(' L') + ' Z'; }).join(''); }
   function pathD(sh) {
     const pts = sh.pts; if (!pts.length) return '';
     if (pts.length < 3 && sh.kind === 'area') return 'M' + pts.map(function (p) { return p[0].toFixed(3) + ' ' + p[1].toFixed(3); }).join(' L');
@@ -468,7 +470,7 @@
         const col = colorOf(s.surface);
         let e;
         if (s.kind === 'path') e = el('path', { d: pathD(s), fill: 'none', stroke: col, 'stroke-width': s.width || 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-opacity': 0.85 });
-        else e = el('path', { d: pathD(s), fill: col, 'fill-opacity': T.st.outlines ? 0 : (s.draft ? Math.min(0.6, opa()) : opa()), stroke: s.draft ? '#ffffff' : col, 'stroke-width': s.draft ? 1.6 : 1.2, 'vector-effect': 'non-scaling-stroke' });
+        else e = el('path', { d: pathD(s) + holesD(s), 'fill-rule': 'evenodd', fill: col, 'fill-opacity': T.st.outlines ? 0 : (s.draft ? Math.min(0.6, opa()) : opa()), stroke: s.draft ? '#ffffff' : col, 'stroke-width': s.draft ? 1.6 : 1.2, 'vector-effect': 'non-scaling-stroke' });
         if (s.draft && s.kind !== 'path') e.setAttribute('stroke-dasharray', '6 4');
         if (s.draft && s.kind === 'path') e.setAttribute('stroke-dasharray', (s.width || 2.5) * 1.5 + ' ' + (s.width || 2.5));
         e.dataset.id = s.id;
@@ -1336,6 +1338,32 @@
       await importSvg(file, true);
     } catch (e) { toast('Could not read the course folder (' + (e.message || e) + '). Use … to pick the file.'); }
   }
+  // 1.3.87: read a path's d straight into point rings (one per M ... piece). getPointAtLength is far too slow on a whole course's paths (millions of points).
+  function parseD(d) {
+    const tok = String(d || '').match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) || [];
+    const rings = []; let ring = null, i = 0, cmd = '', x = 0, y = 0, sx = 0, sy = 0, cx = 0, cy = 0;
+    const num = function () { return parseFloat(tok[i++]); };
+    const add = function (px, py) { if (!ring) { ring = []; rings.push(ring); } ring.push([px, py]); };
+    const cubic = function (x1, y1, x2, y2, ex, ey) { for (let k = 1; k <= 8; k++) { const t = k / 8, u = 1 - t; add(u * u * u * x + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * ex, u * u * u * y + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * ey); } cx = x2; cy = y2; x = ex; y = ey; };
+    while (i < tok.length) {
+      if (/[a-zA-Z]/.test(tok[i])) cmd = tok[i++];
+      const rel = cmd === cmd.toLowerCase(), C = cmd.toUpperCase(), ox = rel ? x : 0, oy = rel ? y : 0;
+      if (C === 'Z') { x = sx; y = sy; ring = null; continue; }
+      if (i >= tok.length || /[a-zA-Z]/.test(tok[i])) { i++; continue; }
+      if (C === 'M') { x = ox + num(); y = oy + num(); sx = x; sy = y; ring = null; add(x, y); cmd = rel ? 'l' : 'L'; }
+      else if (C === 'L') { x = ox + num(); y = oy + num(); add(x, y); }
+      else if (C === 'H') { x = ox + num(); add(x, y); }
+      else if (C === 'V') { y = oy + num(); add(x, y); }
+      else if (C === 'C') { const a = ox + num(), b = oy + num(), c = ox + num(), e = oy + num(), f = ox + num(), g = oy + num(); cubic(a, b, c, e, f, g); continue; }
+      else if (C === 'S') { const a = 2 * x - cx, b = 2 * y - cy, c = ox + num(), e = oy + num(), f = ox + num(), g = oy + num(); cubic(a, b, c, e, f, g); continue; }
+      else if (C === 'Q' || C === 'T') { let qx, qy; if (C === 'Q') { qx = ox + num(); qy = oy + num(); } else { qx = 2 * x - cx; qy = 2 * y - cy; } const ex = ox + num(), ey = oy + num(); cubic(x + 2 / 3 * (qx - x), y + 2 / 3 * (qy - y), ex + 2 / 3 * (qx - ex), ey + 2 / 3 * (qy - ey), ex, ey); cx = qx; cy = qy; continue; }
+      else if (C === 'A') { num(); num(); num(); num(); num(); x = ox + num(); y = oy + num(); add(x, y); }
+      else { i++; continue; }
+      if (C !== 'C' && C !== 'S') { cx = x; cy = y; }
+    }
+    return rings;
+  }
+  function thinPts(r, d) { const o = [r[0]]; for (let k = 1; k < r.length; k++) if (dist(o[o.length - 1], r[k]) >= d) o.push(r[k]); return o; }
   async function importSvg(file, review) {
     const s = sq(); if (!s) { toast('Set the map square first.'); return; }
     const doc = new DOMParser().parseFromString(await file.text(), 'image/svg+xml');
@@ -1357,23 +1385,34 @@
       let strokeW = 0, name = nearestSurface(hex);
       if (!name) { const sc = (getComputedStyle(e).stroke || '').match(/\d+/g); if (sc && sc.length >= 3) { name = nearestSurface('#' + sc.slice(0, 3).map(function (v) { return (+v).toString(16).padStart(2, '0'); }).join('')); strokeW = parseFloat(getComputedStyle(e).strokeWidth) || 2; } }
       if (!name) return;
-      let len = 0; try { len = e.getTotalLength(); } catch (er) { return; }
-      if (!len) return;
+      const isPath = e.tagName.toLowerCase() === 'path';
+      let len = 1; if (!isPath) { try { len = e.getTotalLength(); } catch (er) { return; } if (!len) return; }
       const m = tmp.getCTM() ? tmp.getScreenCTM().inverse().multiply(e.getScreenCTM()) : null;
+      let rings;
+      if (e.tagName.toLowerCase() === 'path') {
+        const mm = m || { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+        rings = parseD(e.getAttribute('d')).map(function (r) { return thinPts(r.map(function (q) { return [mm.a * q[0] + mm.c * q[1] + mm.e, mm.b * q[0] + mm.d * q[1] + mm.f]; }), 0.2); });
+      } else {
       const stepL = review ? 1.5 : 0.25, n = Math.min(review ? 8000 : 20000, Math.max(12, Math.ceil(len / stepL))), dl = len / n;
       // 1.3.86: one SVG path can hold many separate pieces (all the roads, a rough with holes). A jump between samples marks a new piece;
       // each piece becomes its own shape, and holes (pieces inside a bigger piece of the same path) are dropped
-      const rings = [[]]; let prev = null;
+      rings = [[]]; let prev = null;
       for (let k = 0; k <= n; k++) { let q = e.getPointAtLength(Math.min(len, dl * k)); if (m) q = q.matrixTransform(m); const pt = [q.x, q.y]; if (prev && dist(prev, pt) > Math.max(2.5 * dl, 0.6)) rings.push([]); rings[rings.length - 1].push(pt); prev = pt; }
+      }
       const sharp = surf(name)[3] === 'sharp', id0 = e.id && !P().shapes.some(function (x) { return x.id === e.id; }) ? e.id : null;
       const good = rings.filter(function (r) { return r.length >= 3; });
-      const big = strokeW ? null : good.slice().sort(function (a, b) { return area(b) - area(a); })[0];
+      const info = good.map(function (r) { return { r: r, a: area(r), b: bbox(r) }; });
+      const isHole = function (k) { if (strokeW) return false; const me = info[k], q = me.r[0]; return info.some(function (o, j) { return j !== k && o.a > me.a && q[0] >= o.b.x && q[0] <= o.b.x + o.b.w && q[1] >= o.b.y && q[1] <= o.b.y + o.b.h && inside(q, o.r); }); };
+      const holesOf = {};
+      if (!strokeW) info.forEach(function (me, k) { if (!isHole(k)) return; let best = -1; info.forEach(function (o, j) { if (j === k || isHole(j) || o.a <= me.a) return; const q = me.r[0]; if (q[0] >= o.b.x && q[0] <= o.b.x + o.b.w && q[1] >= o.b.y && q[1] <= o.b.y + o.b.h && inside(q, o.r) && (best < 0 || o.a < info[best].a)) best = j; }); if (best >= 0) (holesOf[best] = holesOf[best] || []).push(simplify(me.r.concat([me.r[0]]), 0.15).slice(0, -1)); });
       good.forEach(function (raw, ri) {
         if (strokeW) { const pts = simplify(raw, 0.3); if (pts.length < 2) return; shapes.push({ id: ri === 0 && id0 ? id0 : uid(), surface: name, kind: 'path', pts: pts, corners: pts.map(function () { return false; }), width: strokeW, src: 'imported ' + file.name }); return; }
-        if (raw !== big && big && inside(raw[Math.floor(raw.length / 2)], big)) return;   // a hole
+        if (isHole(ri)) return;   // a hole
         let pts = simplify(raw.concat([raw[0]]), sharp ? 0.08 : 0.3); pts.pop();
         if (pts.length < 3 || area(pts) < 0.5) return;
-        shapes.push({ id: ri === 0 && id0 ? id0 : uid(), surface: name, kind: 'area', pts: pts, corners: pts.map(function () { return sharp; }), src: 'imported ' + file.name });
+        const sh = { id: ri === 0 && id0 ? id0 : uid(), surface: name, kind: 'area', pts: pts, corners: pts.map(function () { return review ? true : sharp; }), src: 'imported ' + file.name };   // a finished file's points are dense: kept straight between them so the shape looks exactly like the file
+        if (holesOf[ri]) sh.holes = holesOf[ri].filter(function (h) { return h.length >= 3; });
+        shapes.push(sh);
       });
       })(els[ei]);
     }
@@ -1414,7 +1453,7 @@
         const p = (sh.kind === 'path' ? pathOutline(sh) : flatten(sh, 0.025)).filter(function (q, i, a) { return i === 0 || Math.abs(q[0] - a[i - 1][0]) > 0.002 || Math.abs(q[1] - a[i - 1][1]) > 0.002; });
         if (p.length > 3 && Math.abs(p[0][0] - p[p.length - 1][0]) <= 0.002 && Math.abs(p[0][1] - p[p.length - 1][1]) <= 0.002) p.pop();
         if (p.length < 3) return;
-        lines.push('<path id="' + esc(sh.id) + '"' + (sh.hole ? ' data-hole="' + sh.hole + '"' : '') + ' style="fill:' + colorOf(name) + ';fill-opacity:1;stroke:none" d="M' + p.map(function (q) { return q[0].toFixed(3) + ',' + q[1].toFixed(3); }).join(' L') + ' Z"/>');
+        lines.push('<path id="' + esc(sh.id) + '"' + (sh.hole ? ' data-hole="' + sh.hole + '"' : '') + ' style="fill:' + colorOf(name) + ';fill-opacity:1;stroke:none" d="M' + p.map(function (q) { return q[0].toFixed(3) + ',' + q[1].toFixed(3); }).join(' L') + ' Z' + holesD(sh).replace(/ M/g, ' M').replace(/(\d) (\-?\d)/g, '$1,$2') + '"' + (sh.holes && sh.holes.length ? ' fill-rule="evenodd"' : '') + '/>');
       });
       lines.push('</g>');
     });
