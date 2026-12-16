@@ -646,6 +646,13 @@
     if (holes.length) { P().holes = holes; }
     const bnd = osmBoundary(js); if (bnd.length) P().boundary = bnd;   // 1.3.45: the course boundary, when it's mapped
     let made = osmToShapes(js);
+    if (opts.holesOnly) {   // 1.3.56: just the hole numbers, for shapes already traced
+      if (!holes.length) { save(); side(); status('OpenStreetMap (Fairway Mapper) has no hole lines for this course: pick each shape\'s hole in the shape box, or add the holes in Fairway Mapper and try again.'); return; }
+      assignHoles(); save(); draw(); side();
+      const n = P().shapes.filter(function (x) { return x.hole; }).length, m = P().shapes.length - n;
+      status('Hole numbers: ' + holes.length + ' holes from OpenStreetMap. ' + n + ' shapes numbered' + (m ? ', ' + m + ' too far from any hole line (pick those in the shape box, or leave them for Claude Code)' : '') + '.');
+      return;
+    }
     if (opts.only) {
       made = made.filter(function (m) { return opts.only.indexOf(m.surface) >= 0; });
       if (!made.length) { save(); draw(); side(); status('OpenStreetMap (Fairway Mapper) has no ' + opts.only.join(', ').toLowerCase() + ' shapes here: trace this layer yourself.'); return; }
@@ -719,7 +726,7 @@
     hs.forEach(function (h) { for (let i = 0; i < h.pts.length - 1; i++) { const d = segDist(c, h.pts[i], h.pts[i + 1]); if (d < bd) { bd = d; best = h.ref; } } if (h.pts.length === 1) { const d = dist(c, h.pts[0]); if (d < bd) { bd = d; best = h.ref; } } });
     return bd <= 70 ? best : null;   // farther than 70 m from every hole line: leave it for Claude Code
   }
-  function assignHoles() { if (!P().holes || !P().holes.length) return; P().shapes.forEach(function (sh) { if (!isF(sh) && !sh.holeSet) sh.hole = holeOf(sh); }); }
+  function assignHoles() { if (!P().holes || !P().holes.length) return; P().shapes.forEach(function (sh) { if (!sh.holeSet) sh.hole = holeOf(sh); }); }
   function centroid(p) { let x = 0, y = 0; p.forEach(function (q) { x += q[0]; y += q[1]; }); return [x / (p.length || 1), y / (p.length || 1)]; }
   function osmToShapes(js) {
     const s = sq(), out = [];
@@ -816,7 +823,9 @@
   }
   function layersHtml() {
     const fm = P().fm || {};
-    return startShapesHtml() + '<div class="tr-layers"><div class="small soft">Trace by layer (top layer first, like Inkscape). Tick “Mapped” if Fairway Mapper already has that layer drawn: it comes in as drafts to check.</div>' + LAYERS.map(function (L) {
+    const nh = (P().holes || []).length, unNum = P().shapes.filter(function (x) { return !x.hole; }).length;
+    const holeRow = '<div class="row">' + (nh ? '<span class="small soft">Hole numbers: ' + nh + ' holes' + (unNum ? ', ' + unNum + ' shapes without one' : ', every shape numbered') + '</span>' : '') + (!nh || unNum ? '<button type="button" class="btn small-btn' + (nh ? '' : ' primary') + '" data-tr="getHoles" title="Downloads the hole lines (tee to green) from OpenStreetMap and puts the right hole number on every shape">' + (nh ? 'Renumber holes' : 'Get hole numbers') + '</button>' : '') + '</div>';
+    return startShapesHtml() + holeRow + '<div class="tr-layers"><div class="small soft">Trace by layer (top layer first, like Inkscape). Tick “Mapped” if Fairway Mapper already has that layer drawn: it comes in as drafts to check.</div>' + LAYERS.map(function (L) {
       const all = P().shapes.filter(function (x) { return x.surface === L[0]; }), dr = all.filter(function (x) { return x.draft; }).length, kept = all.length - dr;
       const ok = kept > 0 && !dr, on = T.st.only === L[0], open = (T.st.lyrOpen || {})[L[0]];
       return '<div class="tr-lyr' + (ok ? ' ok' : '') + (on ? ' on' : '') + '">' +
@@ -827,11 +836,14 @@
   }
   // 1.3.54: each layer opens into a list of its shapes (like Inkscape's Objects panel): click one to select it, ✕ deletes it
   function objList(k, all) {
-    const sorted = all.slice().sort(function (a, b) { return (a.hole || 99) - (b.hole || 99) || (a.draft ? 0 : 1) - (b.draft ? 0 : 1); });
+    const hn = function (h) { return h === 'P' ? 98 : h || 99; };
+    const sorted = all.slice().sort(function (a, b) { return hn(a.hole) - hn(b.hole) || (a.draft ? 0 : 1) - (b.draft ? 0 : 1); });
+    let lastH = '#';
     return '<div class="tr-objs">' + sorted.map(function (x, i) {
+      const hk = x.hole || '', head = hk !== lastH && (P().holes || []).length ? '<div class="tr-objh">' + (hk === 'P' ? 'Practice' : hk ? 'Hole ' + hk : 'No hole yet') + '</div>' : ''; lastH = hk;
       const o = outline(x), ar = x.kind === 'path' ? 0 : area(o);
       const label = (x.name || (k + ' ' + (i + 1))) + (x.hole ? ' · Hole ' + x.hole : '') + (x.kind === 'path' ? ' · path' : ' · ' + (ar >= 10000 ? (ar / 10000).toFixed(1) + ' ha' : Math.round(ar) + ' m²')) + (x.draft ? ' · draft' : '');
-      return '<div class="tr-obj' + (x.id === T.st.sel ? ' sel' : '') + '"><button type="button" class="tr-objgo" data-tr="objGo" data-id="' + esc(x.id) + '">' + esc(label) + '</button><button type="button" class="tr-objdel" data-tr="objDel" data-id="' + esc(x.id) + '" title="Delete this shape">✕</button></div>';
+      return head + '<div class="tr-obj' + (x.id === T.st.sel ? ' sel' : '') + '"><button type="button" class="tr-objgo" data-tr="objGo" data-id="' + esc(x.id) + '">' + esc(label) + '</button><button type="button" class="tr-objdel" data-tr="objDel" data-id="' + esc(x.id) + '" title="Delete this shape">✕</button></div>';
     }).join('') + '<div class="row"><button type="button" class="btn small-btn" data-tr="lyrDelAll" data-s="' + esc(k) + '">Delete all ' + all.length + ' ' + esc(k) + '</button>' + (all.some(function (x) { return x.draft; }) ? '<button type="button" class="btn small-btn" data-tr="lyrDelDrafts" data-s="' + esc(k) + '">Delete the ' + all.filter(function (x) { return x.draft; }).length + ' drafts</button>' : '') + '</div></div>';
   }
   function delWhere(fn, what) {
@@ -1401,6 +1413,7 @@
     else if (a === 'del') delSel();
     else if (a === 'corner') toggleCorner();
     else if (a === 'osm') pullOsm();
+    else if (a === 'getHoles') { T.st.osmJs = null; pullOsm({ holesOnly: true }); }
     else if (a === 'undoPt') { if (T.st.draft) { T.st.draft.pts.pop(); if (!T.st.draft.pts.length) T.st.draft = null; drawUi(); } }
     else if (a === 'finishDraft') finishDraft();
     else if (a === 'cancelDraft') { T.st.draft = null; T.st.extend = null; drawUi(); }
