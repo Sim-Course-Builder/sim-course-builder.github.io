@@ -90,6 +90,7 @@
       }
       if (!svgFile) { const t = await api.findTracingSvg(cDir); if (t) { svgFile = t.file; M.svgRel = t.rel; } }
       if (!svgFile) throw new Error('No tracing SVG in the course folder yet. The map draft is made at the start of Phase 3 (the existing map check).');
+      M.plain = !M.infoRel || !M.info.svg || api.relFromAbs(cDir, null, M.info.svg).replace(/\\/g, '/') !== M.svgRel;
       M.svgFile = svgFile;
       M.svgSaved = svgFile.lastModified;
       await buildSvg(await svgFile.text(), cDir);
@@ -204,6 +205,8 @@
     const cl = it.el.classList;
     cl.remove('mr-draft', 'mr-keep', 'mr-fix', 'mr-delete', 'mr-done', 'mr-warn', 'mr-sel', 'mr-dim');
     cl.add('mr-s');
+    // 1.3.80: a finished file (no Map review list from Claude Code for it) is shown as it is, solid like Inkscape, not as dashed drafts to check
+    if (M.plain) { if (M.sel === it) cl.add('mr-sel'); return; }
     const d = decOf(it);
     if (d && d.d) cl.add('mr-' + d.d);
     else if (done(it)) cl.add('mr-done');
