@@ -1370,6 +1370,21 @@
         [sent, 'Save and send to Claude Code', sent ? 'sent' : 'last step']
       ];
       const next = steps.findIndex(function (x) { return !x[0]; });
+      // 1.3.67: how to use the Tracer, open the first time, then folded away
+      h += '<details class="tr-help"' + (P().helpSeen ? '' : ' open') + '><summary>How to use the Tracer</summary>' +
+        '<ol class="small">' +
+        '<li><b>Get from Fairway Mapper</b> (step 2) brings in what is already mapped, plus the hole numbers. It comes in <b>dashed</b>: check each one against the photo, fix it, then Keep.</li>' +
+        '<li><b>Go down the layers, top first</b> (Concrete, Creek, Lake, Bunkers, Tees, Greens, Fairways, Deep Rough). Click a layer\'s name to draw it; ▸ lists its shapes, 👁 hides it, 🗑 deletes it.</li>' +
+        '<li><b>Draw:</b> click around the edge. Click the first point again (or Enter) to close it. A mis-click: Backspace or Ctrl+Z. Esc cancels. When you finish, it goes back to Select.</li>' +
+        '<li><b>Fix a shape:</b> click it, drag a point to move it, click the edge to add a point, Delete removes a selected point, C makes a point a sharp corner. Hold Shift and drag to move the whole shape.</li>' +
+        '<li><b>You draw:</b> greens, fairways, tees, bunkers, water, cart paths, car parks and building pads, and the woods and brush as Deep Rough. <b>Claude Code fills the rough</b> up to the course boundary.</li>' +
+        '<li><b>Mark hero features</b> (★): one click on each bridge, wall or building, then name it and add photos.</li>' +
+        '<li><b>Press Check</b>, fix what it lists (most have a one-click fix), then <b>Save and send to Claude Code</b>.</li>' +
+        '</ol>' +
+        '<div class="small"><b>Keys:</b> V select · P draw · L path · H move the map · 1–0 pick a surface · G hero feature · F zoom to the shape · N next draft · K keep it · Ctrl+Z undo · Ctrl+S save. Scroll to zoom; drag empty map (or hold Space) to move it.</div>' +
+        '<div class="small"><b>Map:</b> Aerial, NAIP, Summer and Winter photos (Winter shows the ground under trees), Lidar. Opacity lets the photo show through; Outlines shows edges only.</div>' +
+        (P().helpSeen ? '' : '<div class="row"><button type="button" class="btn small-btn" data-tr="helpSeen">Got it</button></div>') +
+        '</details>';
       h += '<ol class="tr-steps">' + steps.map(function (x, i) { return '<li class="' + (x[0] ? 'ok' : i === next ? 'now' : '') + '"><b>' + (x[0] ? '✓ ' : '') + esc(x[1]) + '</b><span class="small mute">' + esc(x[2]) + '</span>' + (i === 1 ? layersHtml() : '') + '</li>'; }).join('') + '</ol>';
     }
     h += '<div class="tr-surfs">' + SURF.map(function (x) { return '<button type="button" class="tr-surf' + (T.st.surface === x[0] ? ' on' : '') + '" data-tr="surf" data-s="' + esc(x[0]) + '"><i style="background:' + colorOf(x[0]) + '"></i>' + (x[2] ? '<b>' + x[2] + '</b> ' : '') + esc(x[0]) + ' <span class="mute">' + P().shapes.filter(function (q) { return q.surface === x[0]; }).length + '</span></button>'; }).join('') + '</div></section>';
@@ -1470,6 +1485,7 @@
     else if (a === 'del') delSel();
     else if (a === 'corner') toggleCorner();
     else if (a === 'osm') pullOsm();
+    else if (a === 'helpSeen') { P().helpSeen = true; save(true); side(); }
     else if (a === 'osmFresh') pullOsm({ fresh: true });
     else if (a === 'getHoles') { T.st.osmJs = null; pullOsm({ holesOnly: true }); }
     else if (a === 'undoPt') { if (T.st.draft) { T.st.draft.pts.pop(); if (!T.st.draft.pts.length) T.st.draft = null; drawUi(); } }
