@@ -681,6 +681,7 @@ These are the only rules you carry all the time. Everything else lives in the st
 1. Copy the shapes from `Inkscape/<course>_traced.svg` into the course SVG (OPCD Image Aligner template, Satellite Imagery layer kept); match the layer names.
 2. Add collars, semi-rough, rough, deep rough and gap fill by the Phase 3 rules; join same-colour shapes; check layer order.
 3. Run the Phase 3 shape checks (Build check list › Shapes) on the written file, including the **Finished course SVG** line: duplicate nodes, deep rough only inside the course boundary (never over houses or roads), mown grass between holes as rough, no bare aerial, smooth building pads, car parks and roads in Concrete, every tee and green in a hole layer, paths unbroken across bridges. Fix what a script can before you show the builder.
+4. **Deep rough comes from the builder (tracer mode).** The Deep Rough shapes in the tracing are the woods and brush the builder outlined (often on the Tracer's Winter photo). Use them as drawn: they are the only deep rough inside the course. Everything else in play outside fairways, greens, tees, bunkers, water and paving is rough, including the ground under single trees. Never make deep rough from tree canopy on your own. If the builder marked none, make solid woods (continuous canopy, no mown grass between the trees on a winter photo) and brush taller than about 5 in on the lidar deep rough, and show those areas in the one review.
 
 **Done when:** The file passes the checks and is in the app for review.
 

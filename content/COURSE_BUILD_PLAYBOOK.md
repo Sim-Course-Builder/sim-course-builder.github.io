@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-15j** · Dec 15, 2026
+**Version 2026-12-15k** · Dec 15, 2026
 
 > **Read this first**
 >
@@ -2178,6 +2178,7 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - Fairways are smooth curves: no straight runs or corners sharper than about 35°. Where the aerial shows mown turf into a green, the fairway meets the green at full width (par 3s and real gaps excepted).
 - A pond touching a creek is one water: no grass strip or loose rocks between unless the aerial shows them. Paved areas are whole pieces: no grass patches inside a car park or plaza unless the aerial shows a bed.
 - From a green toward a wall: collar, then at least 1 m of rough, then the wall.
+- **Deep rough comes from the builder (tracer mode).** The Deep Rough shapes in the tracing are the woods and brush the builder outlined (often on the Tracer's Winter photo). Use them as drawn: they are the only deep rough inside the course. Everything else in play outside fairways, greens, tees, bunkers, water and paving is rough, including the ground under single trees. Never make deep rough from tree canopy on your own. If the builder marked none, make solid woods (continuous canopy, no mown grass between the trees on a winter photo) and brush taller than about 5 in on the lidar deep rough, and show those areas in the one review.
 - **Finished course SVG (run on the written file, not the shapes in memory):** no stacked duplicate nodes; deep rough stops at the course boundary (OpenStreetMap golf course outline or the property line on the aerial) and never covers houses, yards or roads outside it; mown grass between holes (even stripes on the aerial, smooth on the lidar) is rough, not deep rough; no bare aerial left inside the boundary, including strips along creeks and bayous; the clubhouse, cart barn and maintenance yard each sit on a smooth pad (from the building footprint, no spikes); car parks, drives and roads are Concrete, not rough; every tee and green is in a hole layer (a tee by another hole's green is asked about, not guessed); cart paths are unbroken across bridges.
 
 **Tees, pins, out of bounds and hazards (Phase 10)**
@@ -2208,6 +2209,10 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - What not to flag: the editor's lighting or sky (judge those in GSPro), distant low detail, and a blocked camera (report it once as "camera blocked").
 
 ## What changed in this version
+
+**2026-12-15k**
+- You mark the woods and brush yourself in the Tracer as Deep Rough (Pull map shapes brings mapped woods and scrub in as drafts). Claude Code uses your Deep Rough as drawn and makes everything else in play rough, so it no longer guesses deep rough from trees.
+- The Tracer has Summer and Winter photos (newest dated photos from Esri's World Imagery Wayback). Winter, with the leaves off, shows the ground under the trees; Summer shows the mown edges.
 
 **2026-12-15j**
 - The Tracer's Check now also finds tees or greens that look like they belong to another hole (pick the hole in the shape box), cart paths that stop short at a bridge (Join all), and a missing car park. Pull map shapes also brings in car parks, roads and hole numbers.

@@ -303,9 +303,12 @@
   const MAPS = {
     esri: { label: 'Aerial', note: 'Esri World Imagery (Esri, Maxar, Earthstar Geographics)', url: function (b, sr, w) { return 'https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/export?bbox=' + b + '&bboxSR=' + sr + '&imageSR=' + sr + '&size=' + w + ',' + w + '&format=jpg&transparent=false&f=image'; }, res: 0.3 },
     naip: { label: 'NAIP', note: 'USGS NAIP photo (US only, public domain)', url: function (b, sr, w) { return 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?bbox=' + b + '&bboxSR=' + sr + '&imageSR=' + sr + '&size=' + w + ',' + w + '&format=jpgpng&f=image'; }, res: 0.6 },
+    summer: { label: 'Summer', wayback: 'summer', note: 'Esri World Imagery Wayback: the newest summer photo of this place (shows the mown edges). Esri, Maxar, Earthstar Geographics and the GIS user community' },
+    winter: { label: 'Winter', wayback: 'winter', note: 'Esri World Imagery Wayback: the newest winter photo of this place (leaves off: shows the ground under the trees, so you can tell mown grass from woods). Esri, Maxar, Earthstar Geographics and the GIS user community' },
     lidar: { label: 'Lidar', note: 'USGS 3DEP hillshade (US only, public domain)', url: function (b, sr, w) { return 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=' + b + '&bboxSR=' + sr + '&imageSR=' + sr + '&size=' + w + ',' + w + '&format=jpg&renderingRule=' + encodeURIComponent('{"rasterFunction":"Hillshade Gray"}') + '&f=image'; }, res: 1 }
   };
   function mapTiles(kind) {
+    if (MAPS[kind] && MAPS[kind].wayback) { const ss = seasonsReady() && P().seasons[MAPS[kind].wayback]; return ss ? wbTiles(kind) : mapTiles('esri'); }
     const s = sq(), m = MAPS[kind], n = Math.max(1, Math.ceil(s.size / (2000 * m.res))), t = s.size / n, px = Math.min(2000, Math.round(t / m.res));
     const out = [];
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
@@ -313,6 +316,81 @@
       out.push({ x: x0, y: y0, w: t, url: m.url([e0, n0b, e0 + t, n1].map(function (v) { return v.toFixed(2); }).join(','), s.epsg, px) });
     }
     return out;
+  }
+
+  // 1.3.44: summer and winter photos from Esri's World Imagery Wayback (dated captures). Its tiles are Web Mercator,
+  // so each 256 px tile is placed on the course square with its own exact corner fit (well under a metre over a tile).
+  const WB_CONFIG = 'https://s3-us-west-2.amazonaws.com/config.maptiles.arcgis.com/waybackconfig.json';
+  const WB_BASE = 'https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery';
+  function tileXY(lat, lon, z) { const n = Math.pow(2, z), la = lat * Math.PI / 180; return [(lon + 180) / 360 * n, (1 - Math.log(Math.tan(la) + 1 / Math.cos(la)) / Math.PI) / 2 * n]; }
+  function tileLL(x, y, z) { const n = Math.pow(2, z); return { lon: x / n * 360 - 180, lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI }; }
+  function wbZoom() { const s = sq(); return s.size > 3000 ? 17 : 18; }
+  function wbTiles(kind) {
+    const s = sq(), ss = P().seasons, it = ss && ss[MAPS[kind].wayback];
+    if (!it) return [];
+    const z = wbZoom(), corners = [xyToLL(0, 0), xyToLL(s.size, 0), xyToLL(0, s.size), xyToLL(s.size, s.size)].map(function (c) { return tileXY(c.lat, c.lon, z); });
+    const x0 = Math.floor(Math.min.apply(null, corners.map(function (c) { return c[0]; }))), x1 = Math.floor(Math.max.apply(null, corners.map(function (c) { return c[0]; })));
+    const y0 = Math.floor(Math.min.apply(null, corners.map(function (c) { return c[1]; }))), y1 = Math.floor(Math.max.apply(null, corners.map(function (c) { return c[1]; })));
+    const out = [];
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+      const a = tileLL(x, y, z), b = tileLL(x + 1, y, z), c = tileLL(x, y + 1, z);
+      const p0 = llToXY(a.lat, a.lon), p1 = llToXY(b.lat, b.lon), p2 = llToXY(c.lat, c.lon);
+      out.push({ x: 0, y: 0, w: 256, tf: 'matrix(' + [(p1[0] - p0[0]) / 256, (p1[1] - p0[1]) / 256, (p2[0] - p0[0]) / 256, (p2[1] - p0[1]) / 256, p0[0], p0[1]].map(function (v) { return +v.toFixed(5); }).join(' ') + ')', url: WB_BASE + '/WMTS/1.0.0/default028mm/MapServer/tile/' + it.rel + '/' + z + '/' + y + '/' + x });
+    }
+    return out;
+  }
+  async function wbJson(url) { const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
+  // walk the archive from newest to oldest, keeping only the versions where this spot's photo really changed, then read each photo's date
+  async function findSeasons() {
+    const s = sq(), c = xyToLL(s.size / 2, s.size / 2), z = 17, txy = tileXY(c.lat, c.lon, z), tx = Math.floor(txy[0]), ty = Math.floor(txy[1]);
+    let cfg = null; try { const k = JSON.parse(localStorage.getItem('tracer-wb-config') || 'null'); if (k && Date.now() - k.t < 7 * 864e5) cfg = k.cfg; } catch (e) {}
+    if (!cfg) { cfg = await wbJson(WB_CONFIG); try { localStorage.setItem('tracer-wb-config', JSON.stringify({ t: Date.now(), cfg: cfg })); } catch (e) {} }
+    const list = Object.keys(cfg).map(function (k) { const it = cfg[k]; const m = String(it.itemTitle || '').match(/(\d{4}-\d{2}-\d{2})/); return { rel: +k, rd: m ? m[1] : '', meta: it.metadataLayerUrl }; }).filter(function (x) { return x.rd; }).sort(function (a, b) { return a.rd < b.rd ? 1 : -1; });
+    const geo = encodeURIComponent(JSON.stringify({ x: c.lon, y: c.lat, spatialReference: { wkid: 4326 } }));
+    const dateOf = async function (v) {
+      for (const lid of [5, 4, 6]) {
+        try {
+          const q = await wbJson(v.meta + '/' + lid + '/query?f=json&where=1%3D1&outFields=SRC_DATE2,SRC_DATE,NICE_DESC&returnGeometry=false&spatialRel=esriSpatialRelIntersects&geometryType=esriGeometryPoint&inSR=4326&geometry=' + geo);
+          const f = q && q.features && q.features[0] && q.features[0].attributes;
+          if (f) { let d = f.SRC_DATE2 ? new Date(f.SRC_DATE2) : null; if (!d && f.SRC_DATE) { const sd = String(f.SRC_DATE); d = new Date(sd.slice(0, 4) + '-' + sd.slice(4, 6) + '-' + sd.slice(6, 8)); } if (d && !isNaN(d)) return d.toISOString().slice(0, 10); }
+        } catch (e) { /* try the next level */ }
+      }
+      return null;
+    };
+    const mon = function (d) { return +d.slice(5, 7); };
+    const isSu = function (d) { return mon(d) >= 5 && mon(d) <= 9; }, isWi = function (d) { return mon(d) === 12 || mon(d) <= 2; }, isWi2 = function (d) { return mon(d) === 11 || mon(d) === 3; };
+    const dated = [], seen = {}; let i = 0, calls = 0;
+    while (i < list.length && calls < 45) {
+      calls++;
+      let j = null; try { j = await wbJson(WB_BASE + '/MapServer/tilemap/' + list[i].rel + '/' + z + '/' + ty + '/' + tx); } catch (e) { i++; continue; }
+      if (!j || !j.data || j.data[0] !== 1) { i++; continue; }
+      const actual = j.select && j.select[0] ? +j.select[0] : list[i].rel;
+      let k = list.findIndex(function (x) { return x.rel === actual; }); if (k < 0) k = i;
+      if (!seen[list[k].rel]) {
+        seen[list[k].rel] = 1;
+        const d = await dateOf(list[k]);
+        if (d && !dated.some(function (x) { return x.date === d; })) dated.push({ rel: list[k].rel, date: d });
+      }
+      i = Math.max(i, k) + 1;
+      if (dated.some(function (x) { return isSu(x.date); }) && dated.some(function (x) { return isWi(x.date); })) break;
+    }
+    dated.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    const su = dated.find(function (v) { return isSu(v.date); }), wi = dated.find(function (v) { return isWi(v.date); }) || dated.find(function (v) { return isWi2(v.date); });
+    P().seasons = { at: s.e0 + ',' + s.n0 + ',' + s.size, summer: su ? { rel: su.rel, date: su.date } : null, winter: wi ? { rel: wi.rel, date: wi.date } : null, found: dated.length };
+    save(true);
+    return P().seasons;
+  }
+  function seasonsReady() { const s = sq(), ss = P().seasons; return ss && ss.at === s.e0 + ',' + s.n0 + ',' + s.size; }
+  async function showSeason(kind) {
+    if (!seasonsReady()) {
+      status('Finding the newest ' + MAPS[kind].label.toLowerCase() + ' photo of this place in Esri\'s photo archive… (about 10-20 seconds, once)');
+      try { await findSeasons(); } catch (e) { status('Couldn\'t reach Esri\'s photo archive (' + e.message + '). Try again in a minute.'); return; }
+      drawBar();
+    }
+    const it = P().seasons[MAPS[kind].wayback];
+    if (!it) { status('Esri has no ' + MAPS[kind].label.toLowerCase() + ' photo of this place (' + (P().seasons.found || 0) + ' dated photos found). Use Aerial or NAIP.'); return; }
+    P().map = kind; T.st.mapOn = true; save(true); loadMap(); drawBar();
+    status(MAPS[kind].label + ' photo from ' + it.date + '. ' + (kind === 'winter' ? 'Leaves off: mown grass under trees is rough; solid woods and brush are Deep Rough.' : 'Shows the mown edges best.'));
   }
 
   // ---------------- the drawing ----------------
@@ -350,7 +428,7 @@
     } catch (e) { return url; }
   }
   async function trimTiles(c) {
-    try { const keys = await c.keys(); if (keys.length > 300) for (let i = 0; i < keys.length - 250; i++) await c.delete(keys[i]); } catch (e) {}
+    try { const keys = await c.keys(); if (keys.length > 900) for (let i = 0; i < keys.length - 800; i++) await c.delete(keys[i]); } catch (e) {}
   }
   function loadMap() {
     if (!T.gMap) return;
@@ -359,6 +437,7 @@
     const kind = P().map || 'esri';
     mapTiles(kind).forEach(function (t) {
       const im = el('image', { x: t.x, y: t.y, width: t.w, height: t.w, preserveAspectRatio: 'none' });
+      if (t.tf) im.setAttribute('transform', t.tf);
       const hit = TILE_MEM.get(t.url);
       if (hit) im.setAttribute('href', hit); else tileHref(t.url).then(function (u) { im.setAttribute('href', u); });
       im.addEventListener('error', function () { status('A ' + MAPS[kind].label + ' map piece did not load (no picture for this place, or the server is busy). Try another map or Reload map.'); });
@@ -522,7 +601,7 @@
     const c = [xyToLL(0, 0), xyToLL(s.size, s.size), xyToLL(0, s.size), xyToLL(s.size, 0)];
     const lats = c.map(function (p) { return p.lat; }), lons = c.map(function (p) { return p.lon; });
     const bb = [Math.min.apply(null, lats), Math.min.apply(null, lons), Math.max.apply(null, lats), Math.max.apply(null, lons)].map(function (v) { return v.toFixed(6); }).join(',');
-    const q = '[out:json][timeout:90];(way["golf"](' + bb + ');relation["golf"](' + bb + ');way["natural"="water"](' + bb + ');relation["natural"="water"](' + bb + ');way["waterway"~"stream|ditch|drain|river|canal"](' + bb + ');way["highway"]["golf_cart"](' + bb + ');way["highway"="service"]["service"="golf_cart"](' + bb + ');way["amenity"="parking"](' + bb + ');way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service)$"](' + bb + '););out geom;';
+    const q = '[out:json][timeout:90];(way["golf"](' + bb + ');relation["golf"](' + bb + ');way["natural"="water"](' + bb + ');relation["natural"="water"](' + bb + ');way["waterway"~"stream|ditch|drain|river|canal"](' + bb + ');way["highway"]["golf_cart"](' + bb + ');way["highway"="service"]["service"="golf_cart"](' + bb + ');way["amenity"="parking"](' + bb + ');way["natural"~"^(wood|scrub|heath)$"](' + bb + ');relation["natural"="wood"](' + bb + ');way["landuse"="forest"](' + bb + ');relation["landuse"="forest"](' + bb + ');way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service)$"](' + bb + '););out geom;';
     status('Asking OpenStreetMap for the course features… (can take up to a minute)');
     let js = null;
     // 1.3.28: more OpenStreetMap servers, tried in turn, and a second round after a short wait (they are often busy)
@@ -586,7 +665,8 @@
       if (g === 'bunker') return ['Bunker', 'area']; if (g === 'rough') return ['Rough', 'area'];
       if (g === 'water_hazard' || g === 'lateral_water_hazard' || t.natural === 'water') return ['Lake', 'area'];
       if (g === 'cartpath' || g === 'path' || t.golf_cart || t.service === 'golf_cart') return ['Concrete', 'path'];
-      if (t.amenity === 'parking') return ['Concrete', 'area', 'car park'];   // 1.3.42: car parks and roads
+      if (t.amenity === 'parking') return ['Concrete', 'area', 'car park'];
+      if (/^(wood|scrub|heath)$/.test(t.natural || '') || t.landuse === 'forest') return ['Deep Rough', 'area', 'woods'];   // 1.3.44: woods and brush   // 1.3.42: car parks and roads
       if (t.highway && /^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service)$/.test(t.highway)) return ['Concrete', 'road', t.highway];
       if (ww) return ['Creek', 'path'];
       return null;
@@ -682,6 +762,8 @@
         if (bd > 1 && bd < 30) out.push({ k: 'pathGap', lv: 'warn', text: 'A cart path stops ' + bd.toFixed(0) + ' m short of another path (a bridge?): Join closes the gap.', id: sh.id, end: ei });
       });
     });
+    // 1.3.44: woods and brush are drawn by the builder (Claude Code makes the rest rough)
+    if (shapes.length > 30 && !shapes.some(function (x) { return x.surface === 'Deep Rough'; })) out.push({ k: 'noDeep', lv: 'warn', text: 'No woods or brush marked: Claude Code makes everything in play rough, so outline the woods and brush in Deep Rough (7). The Winter photo shows them best.', id: shapes[0].id });
     // 1.3.42: car park and drive
     if (shapes.length > 30 && !shapes.some(function (x) { return x.surface === 'Concrete' && x.kind !== 'path'; })) out.push({ k: 'noPark', lv: 'warn', text: 'No car park or drive drawn: Pull map shapes adds car parks and roads, or draw them in Concrete. Otherwise they end up as rough.', id: shapes[0].id });
     if (quiet) {
@@ -738,10 +820,11 @@
     teeHole: ['tee or green looks like it belongs to another hole: click Go, then pick its hole in the shape box', 'tees or greens look like they belong to other holes: click Go, then pick each one\'s hole in the shape box'],
     noHole: ['tee or green is far from every hole line: pick its hole in the shape box', 'tees or greens are far from every hole line: pick each one\'s hole in the shape box'],
     pathGap: ['cart path stops just short of another path (often at a bridge): Join all closes it', 'cart paths stop just short of other paths (often at bridges): Join all closes them'],
+    noDeep: ['no woods or brush marked as Deep Rough: outline them (7), the Winter photo shows them best', 'no woods or brush marked'],
     noPark: ['no car park or drive drawn: Pull map shapes adds them, or draw them in Concrete', 'no car park or drive drawn'],
     tee: ['tee box slopes on the lidar: real tee pads are flat, so it may be off the pad', 'tee boxes slope on the lidar: real tee pads are flat, so they may be off the pad']
   };
-  const GORDER = ['outside', 'cross', 'few', 'tiny', 'bunkerGreen', 'tee', 'bunkerTee', 'teeHole', 'noHole', 'pathGap', 'noPark', 'edge', 'draft', 'same'];
+  const GORDER = ['outside', 'cross', 'few', 'tiny', 'bunkerGreen', 'tee', 'bunkerTee', 'teeHole', 'noHole', 'pathGap', 'noDeep', 'noPark', 'edge', 'draft', 'same'];
   function groups() {
     const g = {};
     (T.st.checks || []).forEach(function (c) { const k = c.k || 'other'; (g[k] = g[k] || { key: k, lv: c.lv, items: [] }).items.push(c); if (c.lv === 'error') g[k].lv = 'error'; });
@@ -960,7 +1043,7 @@
     lines.push('<sodipodi:namedview pagecolor="#ffffff" inkscape:document-units="mm"/>');
     if (withImagery) {
       lines.push('<g inkscape:groupmode="layer" id="layer_sat" inkscape:label="Satellite Imagery">');
-      mapTiles(P().map || 'esri').forEach(function (t) { lines.push('<image x="' + t.x + '" y="' + t.y + '" width="' + t.w + '" height="' + t.w + '" preserveAspectRatio="none" xlink:href="' + esc(t.url) + '"/>'); });
+      mapTiles(P().map || 'esri').forEach(function (t) { lines.push('<image x="' + t.x + '" y="' + t.y + '" width="' + t.w + '" height="' + t.w + '"' + (t.tf ? ' transform="' + t.tf + '"' : '') + ' preserveAspectRatio="none" xlink:href="' + esc(t.url) + '"/>'); });
       lines.push('</g>');
     }
     ORDER.forEach(function (name) {
@@ -1025,7 +1108,7 @@
         'Files: ' + svgRel + ' (OPCD colours, 1 mm = 1 m, square EPSG ' + sq().epsg + ' SW ' + sq().e0 + ', ' + sq().n0 + ', ' + sq().size + ' m; no imagery), Inkscape/' + fileBase() + '_traced_with_aerial.svg (same, with the aerial layer) and tracer/' + fileBase() + '_tracer.json (the editable project).\n' +
         (P().shapes.some(function (x) { return x.draft; }) ? 'Some shapes are still map drafts I have not checked; treat those as drafts.\n' : '') +
         (ch.length ? 'The tracer\'s check found: ' + ch.slice(0, 12).map(function (x) { return x.text; }).join(' | ') + '\n' : '') +
-        (P().shapes.some(function (x) { return x.teeOk; }) ? 'I accepted ' + P().shapes.filter(function (x) { return x.teeOk; }).length + ' tee boxes as drawn even though the lidar shows some slope: in the "Check the tracing lines up with the terrain" step, line each tee up with its flat pad on the lidar (move or trim it only to fit the pad, keep its size and direction) and show the changes in that one review.\n' : '') + (P().holes && P().holes.length ? 'Hole numbers: the Tracer pulled ' + P().holes.length + ' hole lines from OpenStreetMap (tee to green, with par) and put a hole number on every shape: data-hole="N" on each path in the SVG, "hole" on each shape and the hole lines in "holes" in tracer/' + fileBase() + '_tracer.json. Use them for the Hole 1 to Hole 18 layers and don\'t ask me. ' + P().shapes.filter(function (x) { return !isF(x) && !x.hole; }).length + ' shapes are more than 70 m from every hole line (no number): place those yourself.\n' : 'Hole numbers: OpenStreetMap had no hole lines for this course, so the shapes have no hole numbers. Number them yourself from the scorecard and the course layout and show me the numbering in the one review; don\'t stop to ask.\n') + (nf ? 'Hero features I marked (' + nf + '): tracer/' + fileBase() + '_features.json (kind, name, notes, exact position and size, photos in tracer/features). Use them for the Phase 4 hero builds: positions, sizes and photo sets come from there; ask me only for what is missing.\n' : '') + 'First, in BUILD_STATUS.json set Phase 3 back to the step where you bring my tracing in and finish it (status "now") and every Phase 3 step after it to "todo", so my dashboard doesn\'t show the SVG Jobs upload as my turn until you\'ve finished the file and I\'ve approved it.\n' + 'I already fixed the Tracer\'s checks in the app: don\'t re-check or redraw my shapes, and don\'t send me check items one by one. Do the finish by script in one pass (aim for about 10 minutes) and list anything you couldn\'t fix in one review.\n' + (/lidar/i.test(sq().from || '') ? '' : 'My tracing is on a map square from a name search (EPSG ' + sq().epsg + ', SW corner ' + sq().e0 + ', ' + sq().n0 + ', ' + sq().size + ' m), not the course lidar square. Move every shape onto the lidar square by its real ground position (E/N in this EPSG; reproject if the lidar uses another), using tracer/' + fileBase() + '_tracer.json, before you bring it into the course SVG. If the lidar square isn\'t made yet, make it first. Don\'t ask me to switch squares.\n') + 'Treat this as my tracing (Phase 3): bring it into the course SVG with the right layer names, add the in-between turf (collars, semi-rough, rough, deep rough, gap fill) by the playbook rules, join same-colour shapes, run the layer-order and SVG Jobs checks, and show me the result before SVG Jobs.');
+        (P().shapes.some(function (x) { return x.teeOk; }) ? 'I accepted ' + P().shapes.filter(function (x) { return x.teeOk; }).length + ' tee boxes as drawn even though the lidar shows some slope: in the "Check the tracing lines up with the terrain" step, line each tee up with its flat pad on the lidar (move or trim it only to fit the pad, keep its size and direction) and show the changes in that one review.\n' : '') + (P().holes && P().holes.length ? 'Hole numbers: the Tracer pulled ' + P().holes.length + ' hole lines from OpenStreetMap (tee to green, with par) and put a hole number on every shape: data-hole="N" on each path in the SVG, "hole" on each shape and the hole lines in "holes" in tracer/' + fileBase() + '_tracer.json. Use them for the Hole 1 to Hole 18 layers and don\'t ask me. ' + P().shapes.filter(function (x) { return !isF(x) && !x.hole; }).length + ' shapes are more than 70 m from every hole line (no number): place those yourself.\n' : 'Hole numbers: OpenStreetMap had no hole lines for this course, so the shapes have no hole numbers. Number them yourself from the scorecard and the course layout and show me the numbering in the one review; don\'t stop to ask.\n') + (P().shapes.some(function (x) { return x.surface === 'Deep Rough'; }) ? 'Deep rough: I outlined the woods and brush myself (Deep Rough shapes). Use them as drawn: they are the only deep rough inside the course. Everything else in play outside the fairways, greens, tees, bunkers, water and paving is rough, including the ground under single trees. Outside the course boundary use deep rough only up to the boundary, never over houses or roads. Don\'t add deep rough from tree canopy; ask me if a big area looks wrong.\n' : 'Deep rough: I didn\'t mark any woods or brush. Make everything in play rough, and add deep rough only for solid woods (continuous canopy, no mown grass between the trees on the winter photo) and brush taller than about 5 in on the lidar; show me those areas in the one review.\n') + (nf ? 'Hero features I marked (' + nf + '): tracer/' + fileBase() + '_features.json (kind, name, notes, exact position and size, photos in tracer/features). Use them for the Phase 4 hero builds: positions, sizes and photo sets come from there; ask me only for what is missing.\n' : '') + 'First, in BUILD_STATUS.json set Phase 3 back to the step where you bring my tracing in and finish it (status "now") and every Phase 3 step after it to "todo", so my dashboard doesn\'t show the SVG Jobs upload as my turn until you\'ve finished the file and I\'ve approved it.\n' + 'I already fixed the Tracer\'s checks in the app: don\'t re-check or redraw my shapes, and don\'t send me check items one by one. Do the finish by script in one pass (aim for about 10 minutes) and list anything you couldn\'t fix in one review.\n' + (/lidar/i.test(sq().from || '') ? '' : 'My tracing is on a map square from a name search (EPSG ' + sq().epsg + ', SW corner ' + sq().e0 + ', ' + sq().n0 + ', ' + sq().size + ' m), not the course lidar square. Move every shape onto the lidar square by its real ground position (E/N in this EPSG; reproject if the lidar uses another), using tracer/' + fileBase() + '_tracer.json, before you bring it into the course SVG. If the lidar square isn\'t made yet, make it first. Don\'t ask me to switch squares.\n') + 'Treat this as my tracing (Phase 3): bring it into the course SVG with the right layer names, add the in-between turf (collars, semi-rough, rough, deep rough, gap fill) by the playbook rules, join same-colour shapes, run the layer-order and SVG Jobs checks, and show me the result before SVG Jobs.');
       if (nf) { P().featSentAt = P().featSentAt || Date.now(); P().featSig = featSig(); save(true); }
       toast('Saved and sent to Claude Code (inbox item ' + n + '). Back to your Phase 3 dashboard.');
       if (T.api && T.api.goDash) setTimeout(function () { T.api.goDash(3); }, 600);
@@ -1044,7 +1127,7 @@
     const tool = function (t, lab, k) { return '<button type="button" class="btn small-btn' + (T.st.tool === t ? ' on' : '') + '" data-tr="tool" data-t="' + t + '" title="' + k + '">' + lab + ' (' + k + ')</button>'; };
     b.innerHTML = tool('select', 'Select', 'V') + tool('draw', 'Draw', 'P') + tool('path', 'Path', 'L') + tool('hand', 'Hand', 'H') +
       '<button type="button" class="btn small-btn" data-tr="undo" title="Ctrl+Z">Undo</button><button type="button" class="btn small-btn" data-tr="redo" title="Ctrl+Y">Redo</button>' +
-      '<span class="tr-sep"></span>' + Object.keys(MAPS).map(function (k) { return '<button type="button" class="btn small-btn' + ((P().map || 'esri') === k && T.st.mapOn ? ' on' : '') + '" data-tr="map" data-m="' + k + '" title="' + esc(MAPS[k].note) + '">' + MAPS[k].label + '</button>'; }).join('') +
+      '<span class="tr-sep"></span>' + Object.keys(MAPS).map(function (k) { return '<button type="button" class="btn small-btn' + ((P().map || 'esri') === k && T.st.mapOn ? ' on' : '') + '" data-tr="map" data-m="' + k + '" title="' + esc(MAPS[k].note) + '">' + MAPS[k].label + (MAPS[k].wayback && seasonsReady() && P().seasons[MAPS[k].wayback] ? ' \'' + P().seasons[MAPS[k].wayback].date.slice(2, 4) : '') + '</button>'; }).join('') +
       '<label class="small soft"><input type="checkbox" id="trOutl"' + (T.st.outlines ? ' checked' : '') + '> Outlines</label>' +
       '<button type="button" class="btn small-btn" data-tr="fit" title="F">Fit</button>';
   }
@@ -1064,6 +1147,7 @@
         [true, 'Map area set', lidarSq ? 'your course\'s lidar square' : 'from a name search'],
         [shapes.length > 0, 'Starting shapes', 'Pull map shapes (optional), then trace the rest with the surface buttons'],
         [shapes.length > 0 && drafts === 0, 'Check and keep the drafts', drafts ? drafts + ' still dashed' : 'all kept'],
+        [shapes.some(function (x) { return x.surface === 'Deep Rough' && !x.draft; }), 'Mark woods and brush as Deep Rough', 'press 7 and outline them; the Winter photo shows them best. Everything else in play becomes rough'],
         [P().shapes.some(isF), 'Mark hero features (★)', 'bridges, walls, buildings: one click each (optional)'],
         [ch != null && errs === 0, 'Press Check', ch == null ? 'not run yet' : errs ? errs + ' to fix' : 'no problems'],
         [sent, 'Save and send to Claude Code', sent ? 'sent' : 'last step']
@@ -1165,6 +1249,7 @@
     else if (a === 'pick') { const x = T.found[+b.dataset.i]; let size = +document.getElementById('trSize').value || 1500; if (x.boundingbox && /golf/i.test((x.type || '') + (x.class || ''))) { const bb = x.boundingbox.map(Number); const u1 = ll2utm(bb[0], bb[2]), u2 = ll2utm(bb[1], bb[3]); size = Math.max(size, Math.ceil((Math.max(Math.abs(u2.e - u1.e), Math.abs(u2.n - u1.n)) + 300) / 250) * 250); } if (!P().name) P().name = String(x.display_name).split(',')[0]; squareAt(+x.lat, +x.lon, size, 'search: ' + String(x.display_name).split(',').slice(0, 2).join(',')); }
     else if (a === 'tool') setTool(b.dataset.t);
     else if (a === 'surf') { T.st.surface = b.dataset.s; if (T.st.tool === 'select' || T.st.tool === 'hand') setTool('draw'); side(); }
+    else if (a === 'map' && MAPS[b.dataset.m] && MAPS[b.dataset.m].wayback && !((P().map || 'esri') === b.dataset.m && T.st.mapOn)) { showSeason(b.dataset.m); }
     else if (a === 'map') { if ((P().map || 'esri') === b.dataset.m && T.st.mapOn) { T.st.mapOn = false; } else { P().map = b.dataset.m; T.st.mapOn = true; save(); } loadMap(); drawBar(); }
     else if (a === 'fit') fit();
     else if (a === 'undo') undo(); else if (a === 'redo') redo();
