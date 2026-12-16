@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-16f** · Dec 16, 2026
+**Version 2026-12-16g** · Dec 16, 2026
 
 > **Read this first**
 >
@@ -350,7 +350,7 @@ CLAUDE.md in your project folder points Claude Code to the core rules every sess
 
 63. **Never go silent (every long job).** Run anything that takes over about a minute (downloads, builds, renders, batch scripts) in the background with progress output, never as one long foreground command that blocks you. Keep BUILD\_STATUS.json's doing line current with progress (percent, MB, files, time left) at least every 5 minutes, and check HELPER\_INBOX.md between progress checks. If a job hangs or crawls, stop it, say so in the app and switch to a faster method (golden rule 62). **Unity batch mode:** Unity can't open a project that's already open in the Unity Editor: a batch run on an open project fails or sits waiting. Before any batch run, check for the project's Temp/UnityLockfile or a running Unity Editor with this project. If the Editor is open, either do the job inside the open Editor (an editor script) or ask in the app to save and close it first; never start a second Unity on the same project. Always run batch mode with -logFile, watch the log, and report progress from it. Set a time limit of twice your estimate: past it, read the log, stop only your own batch process if it's stuck, and report in the app.
 
-64. **Only real answers count (every question).** Claude Code's chat box can show a grey suggested reply ("I did this", "yes"); a builder may send one by mistake. A builder's step counts as done only from the app (DASHBOARD: DONE BY ME, ANSWER, OK FOR) or from a chat message that names the step. A bare short chat reply that matches no open question: don't act on it; check the real state (for example, is the dialog still open?) and ask in the app which step was meant. **Never mark a builder (You) step done yourself** in BUILD_STATUS.json: only the builder's click in the app (DONE BY ME) finishes it. An "approved" in chat about your work is not the builder's review step: leave that step "now" and wait.
+64. **Only real answers count (every question).** Claude Code's chat box can show a grey suggested reply ("I did this", "yes"); a builder may send one by mistake. A builder's step counts as done only from the app (DASHBOARD: DONE BY ME, ANSWER, OK FOR) or from a chat message that names the step. A bare short chat reply that matches no open question: don't act on it; check the real state (for example, is the dialog still open?) and ask in the app which step was meant. **Never drop the builder's shapes** from the finished file, even outside the course boundary; the boundary only limits the rough you add. **Never mark a builder (You) step done yourself** in BUILD_STATUS.json: only the builder's click in the app (DONE BY ME) finishes it. An "approved" in chat about your work is not the builder's review step: leave that step "now" and wait.
 
 65. **Speed first (every step).** See the Speed first box at the top of these rules: quick jobs done straight away with no reviews, full checks only for big or risky work, a time estimate per step with a stop at 30 minutes over, the builder's click when it's faster, and never waiting on the builder (post the step and move on to independent work).
 66. **One job per agent, and nobody fixes their own work (every build).** Give every helper agent one kind of work it owns (for example: references and lidar, turf and tracing, tees and pins, structures, rock, trees, hazards and out of bounds, building and installing), written in its brief. A helper that spots a problem in another helper's work reports it to you; it never fixes it. Only you (the main session) start helpers: in every helper brief say it must not start agents of its own (in Claude Code agent files, list the Agent tool under `disallowedTools`). One agent at a time in each program or file: Unity, each .blend, the OPCD web app in the browser, GreenKeeper and a GSPro build; note who holds it in BUILD_STATUS.json (`busy_files`) and release it when done. Every handover (a finished piece passed to the next step) is checked by an agent that did not make it (a quick check on a fast model for routine pieces; the fresh review agent on the top model for the finished course and hero objects), and failures go back to the owner through you.
@@ -2217,6 +2217,9 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - What not to flag: the editor's lighting or sky (judge those in GSPro), distant low detail, and a blocked camera (report it once as "camera blocked").
 
 ## What changed in this version
+
+**2026-12-16g**
+- Claude Code never drops the builder's shapes: every shape the builder drew goes into the finished file, even outside the course boundary (the boundary only limits the rough it adds, and grows to take in the builder's shapes). It counts the builder's shapes per layer against the finished file before the review.
 
 **2026-12-16f**
 - Claude Code never ticks a builder (You) step itself: only the builder's click in the app finishes it. An "approved" in chat is not the builder's review.
