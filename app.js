@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.3.84'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.3.85'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 10;
@@ -693,7 +693,7 @@
   }
   function stepOpenBtn(s, mine, isDone) {
     if (!mine || isDone) return '';
-    if (/^review the file/i.test(s.text || '') && /tracer/i.test(s.text || '')) return '<button type="button" class="btn sm primary" data-act="openView" data-v="trace" data-review="1" title="Opens the Tracer with Claude Code\'s finished file loaded and checked">Review it in the Tracer</button>';
+    if (/^review the file/i.test(s.text || '') && /tracer/i.test(s.text || '')) return '<button type="button" class="btn sm primary" data-act="openView" data-v="map" title="Shows Claude Code\'s finished file as it is: note anything wrong, then Approve">Look it over</button>';
     if (/tracer tab|in the tracer/i.test(s.text || '')) return '<button type="button" class="btn sm primary" data-act="openView" data-v="trace">Open the Tracer</button>';
     if (/map review/i.test(s.text || '')) return '<button type="button" class="btn sm" data-act="openView" data-v="map">Open Map review</button>';
     return '';

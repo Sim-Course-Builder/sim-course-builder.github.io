@@ -976,29 +976,30 @@
   function samplesIn(poly, n) { const b = bbox(poly), out = [], st = Math.max(0.5, Math.sqrt(b.w * b.h / (n || 60))); for (let x = b.x + st / 2; x < b.x + b.w; x += st) for (let y = b.y + st / 2; y < b.y + b.h; y += st) if (inside([x, y], poly)) out.push([x, y]); return out.length ? out : [pcen(poly)]; }
   function reviewChecks(shapes, out) {
     const mine = P().myTracing, rv = shapes.filter(function (x) { return x.kind !== 'path'; });
-    const polys = {}; rv.forEach(function (x) { polys[x.id] = outline(x); });
+    const thin = function (p, k) { if (p.length <= k) return p; const st = p.length / k, o = []; for (let i = 0; i < p.length; i += st) o.push(p[Math.floor(i)]); return o; };
+    const polys = {}; rv.forEach(function (x) { polys[x.id] = thin(x.pts, 200); });
     const creeks = mine.filter(function (x) { return x.surface === 'Creek'; });
-    const myDeep = mine.filter(function (x) { return x.surface === 'Deep Rough' && x.kind !== 'path'; }).map(outline);
+    const myDeep = mine.filter(function (x) { return x.surface === 'Deep Rough' && x.kind !== 'path'; }).map(function (x) { return thin(x.pts, 200); });
     const bnd = (P().boundary || []).filter(function (r) { return r.length > 3; });
     const near = function (sur, c) { let best = null, bd = 1e9; rv.forEach(function (x) { if (x.surface !== sur) return; const d = dist(pcen(polys[x.id]), c); if (d < bd) { bd = d; best = x; } }); return best; };
     rv.forEach(function (x) {
       const p = polys[x.id];
       if (x.surface === 'Concrete' && creeks.length) {
-        const hits = p.filter(function (q) { return creeks.some(function (c) { const w = Math.max(6, 2 * (+c.width || 2)); for (let i = 0; i + 1 < c.pts.length; i++) if (dSeg(q, c.pts[i], c.pts[i + 1]) < w) return true; return false; }); }).length;
-        if (hits > 0.6 * p.length) out.push({ k: 'revCreek', lv: 'error', text: 'Concrete that follows your creek: the creek went onto the Concrete layer. It belongs on Creek/water.', id: x.id });
+        const hits = thin(p, 40).filter(function (q) { return creeks.some(function (c) { const w = Math.max(6, 2 * (+c.width || 2)); for (let i = 0; i + 1 < c.pts.length; i++) if (dSeg(q, c.pts[i], c.pts[i + 1]) < w) return true; return false; }); }).length;
+        if (hits > 0.6 * Math.min(40, p.length)) out.push({ k: 'revCreek', lv: 'error', text: 'Concrete that follows your creek: the creek went onto the Concrete layer. It belongs on Creek/water.', id: x.id });
       }
       if (x.surface === 'Deep Rough') {
-        const sm = samplesIn(p, 60), inMine = sm.filter(function (q) { return myDeep.some(function (m) { return inside(q, m); }); }).length;
+        const sm = samplesIn(p, 30), inMine = sm.filter(function (q) { return myDeep.some(function (m) { return inside(q, m); }); }).length;
         if (inMine < 0.5 * sm.length) out.push({ k: 'revDeep', lv: 'error', text: 'Deep rough you didn\'t draw (' + Math.round(area(p)) + ' m²): only your Deep Rough shapes count.', id: x.id });
       }
       if (bnd.length && /Rough/.test(x.surface)) {
-        const sm = samplesIn(p, 60), outN = sm.filter(function (q) { return !bnd.some(function (r) { return inside(q, r); }); }).length;
+        const sm = samplesIn(p, 30), outN = sm.filter(function (q) { return !bnd.some(function (r) { return inside(q, r); }); }).length;
         if (outN > 0.15 * sm.length) out.push({ k: 'revOut', lv: 'warn', text: x.surface + ' runs outside the course boundary (over houses or roads?).', id: x.id });
       }
     });
     mine.forEach(function (m) {
       if (m.kind === 'path' || isF(m) || !/^(Green|Fairway|Tee|Bunker|Lake|Concrete)$/.test(m.surface)) return;
-      const mp = outline(m), mc = pcen(mp), ma = area(mp);
+      const mp = m.pts, mc = pcen(mp), ma = area(mp);
       const ok = rv.some(function (x) { if (x.surface !== m.surface) return false; const p = polys[x.id], a = area(p); if (dist(pcen(p), mc) > Math.max(3, 0.1 * Math.sqrt(ma))) return false; return Math.abs(a - ma) <= 0.15 * Math.max(a, ma) || a >= ma && inside(mc, p) && m.surface === 'Concrete'; });
       if (!ok) { const n = near(m.surface, mc); out.push({ k: 'revChanged', lv: 'warn', text: 'Your ' + m.surface.toLowerCase() + (m.hole ? ' (hole ' + m.hole + ')' : '') + ' was changed or is missing in Claude Code\'s file.', id: n ? n.id : null, at: mc }); }
     });
@@ -1068,7 +1069,7 @@
     // 1.3.42: car park and drive
     if (shapes.length > 30 && !shapes.some(function (x) { return x.surface === 'Concrete' && x.kind !== 'path'; })) out.push({ k: 'noPark', lv: 'warn', text: 'No car park or drive drawn: Pull map shapes adds car parks and roads, or draw them in Concrete. Otherwise they end up as rough.', id: shapes[0].id });
     // 1.3.83: checks on Claude Code's finished file, against your own tracing
-    if (P().reviewFile && P().myTracing) reviewChecks(shapes, out);
+    if (P().reviewFile && P().myTracing) { try { reviewChecks(shapes, out); } catch (e) {} }
     if (quiet) {
       // keep the lidar tee results for tees that are still there and unchanged
       const ids = {}; shapes.forEach(function (x) { ids[x.id] = 1; });
@@ -1344,7 +1345,10 @@
     tmp.setAttribute('viewBox', root.getAttribute('viewBox') || ('0 0 ' + s.size + ' ' + s.size));
     Array.from(root.childNodes).forEach(function (n) { tmp.appendChild(document.importNode(n, true)); });
     const shapes = [];
-    tmp.querySelectorAll('path,rect,ellipse,circle,polygon').forEach(function (e) {
+    const els = Array.from(tmp.querySelectorAll('path,rect,ellipse,circle,polygon'));
+    for (let ei = 0; ei < els.length; ei++) {
+      if (ei % 40 === 0) { status('Reading ' + file.name + ': ' + ei + ' of ' + els.length + ' shapes…'); await new Promise(function (r) { setTimeout(r, 0); }); }
+      (function (e) {
       if (e.closest('defs,clipPath,mask,pattern')) return;
       const lay = e.closest('g'); let hidden = false; let p = e; while (p && p !== tmp) { if ((p.getAttribute && /display:\s*none/.test(p.getAttribute('style') || '')) || (p.getAttribute && p.getAttribute('display') === 'none')) hidden = true; p = p.parentNode; }
       const fill = (getComputedStyle(e).fill || '').match(/\d+/g);
@@ -1353,13 +1357,14 @@
       let len = 0; try { len = e.getTotalLength(); } catch (er) { return; }
       if (!len) return;
       const m = tmp.getCTM() ? tmp.getScreenCTM().inverse().multiply(e.getScreenCTM()) : null;
-      const n = Math.min(4000, Math.max(12, Math.ceil(len / 0.25))), raw = [];
+      const n = Math.min(review ? 300 : 4000, Math.max(12, Math.ceil(len / (review ? 1 : 0.25)))), raw = [];
       for (let k = 0; k < n; k++) { let q = e.getPointAtLength(len * k / n); if (m) q = q.matrixTransform(m); raw.push([q.x, q.y]); }
       const sharp = surf(name)[3] === 'sharp';
       let pts = simplify(raw.concat([raw[0]]), sharp ? 0.08 : 0.3); pts.pop();
       if (pts.length < 3) return;
       shapes.push({ id: e.id && !P().shapes.some(function (x) { return x.id === e.id; }) ? e.id : uid(), surface: name, kind: 'area', pts: pts, corners: pts.map(function () { return sharp; }), src: 'imported ' + file.name });
-    });
+      })(els[ei]);
+    }
     document.body.removeChild(tmp);
     if (!shapes.length) { toast('No OPCD-coloured shapes found in that SVG.'); return; }
     if (review) {
@@ -1368,8 +1373,9 @@
       P().shapes = P().shapes.filter(isF).concat(shapes); P().reviewFile = file.name; P().reviewAt = Date.now();
       try { assignHoles(); } catch (e) {}
       save(); draw(); side(); drawUi();
-      try { await runChecks(); } catch (e) {}
-      status('Claude Code\'s finished file is in: ' + shapes.length + ' shapes from ' + file.name + '. Check it, fix anything, then Save and send. "Back to my tracing" undoes this.');
+      status('Checking Claude Code\'s file against your tracing…'); await new Promise(function (r) { setTimeout(r, 30); });
+      try { const out = []; reviewChecks(P().shapes.filter(function (x) { return !isF(x); }), out); T.st.checks = out; T.st.showChecks = true; T.st.gi = {}; const first = groups()[0]; if (first) { T.st.curGroup = first.key; goGroup(first.key); } else side();
+        status(out.length ? 'Claude Code\'s file is in. ' + out.length + ' things to look at (listed on the left).' : 'Claude Code\'s file is in. Nothing wrong found against your tracing.'); } catch (e) {}
       return;
     }
     snapshot(); P().shapes = P().shapes.concat(shapes); save(); draw(); side();
@@ -1498,8 +1504,8 @@
       const next = steps.findIndex(function (x) { return !x[0]; });
       // 1.3.67: how to use the Tracer, open the first time, then folded away
       // 1.3.84: the review of Claude Code's finished file sits at the top, above the help, so it can't be missed
-      if (P().sentAt || P().reviewFile) h += '<div class="tr-shapes0" style="margin-bottom:10px"><div class="small"><b>' + (P().reviewFile ? 'Reviewing Claude Code\'s file' : 'Claude Code\'s finished file') + '</b>' + (P().reviewFile ? ': ' + esc(P().reviewFile) + '. Fix anything, press Check, then Save and send.' : ': load it here to look it over and fix it.') + '</div><div class="row">' +
-        '<button type="button" class="btn small-btn' + (P().reviewFile ? '' : ' primary') + '" data-tr="reviewAuto">' + (P().reviewFile ? 'Load it again' : 'Review Claude Code\'s file') + '</button>' +
+      if (P().sentAt || P().reviewFile) h += '<div class="tr-shapes0" style="margin-bottom:10px"><div class="small"><b>' + (P().reviewFile ? 'Reviewing Claude Code\'s file' : 'Claude Code\'s finished file') + '</b>' + (P().reviewFile ? ': ' + esc(P().reviewFile) + '. Fix anything, then Save and send.' : ': to just look it over and approve, use Map review. Load it here only if you want to fix shapes yourself.') + '</div><div class="row">' +
+        '<button type="button" class="btn small-btn' + (P().reviewFile ? '' : ' primary') + '" data-tr="reviewAuto">' + (P().reviewFile ? 'Load it again' : 'Fix it in the Tracer') + '</button>' +
         (P().myTracing ? '<button type="button" class="btn small-btn" data-tr="backMine">Back to my tracing</button>' : '') + '</div></div>';
       h += '<details class="tr-help"' + (P().helpSeen ? '' : ' open') + '><summary>How to use the Tracer</summary>' +
         '<ol class="small">' +
