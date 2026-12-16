@@ -203,6 +203,7 @@
     side();
     if (T.st.proj.checkedAt && T.st.proj.square) setTimeout(function () { runChecks(true); }, 0);
     knownSends(c, cid);
+    setTimeout(async function () { const s = sq(); if (!s) return; const js = await osmCacheGet(s.e0 + ',' + s.n0 + ',' + s.size); if (js) { P().boundary = osmBoundary(js); save(true); } }, 400);
     setTimeout(function () { const n = dropDupDrafts(); if (n) { draw(); side(); toast('Removed ' + n + ' duplicate drafts that sat on top of shapes you already kept. Your kept shapes are untouched.'); } }, 300);
   }
   // 1.3.40: remember sends made before this was saved in the project: the app's "tracing sent" mark, or the files in the course folder
@@ -476,7 +477,7 @@
         g.appendChild(e);
       });
     });
-    (P().boundary || []).forEach(function (b) { g.appendChild(el('path', { d: 'M' + b.map(function (q) { return q[0] + ',' + q[1]; }).join(' L') + ' Z', fill: 'none', stroke: '#ffffff', 'stroke-width': 2.5, 'stroke-opacity': 0.8, 'stroke-dasharray': '10 6', 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' })); });
+    // 1.3.75: the course boundary isn't drawn on the map (you don't need it); it is still sent to Claude Code so it knows where the rough stops
     (P().holes || []).forEach(function (h) {
       if (h.pts.length < 1) return;
       if (h.pts.length > 1) g.appendChild(el('path', { d: 'M' + h.pts.map(function (q) { return q[0] + ',' + q[1]; }).join(' L'), fill: 'none', stroke: '#ffffff', 'stroke-width': 1.2, 'stroke-opacity': 0.7, 'stroke-dasharray': '2 5', 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }));
@@ -689,7 +690,7 @@
     if (!js) { status('OpenStreetMap didn\'t answer (' + lastErr + '). Its servers are busy: try Pull map shapes again in a few minutes, or keep tracing by hand.'); return; }
     const holes = osmHoles(js);
     if (holes.length) { P().holes = holes; }
-    const bnd = osmBoundary(js); if (bnd.length) P().boundary = bnd;   // 1.3.45: the course boundary, when it's mapped
+    P().boundary = osmBoundary(js);   // 1.3.45: the course boundary, when it's mapped
     let made = osmToShapes(js);
     if (opts.holesOnly) {   // 1.3.56: just the hole numbers, for shapes already traced
       if (!holes.length) { save(); side(); status('OpenStreetMap (Fairway Mapper) has no hole lines for this course: pick each shape\'s hole in the shape box, or add the holes in Fairway Mapper and try again.'); return; }
@@ -726,15 +727,44 @@
     return out.sort(function (a, b) { return a.ref - b.ref; });
   }
   function segDist(p, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy; let u = l ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l : 0; u = Math.max(0, Math.min(1, u)); return Math.hypot(p[0] - a[0] - u * dx, p[1] - a[1] - u * dy); }
+  // 1.3.74: the course boundary. A mapped outline often comes in pieces (a relation's outer ways): join them end to end into
+  // whole rings before drawing, never close a piece with a straight line. If several courses are mapped, keep the one that holds the most greens.
   function osmBoundary(js) {
-    const s = sq(), out = [];
+    const s = sq(), rings = [];
+    const key = function (p) { return p.lat.toFixed(7) + ',' + p.lon.toFixed(7); };
     (js.elements || []).forEach(function (e) {
       const t = e.tags || {}; if (t.leisure !== 'golf_course') return;
-      const rings = [];
-      if (e.type === 'way' && e.geometry) rings.push(e.geometry);
-      if (e.type === 'relation' && e.members) e.members.forEach(function (m) { if (m.role === 'outer' && m.geometry) rings.push(m.geometry); });
-      rings.forEach(function (g) { const pts = g.map(function (p) { return llToXY(p.lat, p.lon); }); if (pts.length > 3 && pts.some(function (p) { return p[0] > 0 && p[1] > 0 && p[0] < s.size && p[1] < s.size; })) out.push(pts); });
+      if (e.type === 'way' && e.geometry && e.geometry.length > 3) rings.push(e.geometry);
+      if (e.type === 'relation' && e.members) {
+        let parts = e.members.filter(function (m) { return m.role === 'outer' && m.geometry && m.geometry.length > 1; }).map(function (m) { return m.geometry.slice(); });
+        while (parts.length) {
+          let ring = parts.shift(), grew = true;
+          while (grew && key(ring[0]) !== key(ring[ring.length - 1])) {
+            grew = false;
+            for (let i = 0; i < parts.length; i++) {
+              const p = parts[i], end = key(ring[ring.length - 1]), st = key(ring[0]);
+              if (key(p[0]) === end) { ring = ring.concat(p.slice(1)); }
+              else if (key(p[p.length - 1]) === end) { ring = ring.concat(p.slice(0, -1).reverse()); }
+              else if (key(p[p.length - 1]) === st) { ring = p.concat(ring.slice(1)); }
+              else if (key(p[0]) === st) { ring = p.slice().reverse().concat(ring.slice(1)); }
+              else continue;
+              parts.splice(i, 1); grew = true; break;
+            }
+          }
+          if (key(ring[0]) === key(ring[ring.length - 1]) && ring.length > 3) rings.push(ring);   // only whole rings; an unjoined piece is dropped
+        }
+      }
     });
+    let out = rings.map(function (g) { const pts = g.map(function (p) { return llToXY(p.lat, p.lon); }); if (dist(pts[0], pts[pts.length - 1]) < 0.01) pts.pop(); return pts; })
+      .filter(function (pts) { return pts.length > 3 && pts.some(function (p) { return p[0] > 0 && p[1] > 0 && p[0] < s.size && p[1] < s.size; }); });
+    if (out.length > 1) {   // several outlines: keep the one(s) with this course's greens and tees inside
+      const ours = P().shapes.filter(function (x) { return x.surface === 'Green' || x.surface === 'Tee'; }).map(function (x) { return centroid(x.pts); });
+      if (ours.length) {
+        const score = out.map(function (r) { return ours.filter(function (c) { return inRing(c, r); }).length; });
+        const best = Math.max.apply(null, score);
+        if (best > 0) out = out.filter(function (r, i) { return score[i] >= best * 0.2; });
+      }
+    }
     return out;
   }
   // 1.3.45: Claude Code's woods-and-brush draft (tracer/woods_draft.json, ground positions E/N), brought in as Deep Rough drafts
