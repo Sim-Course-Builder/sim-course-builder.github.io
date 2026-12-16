@@ -545,6 +545,11 @@
     const ptEl = e.target.closest && e.target.closest('.tr-pt');
     const sh = selShape();
     if (ptEl && sh && ptEl.dataset.pt != null) { const i = +ptEl.dataset.pt; T.st.selPt = i; snapshot(); T.drag = { kind: 'pt', i: i, moved: false }; drawUi(); return; }
+    // 1.3.64: click on the selected shape's edge adds a point there (like Inkscape), and you can drag it straight away
+    if (sh && !sh.draft && T.st.tool === 'select') {
+      const ins = edgeInsert(sh, m);
+      if (ins >= 0) { snapshot(); sh.pts.splice(ins, 0, m); if (sh.corners) sh.corners.splice(ins, 0, false); T.st.selPt = ins; T.drag = { kind: 'pt', i: ins, moved: false }; save(true); draw(); side(); status('Point added. Drag it into place; Delete removes it.'); return; }
+    }
     const shEl = e.target.closest && e.target.closest('.tr-shape');
     if (shEl) { const id = shEl.dataset.id; if (id === T.st.sel && sh) { snapshot(); T.drag = { kind: 'shape', from: m, orig: clone(sh.pts), moved: false }; } else { T.st.sel = id; T.st.selPt = -1; draw(); side(); } return; }
     T.drag = { kind: 'pan', x: e.clientX, y: e.clientY, vb: T.st.vb.slice(), click: true };
@@ -567,6 +572,20 @@
     const d = T.drag; T.drag = null; if (!d) return;
     if (d.kind === 'pan' && d.click && !d.moved && T.st.sel) { T.st.sel = null; T.st.selPt = -1; draw(); side(); return; }
     if ((d.kind === 'pt' || d.kind === 'shape')) { if (d.moved) { save(); side(); } else T.st.undo.pop(); }
+  }
+  // where a click on the drawn edge would go in the shape's point list (-1 if the click isn't on the edge)
+  function edgeInsert(sh, m) {
+    const tol = pxToM(7), o = outline(sh);
+    if (!o.length) return -1;
+    let od = Infinity; for (let i = 0; i < o.length - 1; i++) od = Math.min(od, segDist(m, o[i], o[i + 1]));
+    if (sh.kind !== 'path') od = Math.min(od, segDist(m, o[o.length - 1], o[0]));
+    if (sh.kind === 'path') { const hw = (sh.width || 2.5) / 2; od = Math.abs(od - hw) < tol ? 0 : od; }
+    if (od > tol) return -1;
+    if (sh.pts.some(function (p) { return dist(p, m) < pxToM(9); })) return -1;   // on a point: that's a point drag, not a new point
+    const n = sh.pts.length, closed = sh.kind !== 'path';
+    let best = -1, bd = Infinity;
+    for (let i = 0; i < (closed ? n : n - 1); i++) { const v = segDist(m, sh.pts[i], sh.pts[(i + 1) % n]); if (v < bd) { bd = v; best = i; } }
+    return best < 0 ? -1 : best + 1;
   }
   function onDbl(e) {
     if (T.st.tool === 'draw' || T.st.tool === 'path' || T.st.tool === 'feature') { finishDraft(); return; }
