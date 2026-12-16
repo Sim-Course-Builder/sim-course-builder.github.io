@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.3.45'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.3.46'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 10;
@@ -529,7 +529,7 @@
       }
     }
     if ((!c.demo || c.demoStopped) && st && st.state === 'working' && ageMin > QUIET_MIN && ageMin <= STOPPED_MIN) {
-      h += '<div class="bgwarn">Claude Code hasn\'t reported for ' + Math.round(ageMin) + ' minutes' + (ageMin > 15 ? ' (the app has sent it an automatic status check)' : '') + '; it\'s probably in a long step. Glance at its window: a line with <b>…</b> and a running timer means it\'s working, so leave it. Only if that window is idle or closed, use the wake line that appears after ' + STOPPED_MIN + ' minutes.' + (c.demo ? '' : ' <button type="button" class="btn" data-act="nudge">Nudge Claude Code now</button>') + '</div>';
+      h += '<div class="bgwarn">Claude Code hasn\'t reported for ' + Math.round(ageMin) + ' minutes' + (ageMin > 15 ? ' (the app has sent it an automatic status check)' : '') + '; it\'s probably in a long step. Glance at its window: a running timer on a command or agent means it\'s working, so leave it. But <b>Thinking</b> for more than about 5 minutes with nothing ticked off on its list means it\'s stuck: click its window, press <b>Esc</b>, and type <i>Stop planning, run the next step as a script now</i>. Only if that window is idle or closed, use the wake line that appears after ' + STOPPED_MIN + ' minutes.' + (c.demo ? '' : ' <button type="button" class="btn" data-act="nudge">Nudge Claude Code now</button>') + '</div>';
     }
     if ((!c.demo || c.demoStopped) && st && st.state === 'working' && ageMin > STOPPED_MIN) {
       h += '<section class="banner" aria-label="Claude Code looks stopped"><div class="msg"><div class="kicker">Claude Code looks stopped</div>' +

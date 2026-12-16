@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-15l** · Dec 15, 2026
+**Version 2026-12-15m** · Dec 15, 2026
 
 > **Read this first**
 >
@@ -2209,6 +2209,9 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - What not to flag: the editor's lighting or sky (judge those in GSPro), distant low detail, and a blocked camera (report it once as "camera blocked").
 
 ## What changed in this version
+
+**2026-12-15m**
+- New core rule: Claude Code thinks briefly, then acts. After about 5 minutes of thinking with nothing run, it runs the smallest next step, and it starts fresh (`/compact` or a new session from HANDOFF.md) at each phase boundary. The dashboard tells you how to spot a stuck "Thinking" (Esc, then resend).
 
 **2026-12-15l**
 - Claude Code drafts the woods and brush while you trace (from OpenStreetMap where the course is mapped, otherwise from the lidar and a winter photo). The Tracer's **Woods draft** button lights up when it's ready, and you keep or fix each draft, so this works on any course.
