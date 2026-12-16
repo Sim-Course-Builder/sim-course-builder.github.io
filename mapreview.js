@@ -249,6 +249,17 @@
     if (!M.items) return;
     const n = counts();
     const it = M.sel;
+    if (M.plain) {
+      // 1.3.83: a finished file: no Keep or Fix shape by shape. Look it over, leave a note on any shape that's wrong, then Approve once.
+      const notes = M.items.filter(function (x) { const d = decOf(x); return d && (d.note || '').trim(); }).length;
+      let h2 = '<section class="mr-card"><h2>Look over the finished file</h2><p class="small soft">This is Claude Code\'s finished file, shown as it is. Click any shape that\'s wrong and write what to change. When you\'re happy, press Approve. <b>O</b> shows outlines only, <b>A</b> the whole course. Drag to move, scroll to zoom.</p>' +
+        '<div class="row"><button type="button" class="btn primary" data-mr="approve">' + (notes ? 'Send my ' + notes + ' note' + (notes > 1 ? 's' : '') : 'Approve the file') + '</button></div>' +
+        (notes ? '<p class="small mute">Claude Code fixes only what you noted and shows you just those spots.</p>' : '') + '</section>';
+      if (it) { const d = decOf(it) || {}; h2 += '<section class="mr-card mr-selcard"><div class="row between"><b>' + esc(it.layer) + (it.hole ? ' · hole ' + esc(it.hole) : '') + '</b><span class="mute small">' + esc(it.id) + '</span></div>' +
+        '<textarea id="mrNote" rows="3" placeholder="What should change on this shape? (for example: follow the aerial edge on the left side)">' + esc(d.note || '') + '</textarea>' +
+        '<div class="row"><button type="button" class="btn small-btn" data-mr="noteDone">Save note</button><button type="button" class="btn small-btn" data-mr="clear">Remove note</button></div></section>'; }
+      side.innerHTML = h2; return;
+    }
     let h = '<section class="mr-card"><h2>Map review</h2><p class="small soft">' +
       (M.mode === 'json' ? 'Claude Code\'s map draft: check each dashed shape against the aerial.' : M.mode === 'layers' ? 'Shapes on the draft layers of your tracing file.' : 'No map draft list from Claude Code yet, so every shape in your tracing file is listed.') +
       ' Click a shape, then <b>Keep</b> (K), <b>Needs fixing</b> (F) or <b>Delete</b> (D). <b>N</b> jumps to the next one, <b>O</b> shows outlines only, <b>A</b> shows the whole course. Drag to move, scroll to zoom.</p>' +
@@ -380,6 +391,19 @@
       api.toast('Sent to Claude Code (inbox item ' + k + ').');
     } catch (e) { api.toast('Could not send: ' + e.message); }
   }
+  async function approveFile() {
+    const api = M.api;
+    const noted = M.items.filter(function (x) { const d = decOf(x); return d && (d.note || '').trim(); });
+    if (!confirm(noted.length ? 'Send your ' + noted.length + ' note' + (noted.length > 1 ? 's' : '') + ' to Claude Code? It fixes only those and shows you just those spots.' : 'Approve Claude Code\'s finished file as it is?')) return;
+    try {
+      const lines = noted.slice(0, 60).map(function (it) { return '- ' + it.layer + (it.hole ? ' hole ' + it.hole : '') + ' (' + it.id + '): ' + decOf(it).note.trim(); });
+      const body = noted.length
+        ? 'From my file view in the app (' + M.svgRel + '): I looked over your finished file. Fix only these shapes, on a backed-up copy, and show me before/after close-ups of just these spots. Everything else is approved as it is; don\'t change it:\n' + lines.join('\n')
+        : 'From my file view in the app: I looked over your finished file (' + M.svgRel + ') and approve it as it is. This is my "Review the file once" step, done from the app: mark it done in BUILD_STATUS.json and carry on.';
+      const k = await api.writeInbox(noted.length ? 'FILE REVIEW NOTES' : 'FILE REVIEW APPROVED', body);
+      api.toast((noted.length ? 'Notes sent' : 'Approved') + ' (inbox item ' + k + ').');
+    } catch (e) { api.toast('Could not send: ' + e.message); }
+  }
   function onClick(ev) {
     const b = ev.target.closest('[data-mr]');
     if (!b) return;
@@ -392,6 +416,8 @@
     else if (a === 'prev') nextTodo(-1);
     else if (a === 'dec') decide(b.dataset.d);
     else if (a === 'clear' && M.sel) { const it = M.sel; delete M.dec[it.id]; M.api.ls.set(key(), M.dec); styleOne(it); drawSide(); }
+    else if (a === 'noteDone') { M.sel = null; restyle(); drawSide(); }
+    else if (a === 'approve') { approveFile(); }
     else if (a === 'keepAll') {
       const list = M.items.filter(function (x) { return !checked(x); });
       if (!list.length) { M.api.toast('Nothing left to check.'); return; }

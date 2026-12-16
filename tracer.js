@@ -921,7 +921,7 @@
     const sorted = all.slice().sort(function (a, b) { return hn(a.hole) - hn(b.hole) || (a.draft ? 0 : 1) - (b.draft ? 0 : 1); });
     let lastH = '#';
     // 1.3.68: one width for every creek, set by eye against the photo (Claude Code then fits the real channel from the lidar)
-    const cw = k === 'Creek' && all.some(function (x) { return x.kind === 'path'; }) ? '<label class="small soft" title="Width of every creek line. Match it to the channel on the photo; Claude Code then fits the real banks from the lidar.">All creeks <input type="range" id="trCreekW" min="1" max="30" step="0.5" value="' + (all.find(function (x) { return x.kind === 'path'; }).width || 2) + '" style="width:110px;vertical-align:middle"> <span id="trCreekWV">' + (all.find(function (x) { return x.kind === 'path'; }).width || 2) + ' m</span></label>' : '';
+    const cw = k === 'Creek' && all.some(function (x) { return x.kind === 'path'; }) ? '<label class="small soft" title="Width of every creek line. Match it to the channel on the photo; Claude Code uses this width as it is.">All creeks <input type="range" id="trCreekW" min="1" max="30" step="0.5" value="' + (all.find(function (x) { return x.kind === 'path'; }).width || 2) + '" style="width:110px;vertical-align:middle"> <span id="trCreekWV">' + (all.find(function (x) { return x.kind === 'path'; }).width || 2) + ' m</span></label>' : '';
     return '<div class="tr-objs">' + cw + '<div class="row"><button type="button" class="btn small-btn" data-tr="lyrDelAll" data-s="' + esc(k) + '">Delete all ' + all.length + '</button>' + (all.some(function (x) { return x.draft; }) ? '<button type="button" class="btn small-btn" data-tr="lyrKeep" data-s="' + esc(k) + '">Keep the ' + all.filter(function (x) { return x.draft; }).length + ' to check</button>' : '') + '</div>' + sorted.map(function (x, i) {
       const hk = x.hole || '', head = hk !== lastH && (P().holes || []).length ? '<div class="tr-objh">' + (hk === 'P' ? 'Practice' : hk ? 'Hole ' + hk : 'No hole yet') + '</div>' : ''; lastH = hk;
       const o = outline(x), ar = x.kind === 'path' ? 0 : area(o);
@@ -971,6 +971,38 @@
   }
 
   // ---------------- checks (SVG Jobs rules) ----------------
+  function pcen(p) { let a = 0, x = 0, y = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const f = p[j][0] * p[i][1] - p[i][0] * p[j][1]; a += f; x += (p[j][0] + p[i][0]) * f; y += (p[j][1] + p[i][1]) * f; } return Math.abs(a) < 1e-9 ? centroid(p) : [x / (3 * a), y / (3 * a)]; }
+  function dSeg(q, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy; let t = L ? ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy); }
+  function samplesIn(poly, n) { const b = bbox(poly), out = [], st = Math.max(0.5, Math.sqrt(b.w * b.h / (n || 60))); for (let x = b.x + st / 2; x < b.x + b.w; x += st) for (let y = b.y + st / 2; y < b.y + b.h; y += st) if (inside([x, y], poly)) out.push([x, y]); return out.length ? out : [pcen(poly)]; }
+  function reviewChecks(shapes, out) {
+    const mine = P().myTracing, rv = shapes.filter(function (x) { return x.kind !== 'path'; });
+    const polys = {}; rv.forEach(function (x) { polys[x.id] = outline(x); });
+    const creeks = mine.filter(function (x) { return x.surface === 'Creek'; });
+    const myDeep = mine.filter(function (x) { return x.surface === 'Deep Rough' && x.kind !== 'path'; }).map(outline);
+    const bnd = (P().boundary || []).filter(function (r) { return r.length > 3; });
+    const near = function (sur, c) { let best = null, bd = 1e9; rv.forEach(function (x) { if (x.surface !== sur) return; const d = dist(pcen(polys[x.id]), c); if (d < bd) { bd = d; best = x; } }); return best; };
+    rv.forEach(function (x) {
+      const p = polys[x.id];
+      if (x.surface === 'Concrete' && creeks.length) {
+        const hits = p.filter(function (q) { return creeks.some(function (c) { const w = Math.max(6, 2 * (+c.width || 2)); for (let i = 0; i + 1 < c.pts.length; i++) if (dSeg(q, c.pts[i], c.pts[i + 1]) < w) return true; return false; }); }).length;
+        if (hits > 0.6 * p.length) out.push({ k: 'revCreek', lv: 'error', text: 'Concrete that follows your creek: the creek went onto the Concrete layer. It belongs on Creek/water.', id: x.id });
+      }
+      if (x.surface === 'Deep Rough') {
+        const sm = samplesIn(p, 60), inMine = sm.filter(function (q) { return myDeep.some(function (m) { return inside(q, m); }); }).length;
+        if (inMine < 0.5 * sm.length) out.push({ k: 'revDeep', lv: 'error', text: 'Deep rough you didn\'t draw (' + Math.round(area(p)) + ' m²): only your Deep Rough shapes count.', id: x.id });
+      }
+      if (bnd.length && /Rough/.test(x.surface)) {
+        const sm = samplesIn(p, 60), outN = sm.filter(function (q) { return !bnd.some(function (r) { return inside(q, r); }); }).length;
+        if (outN > 0.15 * sm.length) out.push({ k: 'revOut', lv: 'warn', text: x.surface + ' runs outside the course boundary (over houses or roads?).', id: x.id });
+      }
+    });
+    mine.forEach(function (m) {
+      if (m.kind === 'path' || isF(m) || !/^(Green|Fairway|Tee|Bunker|Lake|Concrete)$/.test(m.surface)) return;
+      const mp = outline(m), mc = pcen(mp), ma = area(mp);
+      const ok = rv.some(function (x) { if (x.surface !== m.surface) return false; const p = polys[x.id], a = area(p); if (dist(pcen(p), mc) > Math.max(3, 0.1 * Math.sqrt(ma))) return false; return Math.abs(a - ma) <= 0.15 * Math.max(a, ma) || a >= ma && inside(mc, p) && m.surface === 'Concrete'; });
+      if (!ok) { const n = near(m.surface, mc); out.push({ k: 'revChanged', lv: 'warn', text: 'Your ' + m.surface.toLowerCase() + (m.hole ? ' (hole ' + m.hole + ')' : '') + ' was changed or is missing in Claude Code\'s file.', id: n ? n.id : null, at: mc }); }
+    });
+  }
   async function runChecks(quiet) {
     const s = sq(), out = [], shapes = P().shapes.filter(function (x) { return !isF(x); });
     T.inCheck = true; setTimeout(function () { T.inCheck = false; }, 0);
@@ -1035,6 +1067,8 @@
     if (shapes.length > 30 && !shapes.some(function (x) { return x.surface === 'Deep Rough'; })) out.push({ k: 'noDeep', lv: 'warn', text: 'No woods or brush marked: Claude Code makes everything in play rough, so outline the woods and brush in Deep Rough (7). The Winter photo shows them best.', id: shapes[0].id });
     // 1.3.42: car park and drive
     if (shapes.length > 30 && !shapes.some(function (x) { return x.surface === 'Concrete' && x.kind !== 'path'; })) out.push({ k: 'noPark', lv: 'warn', text: 'No car park or drive drawn: Pull map shapes adds car parks and roads, or draw them in Concrete. Otherwise they end up as rough.', id: shapes[0].id });
+    // 1.3.83: checks on Claude Code's finished file, against your own tracing
+    if (P().reviewFile && P().myTracing) reviewChecks(shapes, out);
     if (quiet) {
       // keep the lidar tee results for tees that are still there and unchanged
       const ids = {}; shapes.forEach(function (x) { ids[x.id] = 1; });
@@ -1091,9 +1125,13 @@
     pathGap: ['cart path stops just short of another path (often at a bridge): Join all closes it', 'cart paths stop just short of other paths (often at bridges): Join all closes them'],
     noDeep: ['no woods or brush marked as Deep Rough: outline them (7), the Winter photo shows them best', 'no woods or brush marked'],
     noPark: ['no car park or drive drawn: Pull map shapes adds them, or draw them in Concrete', 'no car park or drive drawn'],
+    revCreek: ['creek went onto the Concrete layer in Claude Code\'s file', 'creeks went onto the Concrete layer in Claude Code\'s file'],
+    revDeep: ['deep rough in Claude Code\'s file that you didn\'t draw', 'deep rough shapes in Claude Code\'s file that you didn\'t draw'],
+    revOut: ['rough shape runs outside the course boundary', 'rough shapes run outside the course boundary'],
+    revChanged: ['of your shapes was changed or is missing in Claude Code\'s file', 'of your shapes were changed or are missing in Claude Code\'s file'],
     tee: ['tee box slopes on the lidar: real tee pads are flat, so it may be off the pad', 'tee boxes slope on the lidar: real tee pads are flat, so they may be off the pad']
   };
-  const GORDER = ['outside', 'cross', 'few', 'tiny', 'bunkerGreen', 'tee', 'bunkerTee', 'teeHole', 'noHole', 'pathGap', 'noDeep', 'noPark', 'edge', 'draft', 'same'];
+  const GORDER = ['revCreek', 'revDeep', 'revChanged', 'revOut', 'outside', 'cross', 'few', 'tiny', 'bunkerGreen', 'tee', 'bunkerTee', 'teeHole', 'noHole', 'pathGap', 'noDeep', 'noPark', 'edge', 'draft', 'same'];
   function groups() {
     const g = {};
     (T.st.checks || []).forEach(function (c) { const k = c.k || 'other'; (g[k] = g[k] || { key: k, lv: c.lv, items: [] }).items.push(c); if (c.lv === 'error') g[k].lv = 'error'; });
@@ -1104,7 +1142,7 @@
     T.st.gi = T.st.gi || {};
     // skip items whose shape was deleted since the check
     let i = T.st.gi[key] == null ? 0 : (T.st.gi[key] + 1) % gr.items.length, n = 0;
-    while (n < gr.items.length && !P().shapes.some(function (s) { return s.id === gr.items[i].id; })) { i = (i + 1) % gr.items.length; n++; }
+    while (n < gr.items.length && !gr.items[i].at && !P().shapes.some(function (s) { return s.id === gr.items[i].id; })) { i = (i + 1) % gr.items.length; n++; }
     T.st.gi[key] = i;
     goTo(gr.items[i]);
   }
@@ -1330,6 +1368,7 @@
       P().shapes = P().shapes.filter(isF).concat(shapes); P().reviewFile = file.name; P().reviewAt = Date.now();
       try { assignHoles(); } catch (e) {}
       save(); draw(); side(); drawUi();
+      try { await runChecks(); } catch (e) {}
       status('Claude Code\'s finished file is in: ' + shapes.length + ' shapes from ' + file.name + '. Check it, fix anything, then Save and send. "Back to my tracing" undoes this.');
       return;
     }
@@ -1539,7 +1578,8 @@
 
   // ---------------- events ----------------
   function goTo(item) {
-    const sh = P().shapes.find(function (x) { return x.id === item.id; }); if (!sh) return;
+    const sh = P().shapes.find(function (x) { return x.id === item.id; });
+    if (!sh) { if (item.at) { zoomTo({ x: item.at[0] - 40, y: item.at[1] - 40, w: 80, h: 80 }); T.st.flash = item.at; draw(); side(); } return; }
     T.st.sel = sh.id; T.st.selPt = -1; T.st.tool = 'select';
     zoomTo(bbox(outline(sh))); T.st.flash = item.at || null; draw(); side();
   }
@@ -1663,5 +1703,5 @@
     e.preventDefault();
   }
 
-  window.CourseTracer = { html: html, mount: mount, _t: { ll2utm: ll2utm, utm2ll: utm2ll, flatten: flatten, pathOutline: pathOutline, osmToShapes: osmToShapes, exportSvg: exportSvg, featSig: featSig, xyToLL: xyToLL, T: T } };
+  window.CourseTracer = { html: html, mount: mount, reviewAuto: function () { return reviewAuto(); }, _t: { ll2utm: ll2utm, utm2ll: utm2ll, flatten: flatten, pathOutline: pathOutline, osmToShapes: osmToShapes, exportSvg: exportSvg, featSig: featSig, xyToLL: xyToLL, T: T } };
 })();
