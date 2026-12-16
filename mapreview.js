@@ -267,7 +267,7 @@
         '<div class="row mr-decs">' + Object.keys(DEC).map(function (k) { return '<button type="button" class="btn mr-dec ' + k + (d.d === k ? ' on' : '') + '" data-mr="dec" data-d="' + k + '">' + DEC[k] + '</button>'; }).join('') + '</div>' +
         '<textarea id="mrNote" rows="2" placeholder="What needs fixing? (for example: green is too small on the left side, follow the aerial edge)">' + esc(d.note || '') + '</textarea>' +
         '<div class="row"><button type="button" class="btn small-btn" data-mr="clear">Undo my choice</button><button type="button" class="btn small-btn" data-mr="prev">Back (B)</button>' +
-        '<button type="button" class="btn small-btn" data-mr="keepLayer" title="Keep every shape on this layer that you haven\'t checked yet">Keep the rest of ' + esc(it.layer) + '</button></div></section>';
+        '<button type="button" class="btn small-btn" data-mr="keepLayer" title="Keep every shape on this layer that you haven\'t checked yet">Keep the rest of ' + esc(it.layer) + '</button><button type="button" class="btn small-btn" data-mr="keepAll" title="Keep every shape in the file that you haven\'t checked yet (your Needs fixing and Delete choices stay)">Keep all the rest</button></div></section>';
     }
     if (M.warnings.length) {
       h += '<section class="mr-card"><h3>Warnings from Claude Code (' + M.warnings.length + ')</h3><div class="mr-wlist">' +
@@ -392,6 +392,13 @@
     else if (a === 'prev') nextTodo(-1);
     else if (a === 'dec') decide(b.dataset.d);
     else if (a === 'clear' && M.sel) { const it = M.sel; delete M.dec[it.id]; M.api.ls.set(key(), M.dec); styleOne(it); drawSide(); }
+    else if (a === 'keepAll') {
+      const list = M.items.filter(function (x) { return !checked(x); });
+      if (!list.length) { M.api.toast('Nothing left to check.'); return; }
+      if (!confirm('Keep all ' + list.length + ' unchecked shapes in the whole file? Your Needs fixing and Delete choices stay.')) return;
+      list.forEach(function (x) { setDec(x, 'keep', undefined, true); });
+      drawSide();
+    }
     else if (a === 'keepLayer' && M.sel) {
       const L = layerOf(M.sel.el), list = M.items.filter(function (x) { return layerOf(x.el) === L && !checked(x); });
       if (!list.length) { M.api.toast('Nothing left to check on this layer.'); return; }

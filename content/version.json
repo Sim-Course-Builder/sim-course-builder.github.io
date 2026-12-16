@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.80",
+  "app_version": "1.3.81",
   "playbook_version": "2026-12-16f",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
   "playbook_md5": "c638b890aec01480ace62bbe3216127e",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.81: View the tracing file has Keep all the rest: keeps every shape you haven't checked yet in the whole file (your Needs fixing and Delete choices stay).",
     "App 1.3.80: View the tracing file shows Claude Code's finished file solid, like Inkscape, instead of as dashed drafts to check.",
     "App 1.3.79, playbook 2026-12-16f: Claude Code never ticks your steps itself; creeks keep the width you set in the Tracer (no lidar widening); Claude Code's file loads in the Tracer as solid shapes.",
     "App 1.3.78: Tracer step 2 has \"Review Claude Code's file\": load the finished course SVG (rough, collars and all) to look it over and fix it in the Tracer, then Save and send. Your own tracing is kept (Back to my tracing).",
