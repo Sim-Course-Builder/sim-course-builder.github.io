@@ -543,7 +543,8 @@
     if (e.button !== 0) return;
     // 1.3.27: a hero feature is one click where it is (a pin). Hold Shift and click along or around it to outline it instead.
     if (T.st.tool === 'feature' && !e.shiftKey && !(T.st.draft && T.st.draft.pts.length)) { T.st.draft = { surface: 'Feature', kind: 'feature', pts: [m] }; finishDraft(); return; }
-    if (T.st.tool === 'draw' || T.st.tool === 'path' || T.st.tool === 'feature') { addDraftPoint(m); return; }
+    // 1.3.70: while drawing, a click adds a point but a drag moves the map (so moving around never adds stray points)
+    if (T.st.tool === 'draw' || T.st.tool === 'path' || T.st.tool === 'feature') { T.drag = { kind: 'pan', x: e.clientX, y: e.clientY, vb: T.st.vb.slice(), addAt: m }; return; }
     const ptEl = e.target.closest && e.target.closest('.tr-pt');
     const sh = selShape();
     if (ptEl && sh && ptEl.dataset.pt != null) { const i = +ptEl.dataset.pt; T.st.selPt = i; snapshot(); T.drag = { kind: 'pt', i: i, moved: false }; drawUi(); return; }
@@ -573,6 +574,7 @@
   }
   function onUp() {
     const d = T.drag; T.drag = null; if (!d) return;
+    if (d.kind === 'pan' && d.addAt) { if (!d.moved) addDraftPoint(d.addAt); return; }
     if (d.kind === 'pan' && d.click && !d.moved && T.st.sel) { T.st.sel = null; T.st.selPt = -1; draw(); side(); return; }
     if ((d.kind === 'pt' || d.kind === 'shape')) { if (d.moved) { save(); side(); } else T.st.undo.pop(); }
   }
@@ -618,7 +620,7 @@
   function finishDraft() {
     const d = T.st.draft; T.st.draft = null; T.st.hover = null;
     if (!d) { drawUi(); return; }
-    if (T.st.extend) { const s = P().shapes.find(function (x) { return x.id === T.st.extend; }); T.st.extend = null; if (s && d.pts.length) { s.pts = s.pts.concat(d.pts); T.st.tool = 'select'; save(); draw(); side(); drawBar(); } return; }
+    if (T.st.extend) { const s = P().shapes.find(function (x) { return x.id === T.st.extend; }); T.st.extend = null; if (s && d.pts.length) { s.pts = s.pts.concat(d.pts); save(); draw(); side(); drawBar(); } return; }
     if (d.kind === 'feature') {
       const fk = FKINDS.find(function (x) { return x[0] === T.st.fkind; }) || FKINDS[7];
       let kind = d.pts.length === 1 ? 'pin' : fk[1] === 'area' && d.pts.length >= 3 ? 'area' : 'line';
@@ -636,8 +638,8 @@
     const sharp = surf(d.surface)[3] === 'sharp';
     const sh = { id: uid(), surface: d.surface, kind: d.kind, pts: d.pts, corners: d.pts.map(function () { return sharp && d.kind !== 'path'; }), width: d.width };
     // 1.3.55: back to Select when a shape is finished, so the next click moves the map instead of starting a new shape
-    P().shapes.push(sh); T.st.sel = sh.id; T.st.tool = 'select'; save(); draw(); side(); drawBar();
-    status(d.surface + ' added. Press P (or Draw) for the next one; drag to move the map.');
+    P().shapes.push(sh); T.st.sel = null; save(); draw(); side(); drawBar();   // 1.3.70: stay on the same surface, ready for the next one
+    status(d.surface + ' added. Click to start the next ' + d.surface.toLowerCase() + ', drag to move the map, V to select and fix a shape.');
   }
 
   // ---------------- OpenStreetMap drafts ----------------
@@ -1379,7 +1381,7 @@
         '<ol class="small">' +
         '<li><b>Get from Fairway Mapper</b> (step 2) brings in what is already mapped, plus the hole numbers. It comes in <b>dashed</b>: check each one against the photo, fix it, then Keep.</li>' +
         '<li><b>Go down the layers, top first</b> (Concrete, Creek, Lake, Bunkers, Tees, Greens, Fairways, Deep Rough). Click a layer\'s name to draw it; ▸ lists its shapes, 👁 hides it, 🗑 deletes it.</li>' +
-        '<li><b>Draw:</b> click around the edge. Click the first point again (or Enter) to close it. A mis-click: Backspace or Ctrl+Z. Esc cancels. When you finish, it goes back to Select.</li>' +
+        '<li><b>Draw:</b> click around the edge. Click the first point again (or Enter) to close it. A mis-click: Backspace or Ctrl+Z. Esc cancels. It stays on that surface, so your next click starts another one; drag to move the map; V to select and fix a shape.</li>' +
         '<li><b>Fix a shape:</b> click it, drag a point to move it, click the edge to add a point, Delete removes a selected point, C makes a point a sharp corner. Hold Shift and drag to move the whole shape.</li>' +
         '<li><b>You draw:</b> greens, fairways, tees, bunkers, water, cart paths, car parks and building pads, and the woods and brush as Deep Rough. <b>Claude Code fills the rough</b> up to the course boundary.</li>' +
         '<li><b>Mark hero features</b> (★): one click on each bridge, wall or building, then name it and add photos.</li>' +
