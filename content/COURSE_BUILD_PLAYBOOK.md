@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-16j** · Dec 16, 2026
+**Version 2026-12-16k** · Dec 16, 2026
 
 > **Read this first**
 >
@@ -2217,6 +2217,9 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - What not to flag: the editor's lighting or sky (judge those in GSPro), distant low detail, and a blocked camera (report it once as "camera blocked").
 
 ## What changed in this version
+
+**2026-12-16k**
+- The finish gate is a script of about 5 minutes. When the Tracer's Check passed, Claude Code doesn't re-check the builder's shapes: it checks only what it added (rough, collars, joins, layer order, the written file). No long hand checks of the SVG.
 
 **2026-12-16j**
 - The finish gate's results go to map_review/FINISH_CHECK.json. The builder checks the finished file in the app's Reviewer, sees each check, and can press Fix all (Claude Code fixes those by script, runs the gate again and shows the file again).
