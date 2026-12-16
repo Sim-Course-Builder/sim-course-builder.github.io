@@ -838,7 +838,7 @@
       return '<div class="tr-lyr' + (ok ? ' ok' : '') + (on ? ' on' : '') + '">' +
         '<button type="button" class="tr-eye' + (hid[k] ? ' off' : '') + '" data-tr="lyrEye" data-s="' + esc(k) + '" title="' + (hid[k] ? 'Hidden: click to show' : 'Hide on the map (nothing is deleted)') + '">' + (hid[k] ? '◌' : '👁') + '</button>' +
         '<button type="button" class="tr-lyrtog" data-tr="lyrOpen" data-s="' + esc(k) + '"' + (all.length ? '' : ' disabled') + '>' + (open ? '▾' : '▸') + '</button>' +
-        '<button type="button" class="tr-lyrbtn" data-tr="layer" data-s="' + esc(k) + '" title="Draw this layer"><i style="background:' + colorOf(k) + '"></i><b>' + (ok ? '✓ ' : '') + esc(L[1]) + '</b> <span class="mute">' + kept + '</span>' + (dr ? ' <span class="tr-chk">' + dr + ' to check</span>' : '') + '</button></div>' +
+        '<button type="button" class="tr-lyrbtn" data-tr="layer" data-s="' + esc(k) + '" title="Draw this layer"><i style="background:' + colorOf(k) + '"></i><b>' + (ok ? '✓ ' : '') + esc(L[1]) + '</b> <span class="mute">' + kept + '</span>' + (dr ? ' <span class="tr-chk">' + dr + ' to check</span>' : '') + '</button>' + (all.length ? '<button type="button" class="tr-objdel" data-tr="lyrDelAll" data-s="' + esc(k) + '" title="Delete all ' + all.length + ' ' + esc(L[1]) + ' (Ctrl+Z brings them back)">🗑</button>' : '') + '</div>' +
         (open && all.length ? objList(k, all) : '');
     }).join('') + '<div class="small mute">Rough: you don\'t need to draw it. Claude Code fills every empty space up to the course boundary with rough. Draw it only to force rough somewhere specific.</div>' + (T.st.only ? '<div class="row"><button type="button" class="btn small-btn" data-tr="layerAll">Show all layers</button></div>' : '') + '</div>';
   }
@@ -847,12 +847,12 @@
     const hn = function (h) { return h === 'P' ? 98 : h || 99; };
     const sorted = all.slice().sort(function (a, b) { return hn(a.hole) - hn(b.hole) || (a.draft ? 0 : 1) - (b.draft ? 0 : 1); });
     let lastH = '#';
-    return '<div class="tr-objs">' + sorted.map(function (x, i) {
+    return '<div class="tr-objs">' + '<div class="row"><button type="button" class="btn small-btn" data-tr="lyrDelAll" data-s="' + esc(k) + '">Delete all ' + all.length + '</button>' + (all.some(function (x) { return x.draft; }) ? '<button type="button" class="btn small-btn" data-tr="lyrKeep" data-s="' + esc(k) + '">Keep the ' + all.filter(function (x) { return x.draft; }).length + ' to check</button>' : '') + '</div>' + sorted.map(function (x, i) {
       const hk = x.hole || '', head = hk !== lastH && (P().holes || []).length ? '<div class="tr-objh">' + (hk === 'P' ? 'Practice' : hk ? 'Hole ' + hk : 'No hole yet') + '</div>' : ''; lastH = hk;
       const o = outline(x), ar = x.kind === 'path' ? 0 : area(o);
       const label = (x.name || (k + ' ' + (i + 1))) + (x.hole ? ' · Hole ' + x.hole : '') + (x.kind === 'path' ? ' · path' : ' · ' + (ar >= 10000 ? (ar / 10000).toFixed(1) + ' ha' : Math.round(ar) + ' m²')) + (x.draft ? ' · draft' : '');
       return head + '<div class="tr-obj' + (x.id === T.st.sel ? ' sel' : '') + '"><button type="button" class="tr-objgo" data-tr="objGo" data-id="' + esc(x.id) + '">' + esc(label) + '</button><button type="button" class="tr-objdel" data-tr="objDel" data-id="' + esc(x.id) + '" title="Delete this shape">✕</button></div>';
-    }).join('') + '<div class="row"><button type="button" class="btn small-btn" data-tr="lyrDelAll" data-s="' + esc(k) + '">Delete all ' + all.length + '</button>' + (all.some(function (x) { return x.draft; }) ? '<button type="button" class="btn small-btn" data-tr="lyrKeep" data-s="' + esc(k) + '">Keep the ' + all.filter(function (x) { return x.draft; }).length + ' to check</button>' : '') + '</div></div>';
+    }).join('') + '</div>';
   }
   function delWhere(fn, what) {
     const n0 = P().shapes.length; snapshot();

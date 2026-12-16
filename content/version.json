@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.61",
+  "app_version": "1.3.62",
   "playbook_version": "2026-12-16d",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
   "playbook_md5": "aadc892d17b9c93fdd5e1d60a5242712",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.62: a bin on every layer row deletes the whole layer (asks first, Ctrl+Z undoes), and a layer's Delete all and Keep buttons are now at the top of its list.",
     "App 1.3.61: Get from Fairway Mapper no longer brings in rough patches; Claude Code fills the rough itself.",
     "App 1.3.60: the Fairway Mapper download is kept for your map square, so Get from Fairway Mapper doesn't download it again (Refresh does, after you edit the course in Fairway Mapper).",
     "App 1.3.59: step 2 simplified: one Get from Fairway Mapper button (shapes and hole numbers), then a plain layer list: eye, ▸ to see the shapes, the name to draw it, and how many are still to check. The Mapped boxes are gone.",
