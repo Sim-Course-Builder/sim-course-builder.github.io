@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 30000;
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.3.42'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.3.43'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 10;
@@ -733,6 +733,9 @@
       let j = w.step != null ? +w.step - 1 : -1;
       // 1.1.9: the question was about one of Claude Code's reviews (e.g. the map check): your answer closes that review too
       let r = j >= 0 && steps[j] && steps[j].who !== 'You' && steps[j].status === 'review' ? j : steps.findIndex(function (x) { return x.who !== 'You' && x.status === 'review'; });
+      // 1.3.43: the question belongs to a Claude Code step that isn't marked "review" (yet): close that one at once too
+      if (r < 0 && j >= 0 && steps[j] && steps[j].who !== 'You' && steps[j].status !== 'done' && steps[j].status !== 'skipped') r = j;
+      if (r < 0) r = steps.findIndex(function (x) { return x.who !== 'You' && (x.status === 'now' || x.status === 'working'); });
       if (r >= 0) { marks[pk + '-' + r] = 'answered'; marks[pk + '-' + r + '#sig'] = stepSig(steps[r]); ls.set(marksKey(), marks); return; }
       if (j < 0 || !steps[j] || steps[j].who !== 'You') {
         j = steps.findIndex(function (x, k) { const m = marks[pk + '-' + k]; return x.who === 'You' && x.status !== 'done' && x.status !== 'skipped' && m !== 'told' && m !== 'void' && m !== 'skip'; });
