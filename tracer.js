@@ -548,7 +548,7 @@
     // 1.3.64: click on the selected shape's edge adds a point there (like Inkscape), and you can drag it straight away
     if (sh && !sh.draft && T.st.tool === 'select') {
       const ins = edgeInsert(sh, m);
-      if (ins >= 0) { snapshot(); sh.pts.splice(ins, 0, m); if (sh.corners) sh.corners.splice(ins, 0, false); T.st.selPt = ins; T.drag = { kind: 'pt', i: ins, moved: false }; save(true); draw(); side(); status('Point added. Drag it into place; Delete removes it.'); return; }
+      if (ins >= 0) { snapshot(); sh.pts.splice(ins, 0, m); if (sh.corners) { const n0 = sh.corners.length, a = sh.corners[(ins - 1 + n0) % n0], b = sh.corners[ins % n0]; sh.corners.splice(ins, 0, surf(sh.surface)[3] === 'sharp' || (!!a && !!b)); }   /* 1.3.66: a point added between corners (or on a sharp surface like Concrete) is a corner too, so the edges stay straight */ T.st.selPt = ins; T.drag = { kind: 'pt', i: ins, moved: false }; save(true); draw(); side(); status('Point added. Drag it into place; Delete removes it.'); return; }
     }
     const shEl = e.target.closest && e.target.closest('.tr-shape');
     // 1.3.65: a whole shape only moves with Shift held; a plain drag inside it moves the map
