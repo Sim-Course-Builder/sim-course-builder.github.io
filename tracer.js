@@ -458,7 +458,7 @@
         if (s.draft && s.kind !== 'path') e.setAttribute('stroke-dasharray', '6 4');
         if (s.draft && s.kind === 'path') e.setAttribute('stroke-dasharray', (s.width || 2.5) * 1.5 + ' ' + (s.width || 2.5));
         e.dataset.id = s.id;
-        if (T.st.only && s.surface !== T.st.only) { e.setAttribute('opacity', '0.18'); e.setAttribute('pointer-events', 'none'); }
+        if (T.st.only && s.surface !== T.st.only) { e.setAttribute('opacity', '0.5'); e.setAttribute('pointer-events', 'none'); }
         e.setAttribute('class', 'tr-shape' + (s.id === sel ? ' sel' : ''));
         g.appendChild(e);
       });
@@ -796,13 +796,13 @@
       const all = P().shapes.filter(function (x) { return x.surface === L[0]; }), dr = all.filter(function (x) { return x.draft; }).length, kept = all.length - dr;
       const ok = kept > 0 && !dr, on = T.st.only === L[0];
       return '<div class="tr-lyr' + (ok ? ' ok' : '') + (on ? ' on' : '') + '">' +
-        '<button type="button" class="tr-lyrbtn" data-tr="layer" data-s="' + esc(L[0]) + '" title="Trace this layer (shows only its shapes)"><i style="background:' + colorOf(L[0]) + '"></i><b>' + (ok ? '✓ ' : '') + esc(L[1]) + '</b> <span class="mute">' + kept + (dr ? ' + ' + dr + ' to check' : '') + '</span>' + (L[2] ? '<span class="small mute">' + esc(L[2]) + '</span>' : '') + '</button>' +
-        '<label class="small tr-fm" title="Fairway Mapper (OpenStreetMap) already has this layer drawn: bring it in as drafts to check"><input type="checkbox" data-fm="' + esc(L[0]) + '"' + (fm[L[0]] ? ' checked' : '') + '> Mapped</label></div>';
+        '<button type="button" class="tr-lyrbtn" data-tr="layer" data-s="' + esc(L[0]) + '" title="Trace this layer: the others go faint until you click it again or Show all layers"><i style="background:' + colorOf(L[0]) + '"></i><b>' + (ok ? '✓ ' : '') + esc(L[1]) + '</b> <span class="mute">' + kept + (dr ? ' + ' + dr + ' to check' : '') + '</span>' + (L[2] ? '<span class="small mute">' + esc(L[2]) + '</span>' : '') + '</button>' +
+        '<label class="small tr-fm" title="Fairway Mapper (OpenStreetMap) already has this layer drawn: bring it in as drafts to check"><input type="checkbox" data-fm="' + esc(L[0]) + '"' + (fm[L[0]] || all.some(function (x) { return /^OpenStreetMap/.test(x.src || ''); }) ? ' checked' : '') + '> Mapped</label></div>';
     }).join('') + (T.st.only ? '<div class="row"><button type="button" class="btn small-btn" data-tr="layerAll">Show all layers</button></div>' : '') + '</div>';
   }
   function setFm(k, on) {
     P().fm = P().fm || {}; P().fm[k] = on; save(true);
-    if (on) { T.st.surface = k; T.st.only = k; pullOsm({ only: [k] }); return; }
+    if (on) { pullOsm({ only: [k] }); return; }
     const n0 = P().shapes.length;
     snapshot();
     P().shapes = P().shapes.filter(function (x) { return !(x.surface === k && x.draft && /^OpenStreetMap/.test(x.src || '')); });
