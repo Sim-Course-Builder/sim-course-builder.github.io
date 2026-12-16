@@ -680,7 +680,7 @@ These are the only rules you carry all the time. Everything else lives in the st
 **How:**
 1. Copy the shapes from `Inkscape/<course>_traced.svg` into the course SVG (OPCD Image Aligner template, Satellite Imagery layer kept); match the layer names.
 2. Add collars, semi-rough, rough, deep rough and gap fill by the Phase 3 rules; join same-colour shapes; check layer order.
-3. Run the Phase 3 shape checks (Build check list › Shapes).
+3. Run the Phase 3 shape checks (Build check list › Shapes) on the written file, including the **Finished course SVG** line: duplicate nodes, deep rough only inside the course boundary (never over houses or roads), mown grass between holes as rough, no bare aerial, smooth building pads, car parks and roads in Concrete, every tee and green in a hole layer, paths unbroken across bridges. Fix what a script can before you show the builder.
 
 **Done when:** The file passes the checks and is in the app for review.
 

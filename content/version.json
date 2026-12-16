@@ -1,12 +1,12 @@
 {
   "app_version": "1.3.42",
-  "playbook_version": "2026-12-15i",
+  "playbook_version": "2026-12-15j",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
-  "playbook_md5": "055383d7a602b9c842222a7fa85ffe8c",
+  "playbook_md5": "965bd2c19ea6c26350f34534d2034f4a",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
-    "Playbook 2026-12-15i / app 1.3.42: Fast mode no longer runs a second review agent on steps whose checks pass or that you are about to look at (like the Phase 3 shape approval). Review agents only for 3D look work, max 5 minutes.",
+    "Playbook 2026-12-15j / app 1.3.42: the Tracer Check now finds tees or greens on the wrong hole (pick the hole in the shape box), cart path gaps at bridges (Join all) and a missing car park; Pull map shapes brings car parks, roads and hole numbers; no duplicate nodes in the saved SVG. Claude Code checks the finished SVG for deep rough outside the course, mown grass drawn as deep rough, bare aerial and spiky pads. Fast mode skips the second review agent when these checks pass.",
     "App 1.3.41: the Tracer reads your message log (HELPER_INBOX.md) to see that the hero features and tracing were already sent; an \"I already sent these\" button as a backup.",
     "App 1.3.40: the Tracer now also remembers tracings and hero features you sent before the update (it checks the course folder), so \"Save and send\" shows ✓ and \"Start these now\" goes away.",
     "App 1.3.39: hero features remember they were sent (no more \"Start these now\" after you sent them); the button only comes back if you change or add a feature. Pull map shapes now also brings the hole numbers from OpenStreetMap (hole lines with par), shows them on the map, and puts the right hole number on every shape for Claude Code.",

@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-15i** · Dec 15, 2026
+**Version 2026-12-15j** · Dec 15, 2026
 
 > **Read this first**
 >
@@ -2178,6 +2178,7 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - Fairways are smooth curves: no straight runs or corners sharper than about 35°. Where the aerial shows mown turf into a green, the fairway meets the green at full width (par 3s and real gaps excepted).
 - A pond touching a creek is one water: no grass strip or loose rocks between unless the aerial shows them. Paved areas are whole pieces: no grass patches inside a car park or plaza unless the aerial shows a bed.
 - From a green toward a wall: collar, then at least 1 m of rough, then the wall.
+- **Finished course SVG (run on the written file, not the shapes in memory):** no stacked duplicate nodes; deep rough stops at the course boundary (OpenStreetMap golf course outline or the property line on the aerial) and never covers houses, yards or roads outside it; mown grass between holes (even stripes on the aerial, smooth on the lidar) is rough, not deep rough; no bare aerial left inside the boundary, including strips along creeks and bayous; the clubhouse, cart barn and maintenance yard each sit on a smooth pad (from the building footprint, no spikes); car parks, drives and roads are Concrete, not rough; every tee and green is in a hole layer (a tee by another hole's green is asked about, not guessed); cart paths are unbroken across bridges.
 
 **Tees, pins, out of bounds and hazards (Phase 10)**
 - Every tee spot stands inside its own hole's tee box, at least 0.5 m in from the sides and 1.5 m from the front and back (GSPro draws a marker on each side of the spot, so check both markers on the render). Spot-to-green yards within about 15 % of the card, or explained.
@@ -2207,6 +2208,10 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - What not to flag: the editor's lighting or sky (judge those in GSPro), distant low detail, and a blocked camera (report it once as "camera blocked").
 
 ## What changed in this version
+
+**2026-12-15j**
+- The Tracer's Check now also finds tees or greens that look like they belong to another hole (pick the hole in the shape box), cart paths that stop short at a bridge (Join all), and a missing car park. Pull map shapes also brings in car parks, roads and hole numbers.
+- New Build check list line for the finished course SVG (run on the written file): no duplicate nodes, deep rough stops at the course boundary, mown grass between holes is rough, no bare aerial, smooth building pads, car parks and roads in Concrete.
 
 **2026-12-15i**
 - Faster Fast mode: no second review agent on a step whose scripted checks pass or that you're about to look at anyway (like the Phase 3 shape approval). Review agents are kept for 3D look work (hero builds, planting, the final review) and time-boxed to 5 minutes.

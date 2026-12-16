@@ -522,7 +522,7 @@
     const c = [xyToLL(0, 0), xyToLL(s.size, s.size), xyToLL(0, s.size), xyToLL(s.size, 0)];
     const lats = c.map(function (p) { return p.lat; }), lons = c.map(function (p) { return p.lon; });
     const bb = [Math.min.apply(null, lats), Math.min.apply(null, lons), Math.max.apply(null, lats), Math.max.apply(null, lons)].map(function (v) { return v.toFixed(6); }).join(',');
-    const q = '[out:json][timeout:90];(way["golf"](' + bb + ');relation["golf"](' + bb + ');way["natural"="water"](' + bb + ');relation["natural"="water"](' + bb + ');way["waterway"~"stream|ditch|drain|river|canal"](' + bb + ');way["highway"]["golf_cart"](' + bb + ');way["highway"="service"]["service"="golf_cart"](' + bb + '););out geom;';
+    const q = '[out:json][timeout:90];(way["golf"](' + bb + ');relation["golf"](' + bb + ');way["natural"="water"](' + bb + ');relation["natural"="water"](' + bb + ');way["waterway"~"stream|ditch|drain|river|canal"](' + bb + ');way["highway"]["golf_cart"](' + bb + ');way["highway"="service"]["service"="golf_cart"](' + bb + ');way["amenity"="parking"](' + bb + ');way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service)$"](' + bb + '););out geom;';
     status('Asking OpenStreetMap for the course features… (can take up to a minute)');
     let js = null;
     // 1.3.28: more OpenStreetMap servers, tried in turn, and a second round after a short wait (they are often busy)
@@ -574,7 +574,7 @@
     hs.forEach(function (h) { for (let i = 0; i < h.pts.length - 1; i++) { const d = segDist(c, h.pts[i], h.pts[i + 1]); if (d < bd) { bd = d; best = h.ref; } } if (h.pts.length === 1) { const d = dist(c, h.pts[0]); if (d < bd) { bd = d; best = h.ref; } } });
     return bd <= 70 ? best : null;   // farther than 70 m from every hole line: leave it for Claude Code
   }
-  function assignHoles() { if (!P().holes || !P().holes.length) return; P().shapes.forEach(function (sh) { if (!isF(sh)) sh.hole = holeOf(sh); }); }
+  function assignHoles() { if (!P().holes || !P().holes.length) return; P().shapes.forEach(function (sh) { if (!isF(sh) && !sh.holeSet) sh.hole = holeOf(sh); }); }
   function centroid(p) { let x = 0, y = 0; p.forEach(function (q) { x += q[0]; y += q[1]; }); return [x / (p.length || 1), y / (p.length || 1)]; }
   function osmToShapes(js) {
     const s = sq(), out = [];
@@ -586,6 +586,8 @@
       if (g === 'bunker') return ['Bunker', 'area']; if (g === 'rough') return ['Rough', 'area'];
       if (g === 'water_hazard' || g === 'lateral_water_hazard' || t.natural === 'water') return ['Lake', 'area'];
       if (g === 'cartpath' || g === 'path' || t.golf_cart || t.service === 'golf_cart') return ['Concrete', 'path'];
+      if (t.amenity === 'parking') return ['Concrete', 'area', 'car park'];   // 1.3.42: car parks and roads
+      if (t.highway && /^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service)$/.test(t.highway)) return ['Concrete', 'road', t.highway];
       if (ww) return ['Creek', 'path'];
       return null;
     };
@@ -599,14 +601,15 @@
         if (!pts.some(inSq)) return;
         const closed = pts.length > 3 && dist(pts[0], pts[pts.length - 1]) < 0.01;
         if (closed) pts.pop();
-        let kind = m[1];
+        let kind = m[1] === 'road' ? 'path' : m[1];
+        const roadW = m[1] === 'road' ? ({ service: 4, residential: 7, unclassified: 6 }[m[2]] || 9) : 0;
         if (kind === 'area' && !closed) return;     // an unclosed area outline is unusable
         if (kind === 'path' && closed && m[0] === 'Concrete') kind = 'area';   // a mapped paved area
         const sharp = surf(m[0])[3] === 'sharp';
         if (kind === 'path') {   // keep only the parts inside the square (6 m in), never slide a line along the edge
           const inn = function (p) { return p[0] >= 6 && p[1] >= 6 && p[0] <= s.size - 6 && p[1] <= s.size - 6; };
           let run = [];
-          const flush = function () { if (run.length >= 2) out.push({ id: uid(), surface: m[0], kind: 'path', pts: run, corners: run.map(function () { return false; }), width: m[0] === 'Creek' ? 2 : +(P().pathWidth || 2.5), draft: true, src: 'OpenStreetMap ' + e.type + ' ' + e.id }); run = []; };
+          const flush = function () { if (run.length >= 2) out.push({ id: uid(), surface: m[0], kind: 'path', pts: run, corners: run.map(function () { return false; }), width: roadW || (m[0] === 'Creek' ? 2 : +(P().pathWidth || 2.5)), road: roadW ? m[2] : undefined, draft: true, src: 'OpenStreetMap ' + e.type + ' ' + e.id }); run = []; };
           pts.forEach(function (p) { if (inn(p)) run.push(p); else flush(); });
           flush();
           return;
@@ -655,6 +658,32 @@
         if (g < 0.5) out.push({ k: 'bunker' + o.surface, lv: o.surface === 'Green' ? 'error' : 'warn', text: 'A bunker runs into a ' + o.surface.toLowerCase() + ': leave a strip of rough between them (about 0.6 m or more).', id: b.id });
       });
     });
+    // 1.3.42: which hole each tee and green is for (needs the hole lines from Pull map shapes)
+    const HS = P().holes || [];
+    if (HS.length) shapes.forEach(function (sh, i) {
+      if ((sh.surface !== 'Tee' && sh.surface !== 'Green') || sh.kind === 'path' || sh.holeSet) return;
+      const c = centroid(polys[i]); let best = null;
+      HS.forEach(function (h) {
+        let tot = 0; const segs = [];
+        for (let k = 0; k < h.pts.length - 1; k++) { const L = dist(h.pts[k], h.pts[k + 1]); segs.push([k, tot, L]); tot += L; }
+        segs.forEach(function (sg) { const a = h.pts[sg[0]], b = h.pts[sg[0] + 1], dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy; let u = l ? ((c[0] - a[0]) * dx + (c[1] - a[1]) * dy) / l : 0; u = Math.max(0, Math.min(1, u)); const d = Math.hypot(c[0] - a[0] - u * dx, c[1] - a[1] - u * dy); if (!best || d < best.d) best = { d: d, ref: h.ref, at: tot ? (sg[1] + u * sg[2]) / tot : 0 }; });
+      });
+      if (!best) return;
+      if (best.d > 70) out.push({ k: 'noHole', lv: 'warn', text: 'A ' + sh.surface.toLowerCase() + ' is more than 70 m from every hole line: pick its hole in the shape box.', id: sh.id });
+      else if (sh.surface === 'Tee' && best.at > 0.75) out.push({ k: 'teeHole', lv: 'warn', text: 'A tee sits by the Hole ' + best.ref + ' green: pick which hole it is for in the shape box.', id: sh.id });
+      else if (sh.surface === 'Green' && best.at < 0.5) out.push({ k: 'teeHole', lv: 'warn', text: 'A green sits near the Hole ' + best.ref + ' tee: pick which hole it is for in the shape box (or Practice).', id: sh.id });
+    });
+    // 1.3.42: cart path gaps (an end that stops just short of another path, often at a bridge)
+    const cps = shapes.filter(function (x) { return x.surface === 'Concrete' && x.kind === 'path' && !x.road; });
+    cps.forEach(function (sh) {
+      [0, sh.pts.length - 1].forEach(function (ei) {
+        const e = sh.pts[ei]; let bd = 1e9;
+        cps.forEach(function (o) { if (o === sh) return; o.pts.forEach(function (q) { const d = dist(e, q); if (d < bd) bd = d; }); });
+        if (bd > 1 && bd < 30) out.push({ k: 'pathGap', lv: 'warn', text: 'A cart path stops ' + bd.toFixed(0) + ' m short of another path (a bridge?): Join closes the gap.', id: sh.id, end: ei });
+      });
+    });
+    // 1.3.42: car park and drive
+    if (shapes.length > 30 && !shapes.some(function (x) { return x.surface === 'Concrete' && x.kind !== 'path'; })) out.push({ k: 'noPark', lv: 'warn', text: 'No car park or drive drawn: Pull map shapes adds car parks and roads, or draw them in Concrete. Otherwise they end up as rough.', id: shapes[0].id });
     if (quiet) {
       // keep the lidar tee results for tees that are still there and unchanged
       const ids = {}; shapes.forEach(function (x) { ids[x.id] = 1; });
@@ -706,9 +735,13 @@
     edge: ['shape is within 3 m of the square\'s edge (that can hang SVG Jobs): keep it at least 5 m inside', 'shapes are within 3 m of the square\'s edge (that can hang SVG Jobs): keep them at least 5 m inside'],
     draft: ['shape is still a draft (dashed): check it against the map, fix it, then Keep (K)', 'shapes are still drafts (dashed): check each against the map, fix it, then Keep (K)'],
     same: ['place where two shapes of the same surface touch or overlap (fine: Claude Code joins them before SVG Jobs)', 'places where two shapes of the same surface touch or overlap (fine: Claude Code joins them before SVG Jobs)'],
+    teeHole: ['tee or green looks like it belongs to another hole: click Go, then pick its hole in the shape box', 'tees or greens look like they belong to other holes: click Go, then pick each one\'s hole in the shape box'],
+    noHole: ['tee or green is far from every hole line: pick its hole in the shape box', 'tees or greens are far from every hole line: pick each one\'s hole in the shape box'],
+    pathGap: ['cart path stops just short of another path (often at a bridge): Join all closes it', 'cart paths stop just short of other paths (often at bridges): Join all closes them'],
+    noPark: ['no car park or drive drawn: Pull map shapes adds them, or draw them in Concrete', 'no car park or drive drawn'],
     tee: ['tee box slopes on the lidar: real tee pads are flat, so it may be off the pad', 'tee boxes slope on the lidar: real tee pads are flat, so they may be off the pad']
   };
-  const GORDER = ['outside', 'cross', 'few', 'tiny', 'bunkerGreen', 'tee', 'bunkerTee', 'edge', 'draft', 'same'];
+  const GORDER = ['outside', 'cross', 'few', 'tiny', 'bunkerGreen', 'tee', 'bunkerTee', 'teeHole', 'noHole', 'pathGap', 'noPark', 'edge', 'draft', 'same'];
   function groups() {
     const g = {};
     (T.st.checks || []).forEach(function (c) { const k = c.k || 'other'; (g[k] = g[k] || { key: k, lv: c.lv, items: [] }).items.push(c); if (c.lv === 'error') g[k].lv = 'error'; });
@@ -725,7 +758,7 @@
   }
 
   // 1.3.6: one-click fixes in the browser, so simple check items never go to Claude Code
-  const FIX_LABEL = { cross: 'Fix all', tee: 'Accept all', edge: 'Fix all', outside: 'Fix all', tiny: 'Delete all', few: 'Delete all', bunkerGreen: 'Fix all', bunkerTee: 'Fix all', draft: 'Keep all' };
+  const FIX_LABEL = { pathGap: 'Join all', cross: 'Fix all', tee: 'Accept all', edge: 'Fix all', outside: 'Fix all', tiny: 'Delete all', few: 'Delete all', bunkerGreen: 'Fix all', bunkerTee: 'Fix all', draft: 'Keep all' };
   function nearestOn(p, poly) {
     let best = null, bd = Infinity;
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -801,6 +834,18 @@
       save(); draw(); toast('Untangled ' + n + ' shape' + (n === 1 ? '' : 's') + '. Undo (Ctrl+Z) if any look wrong.'); runChecks(true); return;
     }
     if (key === 'tee') { P().shapes.forEach(function (x) { if (ids[x.id]) { x.teeOk = true; n++; } }); save(); draw(); T.st.checks = (T.st.checks || []).filter(function (c) { return c.k !== 'tee'; }); P().teeChecks = []; save(true); toast('Accepted ' + n + ' tee boxes as drawn. Claude Code lines them up in the terrain alignment check.'); side(); return; }
+    if (key === 'pathGap') {
+      const cps = P().shapes.filter(function (x) { return x.surface === 'Concrete' && x.kind === 'path' && !x.road; });
+      gr.items.forEach(function (c) {
+        const sh = P().shapes.find(function (x) { return x.id === c.id; }); if (!sh) return;
+        const ei = c.end === 0 ? 0 : sh.pts.length - 1, e = sh.pts[ei]; let bq = null, bd = 1e9;
+        cps.forEach(function (o) { if (o === sh) return; o.pts.forEach(function (q) { const d = dist(e, q); if (d < bd) { bd = d; bq = q; } }); });
+        if (!bq || bd < 1 || bd > 30) return;
+        if (ei === 0) { sh.pts.unshift([bq[0], bq[1]]); if (sh.corners) sh.corners.unshift(false); } else { sh.pts.push([bq[0], bq[1]]); if (sh.corners) sh.corners.push(false); }
+        n++;
+      });
+      save(); draw(); toast('Joined ' + n + ' cart path gap' + (n === 1 ? '' : 's') + '. Undo (Ctrl+Z) if one looks wrong.'); runChecks(true); return;
+    }
     if (key === 'draft') { P().shapes.forEach(function (x) { if (x.draft) { delete x.draft; n++; } }); }
     else if (key === 'tiny' || key === 'few') { const before = P().shapes.length; P().shapes = P().shapes.filter(function (x) { return !ids[x.id]; }); n = before - P().shapes.length; }
     else if (key === 'edge' || key === 'outside') {
@@ -923,7 +968,9 @@
       if (!list.length) return;
       lines.push('<g inkscape:groupmode="layer" id="layer_' + name.replace(/\W/g, '') + '" inkscape:label="' + esc(LAYER_NAME[name] || name) + '">');
       list.forEach(function (sh) {
-        const p = sh.kind === 'path' ? pathOutline(sh) : flatten(sh, 0.025);
+        // 1.3.42: no stacked duplicate nodes (SVG Jobs can reject them)
+        const p = (sh.kind === 'path' ? pathOutline(sh) : flatten(sh, 0.025)).filter(function (q, i, a) { return i === 0 || Math.abs(q[0] - a[i - 1][0]) > 0.002 || Math.abs(q[1] - a[i - 1][1]) > 0.002; });
+        if (p.length > 3 && Math.abs(p[0][0] - p[p.length - 1][0]) <= 0.002 && Math.abs(p[0][1] - p[p.length - 1][1]) <= 0.002) p.pop();
         if (p.length < 3) return;
         lines.push('<path id="' + esc(sh.id) + '"' + (sh.hole ? ' data-hole="' + sh.hole + '"' : '') + ' style="fill:' + colorOf(name) + ';fill-opacity:1;stroke:none" d="M' + p.map(function (q) { return q[0].toFixed(3) + ',' + q[1].toFixed(3); }).join(' L') + ' Z"/>');
       });
@@ -1041,6 +1088,7 @@
         '<button type="button" class="btn small-btn" data-tr="del">Delete (Del)</button>' +
         (sh.kind === 'path' ? '<label class="small">Width <input type="number" id="trW" value="' + (sh.width || 2.5) + '" step="0.1" min="0.5" max="20" style="width:64px"> m</label>' : '<button type="button" class="btn small-btn" data-tr="corner" title="C">' + (T.st.selPt >= 0 && sh.corners && sh.corners[T.st.selPt] ? 'Smooth point' : 'Sharp point') + ' (C)</button>') +
         '</div><label class="small soft">Surface <select id="trSurfSel">' + SURF.map(function (x) { return '<option' + (x[0] === sh.surface ? ' selected' : '') + '>' + esc(x[0]) + '</option>'; }).join('') + '</select></label>' +
+        ((P().holes || []).length && sh.kind !== 'path' ? '<label class="small soft">Hole <select id="trHoleSel"><option value="">' + (sh.hole ? 'auto (' + sh.hole + ')' : 'auto') + '</option>' + P().holes.map(function (h) { return '<option value="' + h.ref + '"' + (sh.holeSet && sh.hole === h.ref ? ' selected' : '') + '>Hole ' + h.ref + '</option>'; }).join('') + '<option value="P"' + (sh.holeSet && sh.hole === 'P' ? ' selected' : '') + '>Practice / range</option></select></label>' : '') +
         '<div class="small mute">Drag a point to move it, drag the shape to move it all, double-click the edge to add a point, Del on a selected point removes it.</div></section>';
     }
     const feats = P().shapes.filter(isF);
@@ -1158,6 +1206,7 @@
     else if (t.id === 'trFPhotos' && t.files.length) { await addPhotos(Array.from(t.files)); t.value = ''; }
     else if (t.id === 'trW') { const sh = selShape(); if (sh) { snapshot(); sh.width = +t.value || 2.5; save(); draw(); } }
     else if (t.id === 'trPW') { P().pathWidth = +t.value || 2.5; save(); }
+    else if (t.id === 'trHoleSel') { const sh = selShape(); if (sh) { if (t.value) { sh.hole = t.value === 'P' ? 'P' : +t.value; sh.holeSet = true; } else { delete sh.holeSet; sh.hole = holeOf(sh); } save(); side(); } }
     else if (t.id === 'trSurfSel') { const sh = selShape(); if (sh) { snapshot(); sh.surface = t.value; save(); draw(); side(); } }
   }
   function onKey(e) {
