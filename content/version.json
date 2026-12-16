@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.93",
-  "playbook_version": "2026-12-16g",
+  "app_version": "1.3.94",
+  "playbook_version": "2026-12-16h",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
-  "playbook_md5": "b8f08e52146c6ba5c994530d26c07ba0",
+  "playbook_md5": "89e352acdb4c5b7630e507e06865671a",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.94, playbook 2026-12-16h: the course outline is gone completely. The Tracer no longer pulls, keeps or sends an OpenStreetMap course outline; Claude Code uses the outside of your own shapes as the course edge and fills rough inside it.",
     "App 1.3.93, playbook 2026-12-16g: Claude Code never drops your shapes from the finished file because of the course boundary (it had cut the holes across the river). The boundary only limits the rough it adds.",
     "App 1.3.92: Claude Code's finished file lines up in the Tracer. It is on the course lidar square, so every shape is now moved onto the Tracer's square by its real ground position (that offset made the review checks flag almost everything). The review checks have one-click fixes: Use my deep rough, Put mine back, Trim all (to the course boundary) and Delete all (creek on Concrete, your creek lines put back).",
     "App 1.3.91: fixes the Reviewer, which 1.3.89 broke (\"restyle is not defined\").",
