@@ -503,7 +503,10 @@
   function stepsFor(status, num, mode) {
     const p = status && status.phases && status.phases[num];
     if (p && Array.isArray(p.steps) && p.steps.length) {
-      return p.steps.map(function (s) { return { who: s.who || C, text: String(s.text || ''), status: s.status || null, prep: s.prep || null, prep_note: s.prep_note || null, videos: Array.isArray(s.videos) ? s.videos : [], pictures: s.pictures, howto: typeof s.howto === 'string' ? s.howto : null, optional: s.optional === true, tip: typeof s.tip === 'string' ? s.tip : null, feedback: s.feedback ? (typeof s.feedback === 'object' ? s.feedback : FB_LOOK) : null, about: typeof s.about === 'string' ? s.about : aboutFor(num, String(s.text || '')), doing: typeof s.doing === 'string' ? s.doing : null }; });
+      // 1.3.98: Claude Code's status file can hold an older name for a step; show the app's current name for it (same first words)
+      const cur = (mode && MODE_STEPS[mode] && MODE_STEPS[mode][num]) || [];
+      const fresh = function (t) { const k = String(t || '').split(/[:,]/)[0].trim().toLowerCase(); if (k.length < 12) return String(t || ''); const m = cur.find(function (c) { return String(c[1]).split(/[:,]/)[0].trim().toLowerCase() === k; }); return m ? m[1] : String(t || ''); };
+      return p.steps.map(function (s) { return { who: s.who || C, text: fresh(s.text), status: s.status || null, prep: s.prep || null, prep_note: s.prep_note || null, videos: Array.isArray(s.videos) ? s.videos : [], pictures: s.pictures, howto: typeof s.howto === 'string' ? s.howto : null, optional: s.optional === true, tip: typeof s.tip === 'string' ? s.tip : null, feedback: s.feedback ? (typeof s.feedback === 'object' ? s.feedback : FB_LOOK) : null, about: typeof s.about === 'string' ? s.about : aboutFor(num, String(s.text || '')), doing: typeof s.doing === 'string' ? s.doing : null }; });
     }
     const alt = mode && MODE_STEPS[mode] && MODE_STEPS[mode][num];
     if (alt) {

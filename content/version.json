@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.97",
+  "app_version": "1.3.98",
   "playbook_version": "2026-12-16k",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
   "playbook_md5": "d0342c8c57147ad19cfbdf52b3663884",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.98: dashboard steps show the app's current step names even when Claude Code's status file still has an older name (the Phase 3 finish step said collars, rough, deep rough, roads, pads and paths).",
     "App 1.3.97, playbook 2026-12-16k: the Tracer shows Claude Code's finished file with the rough again (Show Claude Code's file), now lined up exactly with your tracing by matching your greens and tees, so you can check everything there. When the Tracer's Check passes, Claude Code's finish check is a 5-minute script on only what it added. After Accept all on tees, the Check says they're accepted.",
     "App 1.3.96, playbook 2026-12-16j: Claude Code does the rough, then you check the file in the Reviewer. It shows Claude Code's checks with a Fix all button for each problem (and one for all of them), plus Looks good: approve. The Tracer goes back to your own tracing by itself.",
     "App 1.3.95, playbook 2026-12-16i: a finish gate. Claude Code checks the finished file by script and fixes every failure itself before you see it (all your shapes, every tee and green, only your deep rough, no empty spots, layer and SVG Jobs checks). The Reviewer is where you check the finished file: Looks good: approve, or click a shape, write what's wrong and Send fixes to Claude Code. Loading the finished file into the Tracer is switched off for now.",
