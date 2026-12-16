@@ -624,7 +624,11 @@
     const lats = c.map(function (p) { return p.lat; }), lons = c.map(function (p) { return p.lon; });
     const bb = [Math.min.apply(null, lats), Math.min.apply(null, lons), Math.max.apply(null, lats), Math.max.apply(null, lons)].map(function (v) { return v.toFixed(6); }).join(',');
     const q = '[out:json][timeout:90];(way["golf"](' + bb + ');relation["golf"](' + bb + ');way["natural"="water"](' + bb + ');relation["natural"="water"](' + bb + ');way["waterway"~"stream|ditch|drain|river|canal"](' + bb + ');way["highway"]["golf_cart"](' + bb + ');way["highway"="service"]["service"="golf_cart"](' + bb + ');way["amenity"="parking"](' + bb + ');way["natural"~"^(wood|scrub|heath)$"](' + bb + ');way["leisure"="golf_course"](' + bb + ');way["building"](' + bb + ');relation["leisure"="golf_course"](' + bb + ');relation["natural"="wood"](' + bb + ');way["landuse"="forest"](' + bb + ');relation["landuse"="forest"](' + bb + ');way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service)$"](' + bb + '););out geom;';
-    let js = opts.only && T.st.osmJs && T.st.osmAt === s.e0 + ',' + s.n0 + ',' + s.size ? T.st.osmJs : null;   // 1.3.48: one download serves every layer box
+    // 1.3.60: the download is kept (in memory and in the browser's cache) for this map square, so it isn't fetched again; Refresh fetches a new copy
+    const oKey = s.e0 + ',' + s.n0 + ',' + s.size;
+    let js = !opts.fresh && T.st.osmJs && T.st.osmAt === oKey ? T.st.osmJs : null;
+    if (!js && !opts.fresh) js = await osmCacheGet(oKey);
+    const fromCache = !!js;
     if (!js) status('Asking OpenStreetMap for the course features… (can take up to a minute)');
     // 1.3.28: more OpenStreetMap servers, tried in turn, and a second round after a short wait (they are often busy)
     const HOSTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
@@ -642,7 +646,7 @@
         } catch (e) { lastErr = e && e.name === 'AbortError' ? 'timed out' : 'no connection'; }
       }
     }
-    if (js) { T.st.osmJs = js; T.st.osmAt = s.e0 + ',' + s.n0 + ',' + s.size; }
+    if (js) { T.st.osmJs = js; T.st.osmAt = oKey; if (!fromCache) { osmCachePut(oKey, js); P().osmAt = Date.now(); save(true); } }
     if (!js) { status('OpenStreetMap didn\'t answer (' + lastErr + '). Its servers are busy: try Pull map shapes again in a few minutes, or keep tracing by hand.'); return; }
     const holes = osmHoles(js);
     if (holes.length) { P().holes = holes; }
@@ -821,6 +825,7 @@
   function startShapesHtml() {
     const dr = P().shapes.filter(function (x) { return x.draft; }).length;
     return '<div class="tr-shapes0"><div class="row"><button type="button" class="btn small-btn' + (P().shapes.length ? '' : ' primary') + '" data-tr="osm" title="Brings in every shape Fairway Mapper (OpenStreetMap) has for this course, plus the hole numbers. Shapes you already have are never copied twice.">Get from Fairway Mapper</button>' +
+      (P().osmAt ? '<button type="button" class="btn small-btn" data-tr="osmFresh" title="Downloaded ' + new Date(P().osmAt).toLocaleString() + '. Download again, for example after you fixed the course in Fairway Mapper.">Refresh</button>' : '') +
       '<label class="btn small-btn">Import an SVG<input type="file" id="trImport" accept=".svg" hidden></label></div>' +
       (dr ? '<div class="row"><span class="small soft">' + dr + ' dashed shapes to check:</span><button type="button" class="btn small-btn" data-tr="nextDraft">Next (N)</button><button type="button" class="btn small-btn" data-tr="keepAll">Keep all</button><button type="button" class="btn small-btn" data-tr="delDrafts">Delete all</button></div>' : '') +
       '</div>';
@@ -855,6 +860,9 @@
     if (T.st.sel && !P().shapes.some(function (x) { return x.id === T.st.sel; })) { T.st.sel = null; T.st.selPt = -1; }
     save(); draw(); side(); toast('Deleted ' + (n0 - P().shapes.length) + ' ' + what + '. Undo (Ctrl+Z) brings them back.');
   }
+  const OSM_CACHE = 'tracer-osm-v1';
+  async function osmCacheGet(k) { try { if (!window.caches) return null; const c = await caches.open(OSM_CACHE); const r = await c.match('/osm/' + encodeURIComponent(k)); return r ? await r.json() : null; } catch (e) { return null; } }
+  async function osmCachePut(k, js) { try { if (!window.caches) return; const c = await caches.open(OSM_CACHE); await c.put('/osm/' + encodeURIComponent(k), new Response(JSON.stringify(js), { headers: { 'Content-Type': 'application/json' } })); } catch (e) { /* the memory copy still works */ } }
   function osmKey(x) { const m = /^OpenStreetMap (\w+ \d+)/.exec(x.src || ''); return m ? m[1] : null; }
   function sameShape(a, b) {
     if (a.surface !== b.surface) return false;
@@ -1333,7 +1341,7 @@
         [true, 'Map area set', lidarSq ? 'your course\'s lidar square' : 'from a name search'],
         [shapes.length > 0, 'Starting shapes', 'get what Fairway Mapper has, then trace the rest layer by layer'],
         [shapes.length > 0 && drafts === 0, 'Check and keep the drafts', drafts ? drafts + ' still dashed' : 'all kept'],
-        [shapes.some(function (x) { return x.surface === 'Deep Rough' && !x.draft; }), 'Mark woods and brush as Deep Rough', 'tick Mapped on Deep Rough if Fairway Mapper has them, or press 7 and outline them (the Winter photo shows them best). Everything else in play becomes rough'],
+        [shapes.some(function (x) { return x.surface === 'Deep Rough' && !x.draft; }), 'Mark woods and brush as Deep Rough', 'check the Deep Rough layer (▸) for Fairway Mapper\'s, then press 7 and outline the rest (the Winter photo shows them best)'],
         [P().shapes.some(isF), 'Mark hero features (★)', 'bridges, walls, buildings: one click each (optional)'],
         [ch != null && errs === 0, 'Press Check', ch == null ? 'not run yet' : errs ? errs + ' to fix' : 'no problems'],
         [sent, 'Save and send to Claude Code', sent ? 'sent' : 'last step']
@@ -1439,6 +1447,7 @@
     else if (a === 'del') delSel();
     else if (a === 'corner') toggleCorner();
     else if (a === 'osm') pullOsm();
+    else if (a === 'osmFresh') pullOsm({ fresh: true });
     else if (a === 'getHoles') { T.st.osmJs = null; pullOsm({ holesOnly: true }); }
     else if (a === 'undoPt') { if (T.st.draft) { T.st.draft.pts.pop(); if (!T.st.draft.pts.length) T.st.draft = null; drawUi(); } }
     else if (a === 'finishDraft') finishDraft();
