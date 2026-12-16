@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-16a** · Dec 15, 2026
+**Version 2026-12-16b** · Dec 15, 2026
 
 > **Read this first**
 >
@@ -2185,6 +2185,7 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - A pond touching a creek is one water: no grass strip or loose rocks between unless the aerial shows them. Paved areas are whole pieces: no grass patches inside a car park or plaza unless the aerial shows a bed.
 - From a green toward a wall: collar, then at least 1 m of rough, then the wall.
 - **Deep rough comes from the builder (tracer mode).** The Deep Rough shapes in the tracing are the woods and brush the builder outlined (often on the Tracer's Winter photo). Use them as drawn: they are the only deep rough inside the course. Everything else in play outside fairways, greens, tees, bunkers, water and paving is rough, including the ground under single trees. Never make deep rough from tree canopy on your own. If the builder marked none, make solid woods (continuous canopy, no mown grass between the trees on a winter photo) and brush taller than about 5 in on the lidar deep rough, and show those areas in the one review.
+- **Tracing order (tracer mode): Fairway Mapper first, then trace the rest.** OpenStreetMap (what Fairway Mapper edits) is the starting truth for every layer it has; the builder traces the rest, always including the concrete. Claude Code never generates paving from the aerial or the lidar: it uses the builder's Concrete shapes as drawn, and makes a missing building pad from the footprint (OpenStreetMap, else Microsoft's open US Building Footprints) grown 1 m with sharp corners.
 - **Finished course SVG (run on the written file, not the shapes in memory):** no stacked duplicate nodes; deep rough stops at the course boundary (OpenStreetMap golf course outline or the property line on the aerial) and never covers houses, yards or roads outside it; mown grass between holes (even stripes on the aerial, smooth on the lidar) is rough, not deep rough; no bare aerial left inside the boundary, including strips along creeks and bayous; the clubhouse, cart barn and maintenance yard each sit on a smooth pad (from the building footprint, no spikes); car parks, drives and roads are Concrete, not rough; every tee and green is in a hole layer (a tee by another hole's green is asked about, not guessed); cart paths are unbroken across bridges.
 
 **Tees, pins, out of bounds and hazards (Phase 10)**
@@ -2215,6 +2216,11 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - What not to flag: the editor's lighting or sky (judge those in GSPro), distant low detail, and a blocked camera (report it once as "camera blocked").
 
 ## What changed in this version
+
+**2026-12-16b**
+- The Tracer lists the layers under step 2 in Inkscape's order (Concrete on top down to Deep Rough). Tick **Mapped** on a layer Fairway Mapper already has to bring it in as drafts; click a layer to trace only that one.
+- Building footprints come in as Concrete pad drafts (footprint plus 1 m, sharp corners), only for the course's own buildings.
+- Fairway Mapper first, then trace the rest, is now the standard Phase 3 way. Claude Code never generates paving from the aerial or lidar.
 
 **2026-12-16a**
 - From a comparison with another builder's playbook: GreenKeeper's hard file limits (out-of-bounds line and hazard loops at most 1,024 points, at most 64 hazard loops, an empty out-of-bounds line stops the round, no repeated end point); altitudeV2 is in feet, plus the Designer field and full state name; hedges need LODFactor about 20; Arborist "Loading vegetation" hang (empty biome mask); Inkscape BSpline continuation can save a shorter line; .blend copies pile up.

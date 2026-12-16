@@ -235,3 +235,14 @@ ol.howto{margin:0;padding-left:20px;color:var(--soft);line-height:1.7}
 .tr-steps li.ok b{color:#6fd08c}
 .tr-steps li.now b{color:#fff}
 .tr-steps li.now{background:rgba(76,175,110,.12);border-radius:6px;padding:2px 6px}
+
+/* 1.3.48: Tracer layers under step 2 */
+.tr-layers{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.tr-lyr{display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid var(--line,#2c3a33);border-radius:8px;padding:3px 6px}
+.tr-lyr.on{border-color:var(--accent,#4caf6e);background:rgba(76,175,110,.12)}
+.tr-steps .tr-lyr b{color:var(--text,#e8efe9)}
+.tr-steps .tr-lyr.ok b{color:#6fd08c}
+.tr-lyrbtn{all:unset;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:4px;flex:1;min-width:0}
+.tr-lyrbtn i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.tr-lyrbtn .small{flex-basis:100%;margin-left:16px;line-height:1.2}
+.tr-fm{white-space:nowrap;display:flex;align-items:center;gap:4px}

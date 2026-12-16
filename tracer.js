@@ -458,6 +458,7 @@
         if (s.draft && s.kind !== 'path') e.setAttribute('stroke-dasharray', '6 4');
         if (s.draft && s.kind === 'path') e.setAttribute('stroke-dasharray', (s.width || 2.5) * 1.5 + ' ' + (s.width || 2.5));
         e.dataset.id = s.id;
+        if (T.st.only && s.surface !== T.st.only) { e.setAttribute('opacity', '0.18'); e.setAttribute('pointer-events', 'none'); }
         e.setAttribute('class', 'tr-shape' + (s.id === sel ? ' sel' : ''));
         g.appendChild(e);
       });
@@ -598,18 +599,20 @@
   }
 
   // ---------------- OpenStreetMap drafts ----------------
-  async function pullOsm() {
+  async function pullOsm(opts) {
+    opts = opts || {};
     const s = sq(); if (!s) return;
     const c = [xyToLL(0, 0), xyToLL(s.size, s.size), xyToLL(0, s.size), xyToLL(s.size, 0)];
     const lats = c.map(function (p) { return p.lat; }), lons = c.map(function (p) { return p.lon; });
     const bb = [Math.min.apply(null, lats), Math.min.apply(null, lons), Math.max.apply(null, lats), Math.max.apply(null, lons)].map(function (v) { return v.toFixed(6); }).join(',');
-    const q = '[out:json][timeout:90];(way["golf"](' + bb + ');relation["golf"](' + bb + ');way["natural"="water"](' + bb + ');relation["natural"="water"](' + bb + ');way["waterway"~"stream|ditch|drain|river|canal"](' + bb + ');way["highway"]["golf_cart"](' + bb + ');way["highway"="service"]["service"="golf_cart"](' + bb + ');way["amenity"="parking"](' + bb + ');way["natural"~"^(wood|scrub|heath)$"](' + bb + ');way["leisure"="golf_course"](' + bb + ');relation["leisure"="golf_course"](' + bb + ');relation["natural"="wood"](' + bb + ');way["landuse"="forest"](' + bb + ');relation["landuse"="forest"](' + bb + ');way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service)$"](' + bb + '););out geom;';
-    status('Asking OpenStreetMap for the course features… (can take up to a minute)');
-    let js = null;
+    const q = '[out:json][timeout:90];(way["golf"](' + bb + ');relation["golf"](' + bb + ');way["natural"="water"](' + bb + ');relation["natural"="water"](' + bb + ');way["waterway"~"stream|ditch|drain|river|canal"](' + bb + ');way["highway"]["golf_cart"](' + bb + ');way["highway"="service"]["service"="golf_cart"](' + bb + ');way["amenity"="parking"](' + bb + ');way["natural"~"^(wood|scrub|heath)$"](' + bb + ');way["leisure"="golf_course"](' + bb + ');way["building"](' + bb + ');relation["leisure"="golf_course"](' + bb + ');relation["natural"="wood"](' + bb + ');way["landuse"="forest"](' + bb + ');relation["landuse"="forest"](' + bb + ');way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service)$"](' + bb + '););out geom;';
+    let js = opts.only && T.st.osmJs && T.st.osmAt === s.e0 + ',' + s.n0 + ',' + s.size ? T.st.osmJs : null;   // 1.3.48: one download serves every layer box
+    if (!js) status('Asking OpenStreetMap for the course features… (can take up to a minute)');
     // 1.3.28: more OpenStreetMap servers, tried in turn, and a second round after a short wait (they are often busy)
     const HOSTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
     let lastErr = '';
     for (let round = 0; round < 2 && !js; round++) {
+      if (round && js) break;
       if (round) { status('OpenStreetMap servers are busy. Trying again in 10 seconds…'); await new Promise(function (r) { setTimeout(r, 10000); }); }
       for (let h = 0; h < HOSTS.length && !js; h++) {
         status('Asking OpenStreetMap for the course features (server ' + (h + 1) + ' of ' + HOSTS.length + ')… can take up to a minute');
@@ -621,11 +624,16 @@
         } catch (e) { lastErr = e && e.name === 'AbortError' ? 'timed out' : 'no connection'; }
       }
     }
+    if (js) { T.st.osmJs = js; T.st.osmAt = s.e0 + ',' + s.n0 + ',' + s.size; }
     if (!js) { status('OpenStreetMap didn\'t answer (' + lastErr + '). Its servers are busy: try Pull map shapes again in a few minutes, or keep tracing by hand.'); return; }
     const holes = osmHoles(js);
     if (holes.length) { P().holes = holes; }
     const bnd = osmBoundary(js); if (bnd.length) P().boundary = bnd;   // 1.3.45: the course boundary, when it's mapped
-    const made = osmToShapes(js);
+    let made = osmToShapes(js);
+    if (opts.only) {
+      made = made.filter(function (m) { return opts.only.indexOf(m.surface) >= 0; });
+      if (!made.length) { save(); draw(); side(); status('OpenStreetMap (Fairway Mapper) has no ' + opts.only.join(', ').toLowerCase() + ' shapes here: trace this layer yourself.'); return; }
+    }
     if (!made.length && holes.length) { assignHoles(); save(); draw(); side(); status('OpenStreetMap: ' + holes.length + ' hole lines (hole numbers) added. No new shapes.'); return; }
     if (!made.length) { status('OpenStreetMap has no golf shapes inside this square. Trace it by hand (or with Claude Code\'s help).'); return; }
     snapshot();
@@ -707,6 +715,7 @@
       if (g === 'bunker') return ['Bunker', 'area']; if (g === 'rough') return ['Rough', 'area'];
       if (g === 'water_hazard' || g === 'lateral_water_hazard' || t.natural === 'water') return ['Lake', 'area'];
       if (g === 'cartpath' || g === 'path' || t.golf_cart || t.service === 'golf_cart') return ['Concrete', 'path'];
+      if (t.building) return ['Concrete', 'pad', 'building'];   // 1.3.48: building footprints become pad drafts
       if (t.amenity === 'parking') return ['Concrete', 'area', 'car park'];
       if (/^(wood|scrub|heath)$/.test(t.natural || '') || t.landuse === 'forest') return ['Deep Rough', 'area', 'woods'];   // 1.3.44: woods and brush   // 1.3.42: car parks and roads
       if (t.highway && /^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service)$/.test(t.highway)) return ['Concrete', 'road', t.highway];
@@ -723,7 +732,8 @@
         if (!pts.some(inSq)) return;
         const closed = pts.length > 3 && dist(pts[0], pts[pts.length - 1]) < 0.01;
         if (closed) pts.pop();
-        let kind = m[1] === 'road' ? 'path' : m[1];
+        let kind = m[1] === 'road' ? 'path' : m[1] === 'pad' ? 'area' : m[1];
+        if (m[1] === 'pad') { if (!closed) return; pts = growRing(pts, 1); }   // the pad: footprint grown 1 m, sharp corners
         const roadW = m[1] === 'road' ? ({ service: 4, residential: 7, unclassified: 6 }[m[2]] || 9) : 0;
         if (kind === 'area' && !closed) return;     // an unclosed area outline is unusable
         if (kind === 'path' && closed && m[0] === 'Concrete') kind = 'area';   // a mapped paved area
@@ -737,10 +747,66 @@
           return;
         }
         pts = pts.map(clamp);
-        out.push({ id: uid(), surface: m[0], kind: kind, pts: pts, corners: pts.map(function () { return kind === 'area' && sharp; }), width: kind === 'path' ? (m[0] === 'Creek' ? 2 : +(P().pathWidth || 2.5)) : undefined, draft: true, src: 'OpenStreetMap ' + e.type + ' ' + e.id + (t.ref ? ' (hole ' + t.ref + ')' : '') });
+        out.push({ id: uid(), surface: m[0], kind: kind, pts: pts, corners: pts.map(function () { return kind === 'area' && (sharp || m[1] === 'pad'); }), pad: m[1] === 'pad' || undefined, width: kind === 'path' ? (m[0] === 'Creek' ? 2 : +(P().pathWidth || 2.5)) : undefined, draft: true, src: 'OpenStreetMap ' + e.type + ' ' + e.id + (t.ref ? ' (hole ' + t.ref + ')' : '') });
       });
     });
+    // 1.3.48: only the course's buildings: inside the mapped course boundary, or (no boundary) within 25 m of a cart path or car park
+    const bnd = osmBoundary(js);
+    const ways = out.filter(function (x) { return x.surface === 'Concrete' && !x.pad && !x.road; });
+    return out.filter(function (x) {
+      if (!x.pad) return true;
+      const c = centroid(x.pts);
+      if (bnd.length) return bnd.some(function (b) { return inRing(c, b); });
+      return ways.some(function (w) { const q = w.kind === 'path' ? w.pts : w.pts.concat([w.pts[0]]); for (let i = 0; i < q.length - 1; i++) if (segDist(c, q[i], q[i + 1]) < 25) return true; return false; });
+    });
+  }
+  function inRing(p, ring) { let ins = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) ins = !ins; } return ins; }
+  // grow a closed outline outward by d metres, keeping its corners sharp (miter)
+  function growRing(pts, d) {
+    let s2 = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; s2 += a[0] * b[1] - b[0] * a[1]; }
+    const n = pts.length;
+    const out = pts.map(function (p, i) {
+      const a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n];
+      const n1 = norm([p[1] - a[1], a[0] - p[0]]), n2 = norm([b[1] - p[1], p[0] - b[0]]);
+      let mx = n1[0] + n2[0], my = n1[1] + n2[1]; const ml = Math.hypot(mx, my) || 1; mx /= ml; my /= ml;
+      const cos = Math.max(0.35, mx * n1[0] + my * n1[1]);
+      return [p[0] + mx * d / cos, p[1] + my * d / cos];
+    });
+    // the normals above point one way round; if that shrank the outline, go the other way
+    if (Math.abs(area(out)) < Math.abs(area(pts))) return pts.map(function (p, i) { return [2 * p[0] - out[i][0], 2 * p[1] - out[i][1]]; });
     return out;
+  }
+  function norm(v) { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; }
+
+  // 1.3.48: trace layer by layer, in Inkscape's order (top layer first). Each layer can come from Fairway Mapper (OpenStreetMap).
+  const LAYERS = [
+    ['Concrete', 'Concrete', 'cart paths, car parks, drives, building pads'],
+    ['Creek', 'Creek', ''],
+    ['Lake', 'Lake (water)', ''],
+    ['Bunker', 'Bunkers', ''],
+    ['Tee', 'Tees', ''],
+    ['Green', 'Greens', ''],
+    ['Fairway', 'Fairways', ''],
+    ['Rough', 'Rough', 'only where it is mapped: Claude Code fills the rest'],
+    ['Deep Rough', 'Deep Rough', 'woods and brush (Winter photo)']
+  ];
+  function layersHtml() {
+    const fm = P().fm || {};
+    return '<div class="tr-layers"><div class="small soft">Trace by layer (top layer first, like Inkscape). Tick “Mapped” if Fairway Mapper already has that layer drawn: it comes in as drafts to check.</div>' + LAYERS.map(function (L) {
+      const all = P().shapes.filter(function (x) { return x.surface === L[0]; }), dr = all.filter(function (x) { return x.draft; }).length, kept = all.length - dr;
+      const ok = kept > 0 && !dr, on = T.st.only === L[0];
+      return '<div class="tr-lyr' + (ok ? ' ok' : '') + (on ? ' on' : '') + '">' +
+        '<button type="button" class="tr-lyrbtn" data-tr="layer" data-s="' + esc(L[0]) + '" title="Trace this layer (shows only its shapes)"><i style="background:' + colorOf(L[0]) + '"></i><b>' + (ok ? '✓ ' : '') + esc(L[1]) + '</b> <span class="mute">' + kept + (dr ? ' + ' + dr + ' to check' : '') + '</span>' + (L[2] ? '<span class="small mute">' + esc(L[2]) + '</span>' : '') + '</button>' +
+        '<label class="small tr-fm" title="Fairway Mapper (OpenStreetMap) already has this layer drawn: bring it in as drafts to check"><input type="checkbox" data-fm="' + esc(L[0]) + '"' + (fm[L[0]] ? ' checked' : '') + '> Mapped</label></div>';
+    }).join('') + (T.st.only ? '<div class="row"><button type="button" class="btn small-btn" data-tr="layerAll">Show all layers</button></div>' : '') + '</div>';
+  }
+  function setFm(k, on) {
+    P().fm = P().fm || {}; P().fm[k] = on; save(true);
+    if (on) { T.st.surface = k; T.st.only = k; pullOsm({ only: [k] }); return; }
+    const n0 = P().shapes.length;
+    snapshot();
+    P().shapes = P().shapes.filter(function (x) { return !(x.surface === k && x.draft && /^OpenStreetMap/.test(x.src || '')); });
+    save(); draw(); side(); toast('Removed ' + (n0 - P().shapes.length) + ' unchecked ' + k + ' drafts from Fairway Mapper. Shapes you kept or drew stay.');
   }
 
   // ---------------- checks (SVG Jobs rules) ----------------
@@ -1150,7 +1216,7 @@
         'Files: ' + svgRel + ' (OPCD colours, 1 mm = 1 m, square EPSG ' + sq().epsg + ' SW ' + sq().e0 + ', ' + sq().n0 + ', ' + sq().size + ' m; no imagery), Inkscape/' + fileBase() + '_traced_with_aerial.svg (same, with the aerial layer) and tracer/' + fileBase() + '_tracer.json (the editable project).\n' +
         (P().shapes.some(function (x) { return x.draft; }) ? 'Some shapes are still map drafts I have not checked; treat those as drafts.\n' : '') +
         (ch.length ? 'The tracer\'s check found: ' + ch.slice(0, 12).map(function (x) { return x.text; }).join(' | ') + '\n' : '') +
-        (P().shapes.some(function (x) { return x.teeOk; }) ? 'I accepted ' + P().shapes.filter(function (x) { return x.teeOk; }).length + ' tee boxes as drawn even though the lidar shows some slope: in the "Check the tracing lines up with the terrain" step, line each tee up with its flat pad on the lidar (move or trim it only to fit the pad, keep its size and direction) and show the changes in that one review.\n' : '') + (P().holes && P().holes.length ? 'Hole numbers: the Tracer pulled ' + P().holes.length + ' hole lines from OpenStreetMap (tee to green, with par) and put a hole number on every shape: data-hole="N" on each path in the SVG, "hole" on each shape and the hole lines in "holes" in tracer/' + fileBase() + '_tracer.json. Use them for the Hole 1 to Hole 18 layers and don\'t ask me. ' + P().shapes.filter(function (x) { return !isF(x) && !x.hole; }).length + ' shapes are more than 70 m from every hole line (no number): place those yourself.\n' : 'Hole numbers: OpenStreetMap had no hole lines for this course, so the shapes have no hole numbers. Number them yourself from the scorecard and the course layout and show me the numbering in the one review; don\'t stop to ask.\n') + ((P().boundary || []).length ? 'Course boundary: from OpenStreetMap, in "boundary" in tracer/' + fileBase() + '_tracer.json (square x/y in metres, y down). Clip all deep rough to it: nothing over houses, yards or roads outside it.\n' : '') + (P().shapes.some(function (x) { return x.surface === 'Deep Rough'; }) ? 'Deep rough: I outlined the woods and brush myself (Deep Rough shapes). Use them as drawn: they are the only deep rough inside the course. Everything else in play outside the fairways, greens, tees, bunkers, water and paving is rough, including the ground under single trees. Outside the course boundary use deep rough only up to the boundary, never over houses or roads. Don\'t add deep rough from tree canopy; ask me if a big area looks wrong.\n' : 'Deep rough: I didn\'t mark any woods or brush. Make everything in play rough, and add deep rough only for solid woods (continuous canopy, no mown grass between the trees on the winter photo) and brush taller than about 5 in on the lidar; show me those areas in the one review.\n') + (nf ? 'Hero features I marked (' + nf + '): tracer/' + fileBase() + '_features.json (kind, name, notes, exact position and size, photos in tracer/features). Use them for the Phase 4 hero builds: positions, sizes and photo sets come from there; ask me only for what is missing.\n' : '') + 'First, in BUILD_STATUS.json set Phase 3 back to the step where you bring my tracing in and finish it (status "now") and every Phase 3 step after it to "todo", so my dashboard doesn\'t show the SVG Jobs upload as my turn until you\'ve finished the file and I\'ve approved it.\n' + 'I already fixed the Tracer\'s checks in the app: don\'t re-check or redraw my shapes, and don\'t send me check items one by one. Do the finish by script in one pass (aim for about 10 minutes) and list anything you couldn\'t fix in one review.\n' + (/lidar/i.test(sq().from || '') ? '' : 'My tracing is on a map square from a name search (EPSG ' + sq().epsg + ', SW corner ' + sq().e0 + ', ' + sq().n0 + ', ' + sq().size + ' m), not the course lidar square. Move every shape onto the lidar square by its real ground position (E/N in this EPSG; reproject if the lidar uses another), using tracer/' + fileBase() + '_tracer.json, before you bring it into the course SVG. If the lidar square isn\'t made yet, make it first. Don\'t ask me to switch squares.\n') + 'Treat this as my tracing (Phase 3): bring it into the course SVG with the right layer names, add the in-between turf (collars, semi-rough, rough, deep rough, gap fill) by the playbook rules, join same-colour shapes, run the layer-order and SVG Jobs checks, and show me the result before SVG Jobs.');
+        (P().shapes.some(function (x) { return x.teeOk; }) ? 'I accepted ' + P().shapes.filter(function (x) { return x.teeOk; }).length + ' tee boxes as drawn even though the lidar shows some slope: in the "Check the tracing lines up with the terrain" step, line each tee up with its flat pad on the lidar (move or trim it only to fit the pad, keep its size and direction) and show the changes in that one review.\n' : '') + (P().holes && P().holes.length ? 'Hole numbers: the Tracer pulled ' + P().holes.length + ' hole lines from OpenStreetMap (tee to green, with par) and put a hole number on every shape: data-hole="N" on each path in the SVG, "hole" on each shape and the hole lines in "holes" in tracer/' + fileBase() + '_tracer.json. Use them for the Hole 1 to Hole 18 layers and don\'t ask me. ' + P().shapes.filter(function (x) { return !isF(x) && !x.hole; }).length + ' shapes are more than 70 m from every hole line (no number): place those yourself.\n' : 'Hole numbers: OpenStreetMap had no hole lines for this course, so the shapes have no hole numbers. Number them yourself from the scorecard and the course layout and show me the numbering in the one review; don\'t stop to ask.\n') + ((P().boundary || []).length ? 'Course boundary: from OpenStreetMap, in "boundary" in tracer/' + fileBase() + '_tracer.json (square x/y in metres, y down). Clip all deep rough to it: nothing over houses, yards or roads outside it.\n' : '') + 'Paving: use my Concrete shapes exactly as drawn (car parks, drives, building pads, cart paths). Never generate paving from the aerial or the lidar. A building with no pad: its footprint (OpenStreetMap, else Microsoft US Building Footprints) grown 1 m with sharp corners, listed in the review.\n' + (P().shapes.some(function (x) { return x.surface === 'Deep Rough'; }) ? 'Deep rough: I outlined the woods and brush myself (Deep Rough shapes). Use them as drawn: they are the only deep rough inside the course. Everything else in play outside the fairways, greens, tees, bunkers, water and paving is rough, including the ground under single trees. Outside the course boundary use deep rough only up to the boundary, never over houses or roads. Don\'t add deep rough from tree canopy; ask me if a big area looks wrong.\n' : 'Deep rough: I didn\'t mark any woods or brush. Make everything in play rough, and add deep rough only for solid woods (continuous canopy, no mown grass between the trees on the winter photo) and brush taller than about 5 in on the lidar; show me those areas in the one review.\n') + (nf ? 'Hero features I marked (' + nf + '): tracer/' + fileBase() + '_features.json (kind, name, notes, exact position and size, photos in tracer/features). Use them for the Phase 4 hero builds: positions, sizes and photo sets come from there; ask me only for what is missing.\n' : '') + 'First, in BUILD_STATUS.json set Phase 3 back to the step where you bring my tracing in and finish it (status "now") and every Phase 3 step after it to "todo", so my dashboard doesn\'t show the SVG Jobs upload as my turn until you\'ve finished the file and I\'ve approved it.\n' + 'I already fixed the Tracer\'s checks in the app: don\'t re-check or redraw my shapes, and don\'t send me check items one by one. Do the finish by script in one pass (aim for about 10 minutes) and list anything you couldn\'t fix in one review.\n' + (/lidar/i.test(sq().from || '') ? '' : 'My tracing is on a map square from a name search (EPSG ' + sq().epsg + ', SW corner ' + sq().e0 + ', ' + sq().n0 + ', ' + sq().size + ' m), not the course lidar square. Move every shape onto the lidar square by its real ground position (E/N in this EPSG; reproject if the lidar uses another), using tracer/' + fileBase() + '_tracer.json, before you bring it into the course SVG. If the lidar square isn\'t made yet, make it first. Don\'t ask me to switch squares.\n') + 'Treat this as my tracing (Phase 3): bring it into the course SVG with the right layer names, add the in-between turf (collars, semi-rough, rough, deep rough, gap fill) by the playbook rules, join same-colour shapes, run the layer-order and SVG Jobs checks, and show me the result before SVG Jobs.');
       if (nf) { P().featSentAt = P().featSentAt || Date.now(); P().featSig = featSig(); save(true); }
       toast('Saved and sent to Claude Code (inbox item ' + n + '). Back to your Phase 3 dashboard.');
       if (T.api && T.api.goDash) setTimeout(function () { T.api.goDash(3); }, 600);
@@ -1187,7 +1253,7 @@
       const lidarSq = /lidar/i.test(s.from || ''), sent = !!(T.st.sentAt || P().sentAt);
       const steps = [
         [true, 'Map area set', lidarSq ? 'your course\'s lidar square' : 'from a name search'],
-        [shapes.length > 0, 'Starting shapes', 'Pull map shapes (optional), then trace the rest with the surface buttons'],
+        [shapes.length > 0, 'Starting shapes', 'layer by layer below: tick what Fairway Mapper already has, trace the rest'],
         [shapes.length > 0 && drafts === 0, 'Check and keep the drafts', drafts ? drafts + ' still dashed' : 'all kept'],
         [shapes.some(function (x) { return x.surface === 'Deep Rough' && !x.draft; }), 'Mark woods and brush as Deep Rough', 'press 7 and outline them; the Winter photo shows them best. Everything else in play becomes rough'],
         [P().shapes.some(isF), 'Mark hero features (★)', 'bridges, walls, buildings: one click each (optional)'],
@@ -1195,7 +1261,7 @@
         [sent, 'Save and send to Claude Code', sent ? 'sent' : 'last step']
       ];
       const next = steps.findIndex(function (x) { return !x[0]; });
-      h += '<ol class="tr-steps">' + steps.map(function (x, i) { return '<li class="' + (x[0] ? 'ok' : i === next ? 'now' : '') + '"><b>' + (x[0] ? '✓ ' : '') + esc(x[1]) + '</b><span class="small mute">' + esc(x[2]) + '</span></li>'; }).join('') + '</ol>';
+      h += '<ol class="tr-steps">' + steps.map(function (x, i) { return '<li class="' + (x[0] ? 'ok' : i === next ? 'now' : '') + '"><b>' + (x[0] ? '✓ ' : '') + esc(x[1]) + '</b><span class="small mute">' + esc(x[2]) + '</span>' + (i === 1 ? layersHtml() : '') + '</li>'; }).join('') + '</ol>';
     }
     h += '<div class="tr-surfs">' + SURF.map(function (x) { return '<button type="button" class="tr-surf' + (T.st.surface === x[0] ? ' on' : '') + '" data-tr="surf" data-s="' + esc(x[0]) + '"><i style="background:' + colorOf(x[0]) + '"></i>' + (x[2] ? '<b>' + x[2] + '</b> ' : '') + esc(x[0]) + ' <span class="mute">' + P().shapes.filter(function (q) { return q.surface === x[0]; }).length + '</span></button>'; }).join('') + '</div></section>';
     if (sh && isF(sh)) {
@@ -1299,6 +1365,8 @@
     else if (a === 'del') delSel();
     else if (a === 'corner') toggleCorner();
     else if (a === 'osm') pullOsm();
+    else if (a === 'layer') { const k = b.dataset.s; T.st.surface = k; T.st.only = T.st.only === k ? null : k; if (T.st.only && (T.st.tool === 'select' || T.st.tool === 'hand')) setTool('draw'); draw(); side(); }
+    else if (a === 'layerAll') { T.st.only = null; draw(); side(); }
     else if (a === 'nextDraft') nextDraft();
     else if (a === 'keepAll') { const n = P().shapes.filter(function (x) { return x.draft; }).length; if (confirm('Keep all ' + n + ' drafts as they are? Only do this once you\'ve looked them over.')) { snapshot(); P().shapes.forEach(function (x) { delete x.draft; }); save(); draw(); side(); } }
     else if (a === 'delDrafts') { const n = P().shapes.filter(function (x) { return x.draft; }).length; if (confirm('Delete all ' + n + ' drafts?')) { snapshot(); P().shapes = P().shapes.filter(function (x) { return !x.draft; }); T.st.sel = null; save(); draw(); side(); } }
@@ -1334,6 +1402,7 @@
     else if (t.id === 'trFPhotos' && t.files.length) { await addPhotos(Array.from(t.files)); t.value = ''; }
     else if (t.id === 'trW') { const sh = selShape(); if (sh) { snapshot(); sh.width = +t.value || 2.5; save(); draw(); } }
     else if (t.id === 'trPW') { P().pathWidth = +t.value || 2.5; save(); }
+    else if (t.dataset && t.dataset.fm) { setFm(t.dataset.fm, t.checked); }
     else if (t.id === 'trHoleSel') { const sh = selShape(); if (sh) { if (t.value) { sh.hole = t.value === 'P' ? 'P' : +t.value; sh.holeSet = true; } else { delete sh.holeSet; sh.hole = holeOf(sh); } save(); side(); } }
     else if (t.id === 'trSurfSel') { const sh = selShape(); if (sh) { snapshot(); sh.surface = t.value; save(); draw(); side(); } }
   }

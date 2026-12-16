@@ -659,9 +659,9 @@ These are the only rules you carry all the time. Everything else lives in the st
 **Goal:** Draw every green, fairway, tee, bunker, water and cart path, and mark the hero features.
 
 **How:**
-1. Open Tracer › Use my course square. Pull the OpenStreetMap drafts in, then keep or fix each one.
-2. Press **Woods draft from Claude Code** when it lights up, and keep or fix each woods and brush draft (the **Winter** photo shows them best). Outline any woods or brush it missed in Deep Rough (7).
-3. Draw the rest with the surface keys (1-0). Press Check and fix what it finds.
+1. Open the Tracer on your course square. **Fairway Mapper first, then trace the rest:** under step 2, go down the layers in Inkscape's order (Concrete, Creek, Lake, Bunkers, Tees, Greens, Fairways, Rough, Deep Rough). Tick **Mapped** for each layer Fairway Mapper (OpenStreetMap) already has, then keep or fix its drafts. Trace the layers it doesn't have yourself: click a layer to draw only that one.
+2. **Concrete is yours:** car parks, drives and building pads with sharp corners (C). Mapped buildings come in as pad drafts (the footprint plus 1 m); draw any it missed.
+3. Press **Woods draft from Claude Code** when it lights up, and keep or fix each woods and brush draft (the **Winter** photo shows them best). Outline any woods or brush it missed in Deep Rough (7). Press Check and fix what it finds.
 4. Mark every bridge, wall, building, waterfall and other built thing with the ★ tool: name, notes and photos.
 5. Press Save and send to Claude Code.
 
@@ -684,6 +684,7 @@ These are the only rules you carry all the time. Everything else lives in the st
 2. Add collars, semi-rough, rough, deep rough and gap fill by the Phase 3 rules; join same-colour shapes; check layer order.
 3. Run the Phase 3 shape checks (Build check list › Shapes) on the written file, including the **Finished course SVG** line: duplicate nodes, deep rough only inside the course boundary (never over houses or roads), mown grass between holes as rough, no bare aerial, smooth building pads, car parks and roads in Concrete, every tee and green in a hole layer, paths unbroken across bridges. Fix what a script can before you show the builder.
 4. **Deep rough comes from the builder (tracer mode).** The Deep Rough shapes in the tracing are the woods and brush the builder outlined (often on the Tracer's Winter photo). Use them as drawn: they are the only deep rough inside the course. Everything else in play outside fairways, greens, tees, bunkers, water and paving is rough, including the ground under single trees. Never make deep rough from tree canopy on your own. If the builder marked none, make solid woods (continuous canopy, no mown grass between the trees on a winter photo) and brush taller than about 5 in on the lidar deep rough, and show those areas in the one review.
+5. **Paving: never generate it from the aerial or the lidar.** Use the builder's Concrete shapes exactly as drawn (car parks, drives, pads, cart paths). A building with no pad: take its footprint (OpenStreetMap, else Microsoft's open US Building Footprints, ODbL, one small download), grow it 1 m with sharp corners, and list it in the review. Only roads outside the tracing come from OpenStreetMap highways at their width.
 
 **Done when:** The file passes the checks and is in the app for review.
 
