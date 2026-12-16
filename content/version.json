@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.70",
+  "app_version": "1.3.71",
   "playbook_version": "2026-12-16e",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
   "playbook_md5": "289ccd4ce38967d80e2c33a91f7e604b",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.71: while drawing, the line from your last point to the mouse is straight, so the preview no longer hooks or curls past your points.",
     "App 1.3.70: after you finish a shape the Tracer stays on that surface, so the next click starts another one; dragging the map while drawing never adds a point.",
     "App 1.3.69: while you draw Concrete, Tees and other sharp surfaces, the line is straight between clicks (it was curving until you finished).",
     "Playbook 2026-12-16e / app 1.3.68: an All creeks width slider in the Creek layer (match it by eye); Claude Code widens each creek to the real channel from lidar cross-sections when it finishes the file (10-minute time-box).",
