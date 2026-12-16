@@ -790,9 +790,17 @@
     ['Rough', 'Rough', 'only where it is mapped: Claude Code fills the rest'],
     ['Deep Rough', 'Deep Rough', 'woods and brush (Winter photo)']
   ];
+  // 1.3.51: the starting-shape buttons sit in step 2, above the layer list
+  function startShapesHtml() {
+    const dr = P().shapes.filter(function (x) { return x.draft; }).length;
+    return '<div class="tr-shapes0"><div class="row"><button type="button" class="btn small-btn" data-tr="osm" title="Free: the greens, tees, fairways, bunkers, water and paths volunteers mapped on OpenStreetMap">Pull map shapes</button>' +
+      (dr ? '<button type="button" class="btn small-btn" data-tr="nextDraft">Next draft (N)</button><button type="button" class="btn small-btn" data-tr="keepAll">Keep all ' + dr + '</button><button type="button" class="btn small-btn" data-tr="delDrafts">Delete all drafts</button>' : '') +
+      '</div><div class="row"><button type="button" class="btn small-btn' + (T.st.woodsReady ? ' primary' : '') + '" data-tr="woods" title="Claude Code drafts the woods and brush in Phase 2 (from OpenStreetMap where mapped, otherwise the lidar and a winter photo)">' + (T.st.woodsReady ? 'Bring in the woods draft (ready)' : 'Woods draft from Claude Code') + '</button></div><div class="row"><label class="btn small-btn">Import an SVG<input type="file" id="trImport" accept=".svg" hidden></label></div>' +
+      '<div class="small mute">Map shapes come in dashed: check, fix, then Keep. Shapes you drew are never changed by a pull.</div></div>';
+  }
   function layersHtml() {
     const fm = P().fm || {};
-    return '<div class="tr-layers"><div class="small soft">Trace by layer (top layer first, like Inkscape). Tick “Mapped” if Fairway Mapper already has that layer drawn: it comes in as drafts to check.</div>' + LAYERS.map(function (L) {
+    return startShapesHtml() + '<div class="tr-layers"><div class="small soft">Trace by layer (top layer first, like Inkscape). Tick “Mapped” if Fairway Mapper already has that layer drawn: it comes in as drafts to check.</div>' + LAYERS.map(function (L) {
       const all = P().shapes.filter(function (x) { return x.surface === L[0]; }), dr = all.filter(function (x) { return x.draft; }).length, kept = all.length - dr;
       const ok = kept > 0 && !dr, on = T.st.only === L[0];
       return '<div class="tr-lyr' + (ok ? ' ok' : '') + (on ? ' on' : '') + '">' +
@@ -1291,10 +1299,6 @@
         '<div class="row"><button type="button" class="btn small-btn primary" data-tr="sendFeat">' + (P().featSentAt ? 'Send my changes to Claude Code' : 'Start these now') + '</button></div>' +
         (P().featSentAt ? '' : '<div class="row"><button type="button" class="btn small-btn" data-tr="featAlready">I already sent these</button></div>') + '<div class="small mute">' + (P().featSentAt ? 'You changed or added features since you sent them.' : 'A helper agent starts preparing them in the background straight away (photos, measurements, a test build of each), while the rest of the build carries on. You don\'t have to wait for Phase 4.') + '</div>') : '') + '</section>';
     const dr = P().shapes.filter(function (x) { return x.draft; }).length;
-    h += '<section class="tr-card"><h3>Starting shapes</h3><div class="row"><button type="button" class="btn small-btn" data-tr="osm" title="Free: the greens, tees, fairways, bunkers, water and paths volunteers mapped on OpenStreetMap">Pull map shapes</button>' +
-      (dr ? '<button type="button" class="btn small-btn" data-tr="nextDraft">Next draft (N)</button><button type="button" class="btn small-btn" data-tr="keepAll">Keep all ' + dr + '</button><button type="button" class="btn small-btn" data-tr="delDrafts">Delete all drafts</button>' : '') +
-      '</div><div class="row"><button type="button" class="btn small-btn' + (T.st.woodsReady ? ' primary' : '') + '" data-tr="woods" title="Claude Code drafts the woods and brush in Phase 2 (from OpenStreetMap where mapped, otherwise the lidar and a winter photo)">' + (T.st.woodsReady ? 'Bring in the woods draft (ready)' : 'Woods draft from Claude Code') + '</button></div><div class="row"><label class="btn small-btn">Import an SVG<input type="file" id="trImport" accept=".svg" hidden></label></div>' +
-      '<div class="small mute">Map shapes come in dashed: check, fix, then Keep. Shapes you drew are never changed by a pull.</div></section>';
     const ch = T.st.checks;
     h += '<section class="tr-card"><div class="row between"><h3>Check (SVG Jobs rules)</h3><button type="button" class="btn small-btn" data-tr="check">Check</button></div>';
     if (ch) {

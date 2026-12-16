@@ -246,3 +246,7 @@ ol.howto{margin:0;padding-left:20px;color:var(--soft);line-height:1.7}
 .tr-lyrbtn i{width:12px;height:12px;border-radius:3px;display:inline-block}
 .tr-lyrbtn .small{flex-basis:100%;margin-left:16px;line-height:1.2}
 .tr-fm{white-space:nowrap;display:flex;align-items:center;gap:4px}
+
+.tr-steps li{flex-shrink:0}
+.tr-shapes0{margin-top:6px}
+.tr-shapes0 .row{flex-wrap:wrap;gap:6px;margin-bottom:4px}
