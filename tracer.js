@@ -551,7 +551,8 @@
       if (ins >= 0) { snapshot(); sh.pts.splice(ins, 0, m); if (sh.corners) sh.corners.splice(ins, 0, false); T.st.selPt = ins; T.drag = { kind: 'pt', i: ins, moved: false }; save(true); draw(); side(); status('Point added. Drag it into place; Delete removes it.'); return; }
     }
     const shEl = e.target.closest && e.target.closest('.tr-shape');
-    if (shEl) { const id = shEl.dataset.id; if (id === T.st.sel && sh) { snapshot(); T.drag = { kind: 'shape', from: m, orig: clone(sh.pts), moved: false }; } else { T.st.sel = id; T.st.selPt = -1; draw(); side(); } return; }
+    // 1.3.65: a whole shape only moves with Shift held; a plain drag inside it moves the map
+    if (shEl) { const id = shEl.dataset.id; if (id === T.st.sel && sh) { if (e.shiftKey) { snapshot(); T.drag = { kind: 'shape', from: m, orig: clone(sh.pts), moved: false }; } else { T.drag = { kind: 'pan', x: e.clientX, y: e.clientY, vb: T.st.vb.slice() }; } } else { T.st.sel = id; T.st.selPt = -1; draw(); side(); } return; }
     T.drag = { kind: 'pan', x: e.clientX, y: e.clientY, vb: T.st.vb.slice(), click: true };
   }
   function onMove(e) {
@@ -1389,7 +1390,7 @@
         (sh.kind === 'path' ? '<label class="small">Width <input type="number" id="trW" value="' + (sh.width || 2.5) + '" step="0.1" min="0.5" max="20" style="width:64px"> m</label>' : '<button type="button" class="btn small-btn" data-tr="corner" title="C">' + (T.st.selPt >= 0 && sh.corners && sh.corners[T.st.selPt] ? 'Smooth point' : 'Sharp point') + ' (C)</button>') +
         '</div><label class="small soft">Surface <select id="trSurfSel">' + SURF.map(function (x) { return '<option' + (x[0] === sh.surface ? ' selected' : '') + '>' + esc(x[0]) + '</option>'; }).join('') + '</select></label>' +
         ((P().holes || []).length && sh.kind !== 'path' ? '<label class="small soft">Hole <select id="trHoleSel"><option value="">' + (sh.hole ? 'auto (' + sh.hole + ')' : 'auto') + '</option>' + P().holes.map(function (h) { return '<option value="' + h.ref + '"' + (sh.holeSet && sh.hole === h.ref ? ' selected' : '') + '>Hole ' + h.ref + '</option>'; }).join('') + '<option value="P"' + (sh.holeSet && sh.hole === 'P' ? ' selected' : '') + '>Practice / range</option></select></label>' : '') +
-        '<div class="small mute">Drag a point to move it, drag the shape to move it all, double-click the edge to add a point, Del on a selected point removes it.</div></section>';
+        '<div class="small mute">Drag a point to move it. Click the edge to add a point. Delete removes a selected point. Hold Shift and drag to move the whole shape.</div></section>';
     }
     const feats = P().shapes.filter(isF);
     h += '<section class="tr-card"><h3>Hero features ' + (feats.length ? '<span class="mute">(' + feats.length + ')</span>' : '') + '</h3><div class="small mute">Mark every bridge, wall, building, waterfall and other built thing you want made well, with photos. Claude Code uses them for the hero builds. They don\'t go into the SVG Jobs file.</div>' +
