@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.72",
+  "app_version": "1.3.73",
   "playbook_version": "2026-12-16e",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
   "playbook_md5": "289ccd4ce38967d80e2c33a91f7e604b",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.73: the Concrete layer has path and slab buttons: a cart path is a smooth line (BSpline when chosen), a slab (car park, drive, pad) keeps sharp corners.",
     "App 1.3.72: a Curves choice in the toolbar: through points (as before) or BSpline, like Inkscape's BSpline tool (smooth, pulled towards your points, never bulging past them). Corners stay sharp, and the saved SVG matches what you see.",
     "App 1.3.71: while drawing, the line from your last point to the mouse is straight, so the preview no longer hooks or curls past your points.",
     "App 1.3.70: after you finish a shape the Tracer stays on that surface, so the next click starts another one; dragging the map while drawing never adds a point.",

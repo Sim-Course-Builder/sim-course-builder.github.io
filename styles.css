@@ -273,3 +273,5 @@ ol.howto{margin:0;padding-left:20px;color:var(--soft);line-height:1.7}
 .tr-help summary{cursor:pointer;font-weight:700;color:var(--green2)}
 .tr-help ol{padding-left:18px;margin:6px 0;display:flex;flex-direction:column;gap:4px}
 .tr-help .small{line-height:1.35;margin-top:4px}
+.tr-lyrkind{all:unset;cursor:pointer;font-size:11px;padding:1px 6px;border:1px solid var(--line2);border-radius:6px;color:var(--soft);margin-left:3px}
+.tr-lyrkind:hover{color:var(--ink)}
