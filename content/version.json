@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.104",
-  "playbook_version": "2026-12-16n",
+  "app_version": "1.3.105",
+  "playbook_version": "2026-12-17a",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
-  "playbook_md5": "4af0b971db728bc283241f25b6c87c41",
+  "playbook_md5": "03f65ad94704b8aca3956d3073f4ec36",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.105, playbook 2026-12-17a: an earlier question Claude Code moved past stays on the dashboard (Earlier question you didn't get to) so you can still answer it there. Answers reach Claude Code within about 2 seconds: it waits with a background inbox watch instead of asking in its own chat window.",
     "App 1.3.104, playbook 2026-12-16n: Phase 4 steps 2 and 3 are yours too: import the terrain and conform the meshes in Blender (a few clicks), and look over the line-up. Claude Code gives the clicks and checks the result.",
     "App 1.3.103, playbook 2026-12-16m: Phase 4 step 1 is yours: export the Unity terrain (a few clicks, faster than Claude Code's script); Claude Code gives the exact clicks and checks the files and the returned .blend.",
     "App 1.3.102: the dashboard shows Claude Code's work live. Under the working step you see the last five things it did (BUILD_STATUS.json activity), refreshed every 10 seconds. Claude Code is told to put everything it says in chat on the dashboard too, and to update at least every 2 minutes.",

@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 10000;   // 1.3.102: the dashboard follows Claude Code's work closely
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.3.104'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.3.105'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 10;
@@ -551,6 +551,9 @@
       w = { title: 'Claude Code needs you', detail: latest, fromOutbox: true, picsHint: /picture|View pictures/i.test(latest) };
     }
     S.shownWait = w;
+    // 1.3.105: keep every question Claude Code asked, so one replaced by a newer question can still be answered here
+    if (w && !w.fromOutbox && w.where !== 'claude' && !w.approval) qhistAdd(w);
+    h += earlierQuestionsHtml(w);
     if (w && w.where === 'claude') {
       h += '<section class="banner" aria-label="Claude Code needs you in its window"><div class="msg"><div class="kicker">Go to Claude Code\'s window</div><div class="title">' + esc(w.title || 'Claude Code needs you in its own window') + '</div>' +
         (w.detail ? '<div class="soft" style="white-space:pre-wrap">' + esc(w.detail) + '</div>' : '') +
@@ -747,7 +750,35 @@
     } catch (e) { /* not fatal */ }
   }
   // remember an answered banner (survives a reload) so it collapses to a small green line
+  function qhistKey() { return 'qhist_' + ((S.current && S.current.id) || '-'); }
+  function qhistAdd(w) {
+    const sig = waitSig(w), list = ls.get(qhistKey(), []);
+    if (list.some(function (q) { return q.sig === sig; })) return;
+    list.push({ sig: sig, title: w.title || 'Claude Code has a question', detail: String(w.detail || '').slice(0, 600), options: waitOptions(w).map(function (o) { return o.label; }), at: Date.now() });
+    ls.set(qhistKey(), list.slice(-12));
+  }
+  function qhistMark(sig, how) { const list = ls.get(qhistKey(), []); list.forEach(function (q) { if (q.sig === sig) q.done = how; }); ls.set(qhistKey(), list); }
+  function earlierQuestionsHtml(cur) {
+    const curSig = cur ? waitSig(cur) : null, day = 3 * 3600 * 1000;
+    const list = ls.get(qhistKey(), []).filter(function (q) { return q.sig !== curSig && !q.done && Date.now() - q.at < day; });
+    if (!list.length) return '';
+    return '<section class="panel" aria-label="Earlier questions" style="border-color:var(--gold)"><h2 style="margin:0 0 6px">Earlier question' + (list.length > 1 ? 's' : '') + ' you didn\'t get to</h2><p class="small soft" style="margin:0 0 8px">Claude Code moved on to a newer question before you answered ' + (list.length > 1 ? 'these' : 'this one') + '. You can still answer here.</p>' +
+      list.map(function (q) { const i = esc(q.sig);
+        return '<div class="card" style="margin:8px 0;padding:10px"><div><b>' + esc(q.title) + '</b> <span class="small mute">' + new Date(q.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '</span></div>' + (q.detail ? '<div class="small soft" style="white-space:pre-wrap;margin:4px 0">' + esc(q.detail) + '</div>' : '') +
+          '<div class="row" style="flex-wrap:wrap;gap:6px">' + (q.options || []).map(function (o) { return '<button type="button" class="btn sm" data-act="answerEarlier" data-q="' + i + '" data-v="' + esc(o) + '">' + esc(o) + '</button>'; }).join('') + '</div>' +
+          '<div class="row" style="gap:6px;margin-top:6px"><textarea rows="1" data-earlier-text="' + i + '" placeholder="Or type your answer" style="flex:1;min-height:34px"></textarea><button type="button" class="btn sm primary" data-act="answerEarlier" data-q="' + i + '">Send</button><button type="button" class="btn sm" data-act="dropEarlier" data-q="' + i + '">Doesn\'t matter now</button></div></div>'; }).join('') + '</section>';
+  }
+  async function answerEarlier(sig, text) {
+    const q = ls.get(qhistKey(), []).find(function (x) { return x.sig === sig; }); if (!q || !text) return;
+    try {
+      const n = await writeInbox('ANSWER TO AN EARLIER QUESTION - ' + q.title, 'From my dashboard, answering your EARLIER question "' + q.title + '" (a newer question replaced it before I got to it):\n' + text + '\nUse this answer if it still matters, and say in BUILD_STATUS activity what you did with it. Your newer question is still open unless I answer it too.');
+      qhistMark(sig, 'answered');
+      toast(S.current.demo ? 'Sample: nothing was sent.' : 'Answer sent to Claude Code (inbox item ' + n + ').');
+    } catch (e) { toast('Could not write to the inbox: ' + e.message); }
+    render();
+  }
   function setAnswered(w, text) {
+    try { qhistMark(waitSig(w), 'answered'); } catch (e) {}
     S.answered = waitSig(w); S.answeredText = text;
     try { ls.set('answered_' + ((S.current && S.current.id) || '-'), { sig: S.answered, text: text }); } catch (e) {}
   }
@@ -1883,6 +1914,8 @@
 
   // ---------------- events ----------------
   const actions = {
+    answerEarlier: function (el) { const sig = el.dataset.q; let t = el.dataset.v; if (!t) { const inp = Array.from(document.querySelectorAll('[data-earlier-text]')).find(function (x) { return x.dataset.earlierText === sig; }); t = inp ? inp.value.trim() : ''; } if (!t) { toast('Pick an answer or type one.'); return; } answerEarlier(sig, t); },
+    dropEarlier: function (el) { qhistMark(el.dataset.q, 'dropped'); render(); },
     demoOn: function () {
       S.realCurrent = S.current;
       S.current = { id: 'demo', name: 'Sample Golf Club', folderPath: 'C:\\OPCD Projects\\Sample Golf Club', demo: true };

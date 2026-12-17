@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-16n** · Dec 16, 2026
+**Version 2026-12-17a** · Dec 17, 2026
 
 > **Read this first**
 >
@@ -266,7 +266,7 @@ CLAUDE.md in your project folder points Claude Code to the core rules every sess
    - **Reviews:** a step ready for the user is set to `review` with its review sheets listed on the step, and `waiting` gets the phase and step. The app shows View pictures, Approve and Ask for changes. Before that, a fresh review agent checks the result (rule 8).
    - When the user must come to your window (a permission pop-up, a password, a purchase), set `waiting.where` to `"claude"`; the app tells them where to go.
    - Keep `updated` fresh during long jobs (at least every 20 minutes). If the state stays "working" with no update for 20 minutes, the app shows the user this wake line: "Read HELPER_INBOX.md and the end of HELPER_OUTBOX.md now and carry on; keep your wait loop running and keep BUILD_STATUS.json up to date."
-   - Read the inbox after every task and every few seconds while waiting. Re-read the whole item, and anything appended under it, before each batch and before writing.
+   - Read the inbox after every task. While waiting, ask only in the app (never in your own chat window, where a question blocks you) and run the background inbox watch from BUILD_STATUS_FORMAT.md, which wakes you within 2 seconds of the builder's answer. Re-read the whole item, and anything appended under it, before each batch and before writing.
    - Also write every result, question and review image path to `HELPER_OUTBOX.md`, say which playbook step you're on in every entry, and on long runs write a one-line progress note at least every 20 minutes.
    - Every question carries a recommended answer and a one-line reason ("Recommend: X, because ..."), asked through the app (rule 36).
    - A `DASHBOARD:` item (or an item from the user's helper chat, if they chose one) counts as the user's OK for any Blender, Inkscape and file work (builds, removals, new paths and so on). Each piece still goes through a copy, the checks, a review agent, a backup, a line in HANDOFF.md and a ROLLBACK.md row. Keep every backup.
@@ -2218,6 +2218,10 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - What not to flag: the editor's lighting or sky (judge those in GSPro), distant low detail, and a blocked camera (report it once as "camera blocked").
 
 ## What changed in this version
+
+**2026-12-17a**
+- Answers from the app reach Claude Code within 2 seconds: Claude Code never asks in its own chat window (a question there blocks it) and waits with a background inbox watch that ends the moment the app writes an answer.
+- One question at a time: Claude Code doesn't replace an unanswered question with a new one. The app keeps earlier questions you can still answer.
 
 **2026-12-16n**
 - Phase 4 steps 2 and 3 are the builder's too: import the terrain OBJ, conform the meshes and add the outer mesh in Blender (a few clicks), and look over the line-up. Claude Code gives the exact clicks and checks the result by script.
