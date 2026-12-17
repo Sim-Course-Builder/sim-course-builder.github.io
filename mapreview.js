@@ -105,6 +105,33 @@
     M.loading = false;
   }
 
+  function ringsOfD(d) {
+    const tok = String(d).match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) || [];
+    const rings = []; let ring = null, i = 0, cmd = '', x = 0, y = 0, sx = 0, sy = 0;
+    const num = function () { return parseFloat(tok[i++]); }, add = function () { if (!ring) { ring = []; rings.push(ring); } ring.push([x, y]); };
+    while (i < tok.length) {
+      if (/[a-zA-Z]/.test(tok[i])) cmd = tok[i++];
+      const rel = cmd === cmd.toLowerCase(), C = cmd.toUpperCase(), ox = rel ? x : 0, oy = rel ? y : 0;
+      if (C === 'Z') { x = sx; y = sy; ring = null; continue; }
+      if (i >= tok.length || /[a-zA-Z]/.test(tok[i])) { i++; continue; }
+      if (C === 'M') { x = ox + num(); y = oy + num(); sx = x; sy = y; ring = null; add(); cmd = rel ? 'l' : 'L'; }
+      else if (C === 'L' || C === 'T') { x = ox + num(); y = oy + num(); add(); }
+      else if (C === 'H') { x = ox + num(); add(); } else if (C === 'V') { y = oy + num(); add(); }
+      else if (C === 'C') { num(); num(); num(); num(); x = ox + num(); y = oy + num(); add(); }
+      else if (C === 'S' || C === 'Q') { num(); num(); x = ox + num(); y = oy + num(); add(); }
+      else if (C === 'A') { num(); num(); num(); num(); num(); x = ox + num(); y = oy + num(); add(); }
+      else i++;
+    }
+    return rings.filter(function (r) { return r.length >= 3; });
+  }
+  function piecesOf(d) {   // rings inside an even number of others (even-odd) are separate pieces; holes don't count
+    const rs = ringsOfD(d); if (rs.length < 2) return rs.length;
+    const inside = function (p, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { if (((poly[i][1] > p[1]) !== (poly[j][1] > p[1])) && (p[0] < (poly[j][0] - poly[i][0]) * (p[1] - poly[i][1]) / (poly[j][1] - poly[i][1]) + poly[i][0])) c = !c; } return c; };
+    const bb = rs.map(function (r) { let a = [1e18, 1e18, -1e18, -1e18]; r.forEach(function (q) { a[0] = Math.min(a[0], q[0]); a[1] = Math.min(a[1], q[1]); a[2] = Math.max(a[2], q[0]); a[3] = Math.max(a[3], q[1]); }); return a; });
+    let n = 0;
+    rs.forEach(function (r, k) { const q = r[0]; let depth = 0; rs.forEach(function (o, j) { if (j !== k && q[0] >= bb[j][0] && q[0] <= bb[j][2] && q[1] >= bb[j][1] && q[1] <= bb[j][3] && inside(q, o)) depth++; }); if (depth % 2 === 0) n++; });
+    return n;
+  }
   async function buildSvg(text, cDir) {
     const api = M.api;
     const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
@@ -169,6 +196,9 @@
       list = pool.map(function (el) { return { el: el, id: el.id, layer: layerName(layerOf(el)), status: 'draft' }; });
     }
     M.items = list;
+    // 1.3.101: SVG Jobs stops a path that holds several separate pieces (holes are fine). Count each path's pieces.
+    M.multi = [];
+    list.forEach(function (it) { try { const n = piecesOf(it.el.getAttribute('d') || ''); if (n > 1) M.multi.push({ id: it.id, layer: it.layer, n: n }); } catch (e) {} });
     M.byEl = new Map();
     list.forEach(function (it, i) { it.i = i; M.byEl.set(it.el, it); });
     all.forEach(function (el) { if (!M.byEl.has(el)) el.classList.add('mr-ctx'); });
@@ -255,11 +285,13 @@
       // 1.3.89: the Reviewer for a finished file: approve it, or go to the Tracer to fix anything (it opens there with the file loaded)
       // 1.3.95: fixes go to Claude Code from here (the Tracer can't load a finished file reliably yet)
       const notes = M.items.filter(function (x) { const d = decOf(x); return d && (d.note || '').trim(); }).length;
+      const appH = (M.multi && M.multi.length) ? '<section class="mr-card"><h2>The app\'s check</h2>' + M.multi.slice(0, 8).map(function (m) { return '<div class="small" style="margin:4px 0">✗ <b>' + esc(m.id) + '</b> (' + esc(m.layer) + ') is one path made of ' + m.n + ' separate pieces: SVG Jobs stops the job. Each piece must be its own path.</div>'; }).join('') + (M.multi.length > 8 ? '<div class="small mute">and ' + (M.multi.length - 8) + ' more</div>' : '') + '<div class="row"><button type="button" class="btn primary" data-mr="multiFix">Fix all: one path per piece</button></div></section>'
+        : '<section class="mr-card"><h2>The app\'s check</h2><div class="small">✓ Every path is one piece (holes are fine).</div></section>';
       const gate = M.gate && Array.isArray(M.gate.checks) ? M.gate.checks : null, bad = gate ? gate.filter(function (g) { return !g.ok; }) : [];
       const gateH = '<section class="mr-card"><h2>Claude Code\'s checks</h2>' + (!gate ? '<p class="small" style="color:var(--gold)">Claude Code hasn\'t posted its checks for this file yet (map_review/FINISH_CHECK.json). Wait for them before you approve.</p>'
         : gate.map(function (g, gi) { return '<div class="row between small" style="margin:4px 0"><span>' + (g.ok ? '✓ ' : '✗ ') + esc(g.name || 'Check') + (g.ok ? '' : ': ' + esc(g.text || ((g.items || []).length + ' to fix'))) + '</span>' + (g.ok ? '' : '<span class="row" style="gap:4px">' + ((g.items || []).length ? '<button type="button" class="btn small-btn" data-mr="gateGo" data-g="' + gi + '">Show</button>' : '') + '<button type="button" class="btn small-btn primary" data-mr="gateFix" data-g="' + gi + '">Fix all</button></span>') + '</div>'; }).join('') +
           (bad.length > 1 ? '<div class="row"><button type="button" class="btn primary" data-mr="gateFixAll">Fix all ' + bad.length + ' problems</button></div>' : '')) + '</section>';
-      let h2 = gateH + '<section class="mr-card"><h2>Review the finished file</h2><p class="small soft">This is Claude Code\'s finished file, shown as it is. Look it over against the aerial (<b>O</b> outlines only, <b>A</b> whole course; drag to move, scroll to zoom).</p>' +
+      let h2 = appH + gateH + '<section class="mr-card"><h2>Review the finished file</h2><p class="small soft">This is Claude Code\'s finished file, shown as it is. Look it over against the aerial (<b>O</b> outlines only, <b>A</b> whole course; drag to move, scroll to zoom).</p>' +
         (notes ? '<div class="row"><button type="button" class="btn primary" data-mr="approve">Send ' + notes + ' fix' + (notes > 1 ? 'es' : '') + ' to Claude Code</button></div><p class="small mute">Claude Code fixes only these spots, then shows you the file again.</p>'
           : '<div class="row"><button type="button" class="btn primary" data-mr="approve">Looks good: approve</button></div><p class="small mute">Something wrong? Click the shape and write what to fix.</p>') + '</section>';
       if (it) { const d = decOf(it) || {}; h2 += '<section class="mr-card mr-selcard"><div class="row between"><b>' + esc(it.layer) + (it.hole ? ' · hole ' + esc(it.hole) : '') + '</b><span class="mute small">' + esc(it.id) + '</span></div>' +
@@ -433,7 +465,8 @@
     else if (a === 'dec') decide(b.dataset.d);
     else if (a === 'clear' && M.sel) { const it = M.sel; delete M.dec[it.id]; M.api.ls.set(key(), M.dec); styleOne(it); drawSide(); }
     else if (a === 'noteDone') { M.sel = null; restyle(); drawSide(); }
-    else if (a === 'approve') { approveFile(); }
+    else if (a === 'approve') { if (M.multi && M.multi.length && !confirm(M.multi.length + ' path(s) hold several separate pieces, and SVG Jobs will stop the job. Approve anyway?')) return; approveFile(); }
+    else if (a === 'multiFix') { M.api.writeInbox('FIX ALL FROM THE REVIEWER', 'From the Reviewer in the app (' + M.svgRel + '): SVG Jobs stops any path that holds several separate pieces. Split every one of these into one <path> per piece (holes stay with their piece), by script, on a backed-up copy, keeping layer, colour and hole numbers. Change nothing else:\n' + M.multi.map(function (m) { return '- ' + m.id + ' (' + m.layer + '): ' + m.n + ' pieces'; }).join('\n') + '\nCheck EVERY path in the file the same way, not only these. Then remake _nosat from it, run the finish gate again and show me the file in the Reviewer.').then(function (k) { M.api.toast('Sent to Claude Code (inbox item ' + k + ').'); }).catch(function (e) { M.api.toast('Could not send: ' + e.message); }); }
     else if (a === 'gateGo') { const g = M.gate.checks[+b.dataset.g], ids = (g.items || []).map(function (x) { return x.id || x; }); M.gi = ((M.gi || 0) + 1) % Math.max(1, ids.length); const it = M.items.find(function (x) { return x.id === ids[M.gi]; }) || M.items.find(function (x) { return ids.indexOf(x.id) >= 0; }); if (it) { select(it, true); drawSide(); } else M.api.toast('Those shapes are not in this file.'); }
     else if (a === 'gateFix' || a === 'gateFixAll') { gateFix(a === 'gateFix' ? [M.gate.checks[+b.dataset.g]] : M.gate.checks.filter(function (g) { return !g.ok; })); }
     else if (a === 'toTracer') { if (M.api.goTrace) M.api.goTrace(M.sel ? M.sel.id : null); }

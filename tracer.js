@@ -980,6 +980,7 @@
   function dSeg(q, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy; let t = L ? ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy); }
   function samplesIn(poly, n) { const b = bbox(poly), out = [], st = Math.max(0.5, Math.sqrt(b.w * b.h / (n || 60))); for (let x = b.x + st / 2; x < b.x + b.w; x += st) for (let y = b.y + st / 2; y < b.y + b.h; y += st) if (inside([x, y], poly)) out.push([x, y]); return out.length ? out : [pcen(poly)]; }
   function reviewChecks(shapes, out) {
+    const seenM = {}; shapes.forEach(function (x) { if (x.srcMulti && !seenM[x.srcMulti.src]) { seenM[x.srcMulti.src] = 1; out.push({ k: 'multi', lv: 'error', text: 'In Claude Code\'s file, ' + x.srcMulti.src + ' (' + x.surface + ') is one path made of ' + x.srcMulti.n + ' separate pieces: SVG Jobs stops the job. Each piece must be its own path.', id: x.id, src: x.srcMulti.src, n: x.srcMulti.n }); } });
     const mine = P().myTracing, rv = shapes.filter(function (x) { return x.kind !== 'path'; });
     const thin = function (p, k) { if (p.length <= k) return p; const st = p.length / k, o = []; for (let i = 0; i < p.length; i += st) o.push(p[Math.floor(i)]); return o; };
     const polys = {}; rv.forEach(function (x) { polys[x.id] = thin(x.pts, 200); });
@@ -1265,6 +1266,7 @@
     pathGap: ['cart path stops just short of another path (often at a bridge): Join all closes it', 'cart paths stop just short of other paths (often at bridges): Join all closes them'],
     noDeep: ['no woods or brush marked as Deep Rough: outline them (7), the Winter photo shows them best', 'no woods or brush marked'],
     noPark: ['no car park or drive drawn: Pull map shapes adds them, or draw them in Concrete', 'no car park or drive drawn'],
+    multi: ['path in Claude Code\'s file holds several separate pieces (SVG Jobs stops the job)', 'paths in Claude Code\'s file hold several separate pieces (SVG Jobs stops the job)'],
     neck: ['thin spot (under 0.35 m where it shows): SVG Jobs rejects it, widen it or trim it off', 'thin spots (under 0.35 m where they show): SVG Jobs rejects them, widen or trim each one'],
     spike: ['sharp spike on a smooth shape: round it off', 'sharp spikes on smooth shapes: round each one off'],
     revCreek: ['creek went onto the Concrete layer in Claude Code\'s file', 'creeks went onto the Concrete layer in Claude Code\'s file'],
@@ -1273,7 +1275,7 @@
     revChanged: ['of your shapes was changed or is missing in Claude Code\'s file', 'of your shapes were changed or are missing in Claude Code\'s file'],
     tee: ['tee box slopes on the lidar: real tee pads are flat, so it may be off the pad', 'tee boxes slope on the lidar: real tee pads are flat, so they may be off the pad']
   };
-  const GORDER = ['neck', 'spike', 'revCreek', 'revDeep', 'revChanged', 'revOut', 'outside', 'cross', 'few', 'tiny', 'bunkerGreen', 'tee', 'bunkerTee', 'teeHole', 'noHole', 'pathGap', 'noDeep', 'noPark', 'edge', 'draft', 'same'];
+  const GORDER = ['multi', 'neck', 'spike', 'revCreek', 'revDeep', 'revChanged', 'revOut', 'outside', 'cross', 'few', 'tiny', 'bunkerGreen', 'tee', 'bunkerTee', 'teeHole', 'noHole', 'pathGap', 'noDeep', 'noPark', 'edge', 'draft', 'same'];
   function groups() {
     const g = {};
     (T.st.checks || []).forEach(function (c) { const k = c.k || 'other'; (g[k] = g[k] || { key: k, lv: c.lv, items: [] }).items.push(c); if (c.lv === 'error') g[k].lv = 'error'; });
@@ -1290,7 +1292,7 @@
   }
 
   // 1.3.6: one-click fixes in the browser, so simple check items never go to Claude Code
-  const FIX_LABEL = { neck: 'Claude Code: fix all', spike: 'Claude Code: fix all', revDeep: 'Use my deep rough', revChanged: 'Put mine back', revOut: 'Trim all', revCreek: 'Delete all', pathGap: 'Join all', cross: 'Fix all', tee: 'Accept all', edge: 'Fix all', outside: 'Fix all', tiny: 'Delete all', few: 'Delete all', bunkerGreen: 'Fix all', bunkerTee: 'Fix all', draft: 'Keep all' };
+  const FIX_LABEL = { multi: 'Claude Code: fix all', neck: 'Claude Code: fix all', spike: 'Claude Code: fix all', revDeep: 'Use my deep rough', revChanged: 'Put mine back', revOut: 'Trim all', revCreek: 'Delete all', pathGap: 'Join all', cross: 'Fix all', tee: 'Accept all', edge: 'Fix all', outside: 'Fix all', tiny: 'Delete all', few: 'Delete all', bunkerGreen: 'Fix all', bunkerTee: 'Fix all', draft: 'Keep all' };
   function nearestOn(p, poly) {
     let best = null, bd = Infinity;
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -1362,6 +1364,11 @@
     const S0 = sq(); let n = 0;
     snapshot();
     // 1.3.100: thin spots and spikes: Claude Code fixes them all by script (shrink-and-grow by 0.18 m, round spikes), on its own file
+    if (key === 'multi') {
+      const body = 'From the Tracer\'s Check on your finished file ' + (P().reviewFile || '') + ': SVG Jobs stops any path that holds several separate pieces. Split each of these into one <path> per piece (holes stay with their piece), by script, on a backed-up copy, keeping layer, colour and hole numbers: ' + gr.items.map(function (c) { return c.src + ' (' + c.n + ' pieces)'; }).join(', ') + '. Check EVERY path the same way, change nothing else, remake _nosat, run the finish gate again and show me the file in the Reviewer.';
+      if (T.api && T.api.writeInbox && T.api.S.current && !T.api.S.current.demo) T.api.writeInbox('FIX ALL FROM THE TRACER CHECK', body).then(function (k) { toast('Sent to Claude Code (inbox item ' + k + ').'); }); else toast('Open your course on the Start page first.');
+      return;
+    }
     if (key === 'neck' || key === 'spike') {
       const items = gr.items.map(function (c) { const sh = P().shapes.find(function (x) { return x.id === c.id; }); return (sh ? sh.surface : '?') + ' ' + c.id + (sh && sh.hole ? ' (hole ' + sh.hole + ')' : ''); });
       const body = 'From the Tracer\'s Check: ' + gr.items.length + ' ' + (key === 'neck' ? 'thin spots (under 0.35 m where they show, after the shapes above are cut away)' : 'sharp spikes on smooth shapes') + ' in ' + (P().reviewFile ? 'your finished file ' + P().reviewFile : 'my tracing') + '. Fix all of them by script' + (key === 'neck' ? ' (shrink and grow each visible part by 0.18 m; where a band has to run thinner, end it or split it there)' : ' (round each spike off, keep the rest of the edge)') + ', on a backed-up copy of ' + (P().reviewFile ? 'your file' : 'the course SVG') + '. Change nothing else. Shapes: ' + items.slice(0, 60).join(', ') + (items.length > 60 ? ', …' : '') + '. Then run the neck check again on the written file (it must find none) and show me the file in the Reviewer.';
@@ -1600,6 +1607,7 @@
       const contains = function (o, me) { const q = me.r[0]; return o !== me && o.a > me.a && q[0] >= o.b.x && q[0] <= o.b.x + o.b.w && q[1] >= o.b.y && q[1] <= o.b.y + o.b.h && inside(q, o.r); };
       info.forEach(function (me) { me.depth = strokeW ? 0 : info.filter(function (o) { return contains(o, me); }).length; });
       const isHole = function (k) { return !strokeW && info[k].depth % 2 === 1; };
+      const nPieces = info.filter(function (me, k) { return !isHole(k); }).length, srcId = e.id || ('path ' + (ei + 1));
       const holesOf = {};
       if (!strokeW) info.forEach(function (me, k) { if (!isHole(k)) return; let best = -1; info.forEach(function (o, j) { if (j === k || isHole(j) || o.depth !== me.depth - 1 || !contains(o, me)) return; if (best < 0 || o.a < info[best].a) best = j; }); if (best >= 0) (holesOf[best] = holesOf[best] || []).push(simplify(me.r.concat([me.r[0]]), review ? 0.01 : 0.15).slice(0, -1)); });
       good.forEach(function (raw, ri) {
@@ -1609,6 +1617,7 @@
         if (pts.length < 3 || area(pts) < 0.5) return;
         const sh = { id: ri === 0 && id0 ? id0 : uid(), surface: name, kind: 'area', pts: pts, corners: pts.map(function () { return review ? true : sharp; }), src: 'imported ' + file.name };   // a finished file's points are dense: kept straight between them so the shape looks exactly like the file
         if (holesOf[ri]) sh.holes = holesOf[ri].filter(function (h) { return h.length >= 3; });
+        if (review && nPieces > 1) sh.srcMulti = { src: srcId, n: nPieces };   // 1.3.101: SVG Jobs stops a path with several pieces
         shapes.push(sh);
       });
       })(els[ei]);

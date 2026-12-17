@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-16k** · Dec 16, 2026
+**Version 2026-12-16l** · Dec 16, 2026
 
 > **Read this first**
 >
@@ -689,6 +689,7 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
     **Before every SVG Jobs upload, Claude also checks these.** They cost another builder four rejected submissions and one hole that silently lost its green, tees and bunker:
     - **Narrow necks:** a blended shape is rejected if the part left visible, after the shapes above it are cut away, pinches below about 0.24 m. Check shapes that pinch themselves too. **How to check it (by script, every shape, on the exact `_nosat` file you'll upload):** convert each path to a polygon in metres (flattening curves finely, about 0.05 m), subtract every shape drawn above it, then shrink the visible part inward by 0.15 m (half of 0.3 m, a safety margin over 0.24) and grow it back by 0.15 m: if the piece splits into more parts, loses a part, or a part disappears, there's a neck; report where (hole, layer, shape id, the spot in metres and on a marked-up picture). Test the shapes Claude generated too (rough, deep rough, gap fill, roads, paths, pads): they're where necks usually come from. Before trusting the check, prove it works: it must flag a test shape with a 0.2 m neck and pass one with a 0.4 m neck, and after any SVG Jobs rejection it must flag every shape in that report.
     - **Don't make necks in the first place:** when Claude builds or edits shapes by script, keep every part at least 0.3 m wide after the shapes above are cut away: clean each generated shape with a 0.15 m shrink-and-grow (opening) before saving, merge pieces of the same layer that touch or nearly touch, and where a band has to run thinner than 0.3 m (between two shapes, at a path crossing), end it or split it there instead of leaving a sliver. A thin, winding lake or stream is drawn as a Creek.
+    - **One piece per path:** SVG Jobs stops the job when one <path> holds several separate pieces (a hole inside a piece is fine). Write one <path> per piece for every layer, including the rough, semi-rough and deep rough a script builds (Inkscape: Path > Split Path). Check every path before upload: count its pieces (rings inside an even number of other rings).
     - **No overlapping shapes of the same surface:** SVG Jobs can't cut two shapes of the same surface that overlap (for example a Concrete cart path network over a Concrete plaza, pad or road). Before upload, find every pair of same-colour shapes that overlap or touch, on any layer, and union them into one shape (holes are fine: SVG Jobs accepts donuts), keeping the result on the layer that sits highest. Scripts that build paths, roads, pads and plazas must union them as they go, never leave separate overlapping Concrete pieces.
     - **Ask OPCD for the full list:** the builder can ask on OPCD's Discord (SVG Jobs support) for the full list of checks SVG Jobs runs; when they share it, add every item to the pre-upload check instead of finding them one rejection at a time.
     - **Safety margin:** build and check to 0.35 m, not SVG Jobs' 0.24 m (shrink and grow by 0.18 m in the neck check; keep script-built parts at least 0.35 m wide), and flatten curves finely (about 0.02 m) so a pinch can't hide between points. A close call is fixed before upload, never sent.
@@ -2217,6 +2218,9 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - What not to flag: the editor's lighting or sky (judge those in GSPro), distant low detail, and a blocked camera (report it once as "camera blocked").
 
 ## What changed in this version
+
+**2026-12-16l**
+- One piece per path: SVG Jobs stopped the Gus Wortham upload because semi_rough was one path made of 23 separate pieces. Every <path> must be one piece (holes are fine); the finish gate checks it, and the app's Reviewer and Tracer flag it with a Fix all.
 
 **2026-12-16k**
 - The finish gate is a script of about 5 minutes. When the Tracer's Check passed, Claude Code doesn't re-check the builder's shapes: it checks only what it added (rough, collars, joins, layer order, the written file). No long hand checks of the SVG.
