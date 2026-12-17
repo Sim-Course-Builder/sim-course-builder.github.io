@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.101",
+  "app_version": "1.3.102",
   "playbook_version": "2026-12-16l",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
   "playbook_md5": "1ff3f69b75deefddedd6cfaaae82f725",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.102: the dashboard shows Claude Code's work live. Under the working step you see the last five things it did (BUILD_STATUS.json activity), refreshed every 10 seconds. Claude Code is told to put everything it says in chat on the dashboard too, and to update at least every 2 minutes.",
     "App 1.3.101, playbook 2026-12-16l: the Reviewer and the Tracer's Check catch a path made of several separate pieces (SVG Jobs stops the job for it: semi_rough had 23), with Fix all: one path per piece. The finish gate checks it too.",
     "App 1.3.100: the Tracer's Check now runs the SVG Jobs thin-spot check from the playbook (each shape's visible part, after the shapes on top are cut away, must be 0.35 m wide everywhere) and a sharp-spike check, with Claude Code: fix all. Claude Code's finished file loads in the Tracer with its exact shapes (no simplifying) and keeps small pieces such as fairway bits inside holes.",
     "App 1.3.99: when you send Claude Code's finished file back from the Tracer, Claude Code keeps its own file and applies only the shapes you changed, added or deleted (by id). The Tracer's simplified copy is never used as the file, so it can't add thin spots or sharp corners.",

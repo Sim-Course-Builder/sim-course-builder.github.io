@@ -5,9 +5,9 @@
   const esc = CB.esc;
   const $ = function (sel) { return document.querySelector(sel); };
   const PHASE_COUNT = 13;
-  const POLL_MS = 30000;
+  const POLL_MS = 10000;   // 1.3.102: the dashboard follows Claude Code's work closely
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.3.101'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.3.102'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 10;
@@ -453,7 +453,7 @@
     if (!c) return '<section class="panel"><h2>No course yet</h2><p class="soft" style="margin:0">Set up your course on the Start page first. Want to see what the dashboard looks like during a build?</p><div class="row"><button type="button" class="btn primary" data-act="go" data-to="start">Go to Start</button><button type="button" class="btn" data-act="demoOn">See a sample dashboard</button></div></section>';
     let h = '';
     if (c.demo) h += '<div class="banner info"><div class="msg"><div class="kicker">Sample</div><div class="title">This is a sample build so you can see the dashboard. Buttons don\'t send anything.</div>' +
-      '<div class="row small"><span class="soft">Try other moments:</span><button type="button" class="btn" data-act="demoState" data-s="review">A review</button><button type="button" class="btn" data-act="demoState" data-s="question">A question</button><button type="button" class="btn" data-act="demoState" data-s="approval">An approval</button><button type="button" class="btn" data-act="demoState" data-s="claude">A pop-up in Claude Code</button><button type="button" class="btn" data-act="demoState" data-s="stopped">Claude Code stopped</button></div></div>' +
+      '<div class="row small"><span class="soft">Try other moments:</span><button type="button" class="btn" data-act="demoState" data-s="working">Claude Code working</button><button type="button" class="btn" data-act="demoState" data-s="review">A review</button><button type="button" class="btn" data-act="demoState" data-s="question">A question</button><button type="button" class="btn" data-act="demoState" data-s="approval">An approval</button><button type="button" class="btn" data-act="demoState" data-s="claude">A pop-up in Claude Code</button><button type="button" class="btn" data-act="demoState" data-s="stopped">Claude Code stopped</button></div></div>' +
       '<button type="button" class="btn" data-act="demoOff">Close the sample</button></div>';
     const st = S.status;
     const paused = !!(st && st.state === 'paused');
@@ -939,6 +939,8 @@
         '<div class="body"><div class="txt">' + esc(s.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(s.who) + '">' + esc(s.who) + '</span>' + howtoLink(s, pk) + aboutLink(s, key) +
         (!mine && !isVoid ? '<button type="button" class="linkbtn" data-act="openNote" data-p="' + pk + '" data-j="' + j + '">' + (isDone ? 'Something\'s wrong?' : 'Add a note for Claude Code') + '</button>' : '') + '</div>' + aboutBox(s, key) + stepVideoLinks(s, p) + (isDone || m === 'answered' || m === 'approved' ? '' : stepTip(s)) +
         (note ? '<div class="note' + (note === flow ? ' flow' : '') + '">' + esc(note) + '</div>' : '') +
+        // 1.3.102: live activity: the last few things Claude Code did on this step, newest first (BUILD_STATUS.json "activity")
+        (working && st && Array.isArray(st.activity) && st.activity.length ? '<div class="small soft" style="margin-top:4px">' + st.activity.slice(-5).reverse().map(function (a) { const t = a && a.t ? new Date(a.t) : null, txt = typeof a === 'string' ? a : (a && a.text) || ''; return '<div>' + (t && !isNaN(t) ? '<span class="mute">' + t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '</span> ' : '') + esc(txt) + '</div>'; }).join('') + '</div>' : '') +
         (S.noteOpen === key ? '<label class="field" style="flex:none"><span>' + (isDone ? 'What\'s wrong with this step?' : 'Your note for this step') + '</span><textarea id="note-' + key + '" rows="3" placeholder="' + (isDone ? 'e.g. The bridge on hole 7 is missing its railing; see photo H07_bridge.jpg' : 'e.g. Hole 7 has a wooden bridge by the green, see photo H07_bridge.jpg; the lake on 3 has no wall') + '"></textarea></label>' +
           '<div class="row"><button type="button" class="btn warn" data-act="sendNote" data-p="' + pk + '" data-j="' + j + '">Send to Claude Code</button><button type="button" class="btn" data-act="closeNote">Back</button></div>' : '') +
         (S.redoOpen === key ? '<label class="field" style="flex:none"><span>What needs redoing, and why?</span><textarea id="redo-' + key + '" rows="3" placeholder="e.g. Beta testers say the bunker on hole 6 is the wrong shape; I need to retrace it in Inkscape"></textarea></label>' +
@@ -1450,6 +1452,7 @@
     S.coursePbVersion = CB.playbookVersion(S.pb);
     S.status = {
       format: 1, course: 'Sample Golf Club', updated: iso(3), state: 'waiting', phase_current: 4,
+      activity: [{ t: iso(9), text: 'Started the mesh checks on holes 1 to 9.' }, { t: iso(6), text: 'Holes 1 to 9 pass. Checking holes 10 to 18.' }, { t: iso(3), text: 'Hole 14 had one open edge: closed it by script and checking again.' }],
       phases: { '4': { status: 'now', steps: CB.stepsFor(null, 4).map(function (x, j) { return { who: x.who, text: x.text, status: j < 4 ? 'done' : j === 4 ? 'review' : 'todo', videos: x.videoKeys, howto: x.howto, optional: x.optional, tip: x.tip }; }) } },
       waiting: { helper: { means: 'The bunkers on holes 1-6 are built. Claude Code wants you to check them against your photos before it does the rest.', steps: ['Click View pictures and compare each sheet with your photo.', 'Click Approve if they match, or Ask for changes and say which hole and bunker.'], watch_out: ['Judge the shape and depth, not the colour: colours come later in Unity.'], recommend: 'Approve if the shapes match; the review agent already fixed the two shallow ones on hole 4.' }, phase: 4, step: 5, title: 'Phase 4: approve the bunker shapes on holes 1-6', detail: 'Six review sheets are in Pictures. The review agent found two bunkers on hole 4 that were too shallow; both are fixed.', reply: 'Bunkers on holes 1-6 approved, carry on.', video: '' },
       checks: { benchmark: null, lowest_hole: null, tee_images: 'Not yet', installed: 'Not yet' }, pictures: [],
@@ -1890,7 +1893,10 @@
       demoData();
       const st = S.status, k = el.dataset.s;
       S.okOpen = false; S.answered = null;
-      if (k === 'approval') {
+      if (k === 'working') {
+        st.state = 'working'; delete st.waiting;
+        st.phases['4'].steps.forEach(function (x, j) { x.status = j < 5 ? 'done' : j === 5 ? 'now' : 'todo'; if (j === 5) { x.who = 'Claude Code'; x.doing = 'Checking the meshes for holes and open edges: hole 14 of 18'; } });
+      } else if (k === 'approval') {
         st.phases['4'].steps.forEach(function (x, j) { x.status = j < 10 ? 'done' : 'now'; });
         st.waiting = { phase: 4, step: 11, approval: 'fbx_export', title: 'Phase 4 is finished: ready to export the FBX files', detail: 'Mesh checks passed (no self-intersections, no open edges). The review agent found nothing left to fix.' };
       } else if (k === 'question') {
