@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.99",
+  "app_version": "1.3.100",
   "playbook_version": "2026-12-16k",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
   "playbook_md5": "d0342c8c57147ad19cfbdf52b3663884",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.100: the Tracer's Check now runs the SVG Jobs thin-spot check from the playbook (each shape's visible part, after the shapes on top are cut away, must be 0.35 m wide everywhere) and a sharp-spike check, with Claude Code: fix all. Claude Code's finished file loads in the Tracer with its exact shapes (no simplifying) and keeps small pieces such as fairway bits inside holes.",
     "App 1.3.99: when you send Claude Code's finished file back from the Tracer, Claude Code keeps its own file and applies only the shapes you changed, added or deleted (by id). The Tracer's simplified copy is never used as the file, so it can't add thin spots or sharp corners.",
     "App 1.3.98: dashboard steps show the app's current step names even when Claude Code's status file still has an older name (the Phase 3 finish step said collars, rough, deep rough, roads, pads and paths).",
     "App 1.3.97, playbook 2026-12-16k: the Tracer shows Claude Code's finished file with the rough again (Show Claude Code's file), now lined up exactly with your tracing by matching your greens and tees, so you can check everything there. When the Tracer's Check passes, Claude Code's finish check is a 5-minute script on only what it added. After Accept all on tees, the Check says they're accepted.",

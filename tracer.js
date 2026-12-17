@@ -1009,12 +1009,141 @@
       if (!ok) { const n = near(m.surface, mc); out.push({ k: 'revChanged', lv: 'warn', text: 'Your ' + m.surface.toLowerCase() + (m.hole ? ' (hole ' + m.hole + ')' : '') + ' was changed or is missing in Claude Code\'s file.', id: n ? n.id : null, at: mc, mine: m.id }); }
     });
   }
+  // 1.3.100: SVG Jobs neck check, as the playbook describes it: each shape's VISIBLE part (after every shape drawn above it is cut away),
+  // shrunk and grown back by 0.18 m (0.35 m safety margin over SVG Jobs' 0.24 m). A part that splits or disappears is a neck.
+  // Done on an exact raster (our own scanline fill, 0.06 m pixels, no antialiasing) in 90 m tiles, so it runs in the browser.
+  function fillPoly(buf, W, H, x0, y0, res, rings, val, nonzero) {
+    // rings: arrays of [x,y] in metres; fills pixel centres inside (even-odd, or nonzero for path outlines). Active-edge scanline.
+    const xMax = x0 + W * res, yLo = y0, yHi = y0 + H * res, E = [];
+    rings.forEach(function (r) { for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[j], b = r[i]; if (a[1] === b[1]) continue;
+      const top = Math.min(a[1], b[1]), bot = Math.max(a[1], b[1]); if (bot < yLo || top > yHi) continue;
+      E.push({ ax: a[0], ay: a[1], k: (b[0] - a[0]) / (b[1] - a[1]), top: top, bot: bot, d: b[1] > a[1] ? 1 : -1 }); } });
+    if (!E.length) return;
+    E.sort(function (p, q) { return p.top - q.top; });
+    let ei = 0, act = []; const xs = [];
+    for (let ry = 0; ry < H; ry++) {
+      const y = y0 + (ry + 0.5) * res;
+      while (ei < E.length && E[ei].top <= y) act.push(E[ei++]);
+      if (!act.length) { if (ei >= E.length) break; continue; }
+      act = act.filter(function (e) { return e.bot > y; });
+      xs.length = 0;
+      for (let k = 0; k < act.length; k++) { const e = act[k]; if (e.top <= y) xs.push([e.ax + (y - e.ay) * e.k, e.d]); }
+      if (xs.length < 2) continue;
+      xs.sort(function (a, b) { return a[0] - b[0]; });
+      let wind = 0;
+      for (let k = 0; k < xs.length - 1; k++) {
+        wind += xs[k][1];
+        if (nonzero ? wind === 0 : (k % 2 === 1)) continue;
+        let c0 = Math.ceil((xs[k][0] - x0) / res - 0.5), c1 = Math.floor((xs[k + 1][0] - x0) / res - 0.5);
+        if (c1 < 0 || c0 > W - 1) continue; if (c0 < 0) c0 = 0; if (c1 > W - 1) c1 = W - 1;
+        const o = ry * W; for (let c = c0; c <= c1; c++) buf[o + c] = val;
+      }
+    }
+  }
+  function labelComps(mask, W, H, lab) {   // 4-connected labels of mask>0; returns count
+    lab.fill(0); let n = 0; if (!labelComps.st || labelComps.st.length < W * H) labelComps.st = new Int32Array(W * H); const st = labelComps.st;
+    for (let i = 0; i < W * H; i++) {
+      if (!mask[i] || lab[i]) continue; n++; let sp = 0; st[sp++] = i; lab[i] = n;
+      while (sp) { const p = st[--sp], x = p % W, y = (p - x) / W;
+        if (x > 0 && mask[p - 1] && !lab[p - 1]) { lab[p - 1] = n; st[sp++] = p - 1; }
+        if (x < W - 1 && mask[p + 1] && !lab[p + 1]) { lab[p + 1] = n; st[sp++] = p + 1; }
+        if (y > 0 && mask[p - W] && !lab[p - W]) { lab[p - W] = n; st[sp++] = p - W; }
+        if (y < H - 1 && mask[p + W] && !lab[p + W]) { lab[p + W] = n; st[sp++] = p + W; } }
+    }
+    return n;
+  }
+  function openMask(m, W, H, r, out, tmp) {   // erode then dilate by a (2r+1) square
+    // erode rows
+    for (let y = 0; y < H; y++) { let run = 0; const o = y * W; for (let x = 0; x < W; x++) { run = m[o + x] ? run + 1 : 0; tmp[o + x] = run; } }
+    for (let y = 0; y < H; y++) { const o = y * W; for (let x = 0; x < W; x++) out[o + x] = (x + r < W && tmp[o + x + r] >= 2 * r + 1) ? 1 : 0; }
+    for (let x = 0; x < W; x++) { let run = 0; for (let y = 0; y < H; y++) { run = out[y * W + x] ? run + 1 : 0; tmp[y * W + x] = run; } }
+    for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) out[y * W + x] = (y + r < H && tmp[(y + r) * W + x] >= 2 * r + 1) ? 1 : 0;
+    // dilate rows then columns
+    for (let y = 0; y < H; y++) { const o = y * W; let last = -1e9; for (let x = 0; x < W; x++) { if (out[o + x]) last = x; tmp[o + x] = (x - last <= r) ? 1 : 0; } last = 1e9; for (let x = W - 1; x >= 0; x--) { if (out[o + x]) last = x; if (last - x <= r) tmp[o + x] = 1; } }
+    for (let x = 0; x < W; x++) { let last = -1e9; for (let y = 0; y < H; y++) { if (tmp[y * W + x]) last = y; out[y * W + x] = (y - last <= r) ? 1 : 0; } last = 1e9; for (let y = H - 1; y >= 0; y--) { if (tmp[y * W + x]) last = y; if (last - y <= r) out[y * W + x] = 1; } }
+    for (let i = 0; i < W * H; i++) if (!m[i]) out[i] = 0;
+  }
+  async function neckCheck(shapes, progress) {
+    const s = sq(), res = 0.06, R = 3, TILE = 90, PAD = 4, found = {};
+    const ordIx = function (x) { const i = ORDER.indexOf(x.surface); return i < 0 ? 99 : i; };
+    const list = shapes.filter(function (x) { return !isF(x) && x.pts.length >= 2; }).map(function (x, i) { return { sh: x, i: i }; });
+    list.sort(function (a, b) { return ordIx(a.sh) - ordIx(b.sh) || a.i - b.i; });   // draw order: first is lowest
+    list.forEach(function (o, k) { const sh = o.sh; o.rings = (sh.kind === 'path' ? [pathOutline(sh)] : [flatten(sh, 0.03)].concat(sh.holes || [])).filter(function (r) { return r.length >= 3; }); o.nz = sh.kind === 'path'; o.b = bbox(o.rings[0] || [[0, 0]]); o.val = k + 1; });
+    const n = Math.ceil(TILE / res) + 2 * Math.ceil(PAD / res), W = n, H = n;
+    const buf = new Int32Array(W * H), mask = new Uint8Array(W * H), op = new Uint8Array(W * H), tmp = new Int32Array(W * H), lab = new Int32Array(W * H), lab2 = new Int32Array(W * H);
+    const tiles = []; for (let ty = 0; ty < s.size; ty += TILE) for (let tx = 0; tx < s.size; tx += TILE) tiles.push([tx, ty]);
+    let done = 0;
+    for (const t of tiles) {
+      done++;
+      const x0 = t[0] - PAD, y0 = t[1] - PAD, x1 = x0 + W * res, y1 = y0 + H * res;
+      const here = list.filter(function (o) { return o.rings.length && o.b.x < x1 && o.b.x + o.b.w > x0 && o.b.y < y1 && o.b.y + o.b.h > y0; });
+      if (!here.length) continue;
+      if (done % 6 === 0) { if (progress) progress(done, tiles.length); await new Promise(function (r) { setTimeout(r, 0); }); }
+      buf.fill(0);
+      here.forEach(function (o) { fillPoly(buf, W, H, x0, y0, res, o.rings, o.val, o.nz); });
+      // each shape's box inside the tile, so the work is done on just that crop
+      const bx = {}; for (let y = 0; y < H; y++) { const o = y * W; for (let x = 0; x < W; x++) { const v = buf[o + x]; if (!v) continue; const e = bx[v]; if (!e) bx[v] = [x, x, y, y]; else { if (x < e[0]) e[0] = x; if (x > e[1]) e[1] = x; if (y < e[2]) e[2] = y; if (y > e[3]) e[3] = y; } } }
+      Object.keys(bx).forEach(function (vk) {
+        const v = +vk, o = list[v - 1]; if (found[o.sh.id] && found[o.sh.id].length >= 3) return;
+        const e = bx[v], gx0 = Math.max(0, e[0] - R - 2), gx1 = Math.min(W - 1, e[1] + R + 2), gy0 = Math.max(0, e[2] - R - 2), gy1 = Math.min(H - 1, e[3] + R + 2);
+        const w = gx1 - gx0 + 1, h = gy1 - gy0 + 1, N = w * h;
+        const m = mask.subarray(0, N), opn = op.subarray(0, N), tp = tmp.subarray(0, N), lb = lab.subarray(0, N), lb2 = lab2.subarray(0, N);
+        for (let y = 0; y < h; y++) { const so = (y + gy0) * W + gx0, d = y * w; for (let x = 0; x < w; x++) m[d + x] = buf[so + x] === v ? 1 : 0; }
+        const nc = labelComps(m, w, h, lb); if (!nc) return;
+        openMask(m, w, h, R, opn, tp);
+        labelComps(opn, w, h, lb2);
+        const kids = {}, edge = {}, cx = {}, cy = {}, cnt = {};
+        for (let q = 0; q < N; q++) { const c = lb[q]; if (!c) continue; const x = q % w, y = (q - x) / w, X = x + gx0, Y = y + gy0;
+          if (X < 2 || Y < 2 || X > W - 3 || Y > H - 3) edge[c] = 1;
+          cnt[c] = (cnt[c] || 0) + 1; cx[c] = (cx[c] || 0) + X; cy[c] = (cy[c] || 0) + Y;
+          if (lb2[q]) (kids[c] = kids[c] || {})[lb2[q]] = 1; }
+        for (let c = 1; c <= nc; c++) {
+          const k = kids[c] ? Object.keys(kids[c]).length : 0;
+          let at = null;
+          if (k === 0 && !edge[c]) at = [x0 + (cx[c] / cnt[c] + 0.5) * res, y0 + (cy[c] / cnt[c] + 0.5) * res];
+          else if (k > 1) {
+            // the removed strip that joins two or more of the opened parts is the neck
+            for (let q = 0; q < N; q++) m[q] = (lb[q] === c && !opn[q]) ? 1 : 0;
+            const nr = labelComps(m, w, h, tp); const adj = {}, sx = {}, sy = {}, sn = {};
+            for (let q = 0; q < N; q++) { const rc = tp[q]; if (!rc) continue; const x = q % w, y = (q - x) / w;
+              sx[rc] = (sx[rc] || 0) + x + gx0; sy[rc] = (sy[rc] || 0) + y + gy0; sn[rc] = (sn[rc] || 0) + 1;
+              if (x > 0 && lb2[q - 1] && lb[q - 1] === c) (adj[rc] = adj[rc] || {})[lb2[q - 1]] = 1;
+              if (x < w - 1 && lb2[q + 1] && lb[q + 1] === c) (adj[rc] = adj[rc] || {})[lb2[q + 1]] = 1;
+              if (y > 0 && lb2[q - w] && lb[q - w] === c) (adj[rc] = adj[rc] || {})[lb2[q - w]] = 1;
+              if (y < h - 1 && lb2[q + w] && lb[q + w] === c) (adj[rc] = adj[rc] || {})[lb2[q + w]] = 1; }
+            for (let rc = 1; rc <= nr && !at; rc++) if (adj[rc] && Object.keys(adj[rc]).length >= 2) at = [x0 + (sx[rc] / sn[rc] + 0.5) * res, y0 + (sy[rc] / sn[rc] + 0.5) * res];
+          }
+          if (at && at[0] >= t[0] && at[1] >= t[1] && at[0] < t[0] + TILE && at[1] < t[1] + TILE) { (found[o.sh.id] = found[o.sh.id] || []).push(at); }
+        }
+      });
+    }
+    const out = [];
+    Object.keys(found).forEach(function (id) { const sh = P().shapes.find(function (x) { return x.id === id; }); found[id].slice(0, 3).forEach(function (at) { out.push({ k: 'neck', lv: 'error', text: (sh ? sh.surface : 'Shape') + ' has a thin spot (under 0.35 m after the shapes on top are cut away): SVG Jobs rejects it. Widen it, or trim it off.', id: id, at: at }); }); });
+    return out;
+  }
+  // sharp corners on smooth surfaces (a spike: the edge turns back on itself within about half a metre)
+  function spikeCheck(shapes) {
+    const out = [];
+    shapes.forEach(function (sh) {
+      if (isF(sh) || sh.kind === 'path' || surf(sh.surface)[3] === 'sharp' || sh.pts.length < 3) return;
+      const p = flatten(sh, 0.03), n = p.length; if (n < 6) return;
+      let hits = 0;
+      for (let i = 0; i < n && hits < 2; i++) {
+        let a = null, b = null; for (let k = 1; k < n / 2 && (!a || !b); k++) { if (!a && dist(p[(i - k + n) % n], p[i]) >= 0.4) a = p[(i - k + n) % n]; if (!b && dist(p[(i + k) % n], p[i]) >= 0.4) b = p[(i + k) % n]; }
+        if (!a || !b) continue;
+        const v1 = [a[0] - p[i][0], a[1] - p[i][1]], v2 = [b[0] - p[i][0], b[1] - p[i][1]];
+        const ang = Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / (Math.hypot(v1[0], v1[1]) * Math.hypot(v2[0], v2[1])))));
+        if (ang < 35 * Math.PI / 180) { out.push({ k: 'spike', lv: 'error', text: sh.surface + ' has a sharp spike (the edge turns back on itself): round it off.', id: sh.id, at: p[i] }); hits++; i += 10; }
+      }
+    });
+    return out;
+  }
   async function runChecks(quiet) {
     const s = sq(), out = [], shapes = P().shapes.filter(function (x) { return !isF(x); });
     T.inCheck = true; setTimeout(function () { T.inCheck = false; }, 0);
     // 1.3.88: while you review Claude Code's finished file, only the quick review checks run (the full SVG Jobs check on a whole finished file
     // takes many seconds and ran after every edit, which froze the app). The full check runs again once you go back to your tracing.
-    if (P().reviewFile && P().myTracing) { try { reviewChecks(shapes, out); } catch (e) {} T.st.checks = out; if (!quiet) { T.st.showChecks = true; T.st.gi = {}; const first = groups()[0]; if (first) { T.st.curGroup = first.key; goGroup(first.key); } else side(); } else side(); return; }
+    if (P().reviewFile && P().myTracing) { try { reviewChecks(shapes, out); out.push.apply(out, spikeCheck(shapes)); if (!quiet) { const nk = await neckCheck(shapes, function (d, n) { status('Checking thin spots (SVG Jobs rule): ' + Math.round(100 * d / n) + '%…'); }); out.push.apply(out, nk); status(nk.length ? nk.length + ' thin spots found.' : 'No thin spots.'); } else (T.st.checks || []).forEach(function (c) { if (c.k === 'neck') out.push(c); }); } catch (e) {} T.st.checks = out; if (!quiet) { T.st.showChecks = true; T.st.gi = {}; const first = groups()[0]; if (first) { T.st.curGroup = first.key; goGroup(first.key); } else side(); } else side(); return; }
     const polys = shapes.map(function (sh) { return outline(sh); });
     const drafts = shapes.filter(function (x) { return x.draft; });
     drafts.forEach(function (d) { out.push({ k: 'draft', lv: 'warn', text: 'Draft', id: d.id }); });
@@ -1072,6 +1201,7 @@
         if (bd > 1 && bd < 30) out.push({ k: 'pathGap', lv: 'warn', text: 'A cart path stops ' + bd.toFixed(0) + ' m short of another path (a bridge?): Join closes the gap.', id: sh.id, end: ei });
       });
     });
+    out.push.apply(out, spikeCheck(shapes));   // 1.3.100
     // 1.3.44: woods and brush are drawn by the builder (Claude Code makes the rest rough)
     if (shapes.length > 30 && !shapes.some(function (x) { return x.surface === 'Deep Rough'; })) out.push({ k: 'noDeep', lv: 'warn', text: 'No woods or brush marked: Claude Code makes everything in play rough, so outline the woods and brush in Deep Rough (7). The Winter photo shows them best.', id: shapes[0].id });
     // 1.3.42: car park and drive
@@ -1080,7 +1210,7 @@
     if (quiet) {
       // keep the lidar tee results for tees that are still there and unchanged
       const ids = {}; shapes.forEach(function (x) { ids[x.id] = 1; });
-      (T.st.checks || []).forEach(function (c) { if (c.k === 'tee' && ids[c.id]) out.push(c); });
+      (T.st.checks || []).forEach(function (c) { if ((c.k === 'tee' || c.k === 'neck') && ids[c.id]) out.push(c); });
       T.st.checks = out; side(); return;
     }
     T.st.checks = out; T.st.showChecks = true; T.st.gi = {};
@@ -1088,6 +1218,8 @@
     // tees should be flat: look them up in the USGS lidar (US only)
     const tees = shapes.filter(function (x) { return x.surface === 'Tee' && x.kind !== 'path'; });
     P().checkedAt = Date.now();
+    // 1.3.100: SVG Jobs thin spots (necks), on every Check
+    try { const nk = await neckCheck(shapes, function (d, n) { status('Checking thin spots (SVG Jobs rule): ' + Math.round(100 * d / n) + '%…'); }); T.st.checks = (T.st.checks || []).filter(function (c) { return c.k !== 'neck'; }).concat(nk); status(nk.length ? nk.length + ' thin spots found (listed on the left).' : 'No thin spots: every shape is at least 0.35 m wide where it shows.'); side(); } catch (e) { status('The thin-spot check failed: ' + e.message); }
     if (tees.length) { T.st.teeNote = 'Checking ' + tees.length + ' tee boxes against the lidar…'; side(); await teeCheck(tees); }
     P().teeNote = T.st.teeNote || ''; save(true);
   }
@@ -1133,13 +1265,15 @@
     pathGap: ['cart path stops just short of another path (often at a bridge): Join all closes it', 'cart paths stop just short of other paths (often at bridges): Join all closes them'],
     noDeep: ['no woods or brush marked as Deep Rough: outline them (7), the Winter photo shows them best', 'no woods or brush marked'],
     noPark: ['no car park or drive drawn: Pull map shapes adds them, or draw them in Concrete', 'no car park or drive drawn'],
+    neck: ['thin spot (under 0.35 m where it shows): SVG Jobs rejects it, widen it or trim it off', 'thin spots (under 0.35 m where they show): SVG Jobs rejects them, widen or trim each one'],
+    spike: ['sharp spike on a smooth shape: round it off', 'sharp spikes on smooth shapes: round each one off'],
     revCreek: ['creek went onto the Concrete layer in Claude Code\'s file', 'creeks went onto the Concrete layer in Claude Code\'s file'],
     revDeep: ['deep rough in Claude Code\'s file that you didn\'t draw', 'deep rough shapes in Claude Code\'s file that you didn\'t draw'],
     revOut: ['rough shape runs outside the course boundary', 'rough shapes run outside the course boundary'],
     revChanged: ['of your shapes was changed or is missing in Claude Code\'s file', 'of your shapes were changed or are missing in Claude Code\'s file'],
     tee: ['tee box slopes on the lidar: real tee pads are flat, so it may be off the pad', 'tee boxes slope on the lidar: real tee pads are flat, so they may be off the pad']
   };
-  const GORDER = ['revCreek', 'revDeep', 'revChanged', 'revOut', 'outside', 'cross', 'few', 'tiny', 'bunkerGreen', 'tee', 'bunkerTee', 'teeHole', 'noHole', 'pathGap', 'noDeep', 'noPark', 'edge', 'draft', 'same'];
+  const GORDER = ['neck', 'spike', 'revCreek', 'revDeep', 'revChanged', 'revOut', 'outside', 'cross', 'few', 'tiny', 'bunkerGreen', 'tee', 'bunkerTee', 'teeHole', 'noHole', 'pathGap', 'noDeep', 'noPark', 'edge', 'draft', 'same'];
   function groups() {
     const g = {};
     (T.st.checks || []).forEach(function (c) { const k = c.k || 'other'; (g[k] = g[k] || { key: k, lv: c.lv, items: [] }).items.push(c); if (c.lv === 'error') g[k].lv = 'error'; });
@@ -1156,7 +1290,7 @@
   }
 
   // 1.3.6: one-click fixes in the browser, so simple check items never go to Claude Code
-  const FIX_LABEL = { revDeep: 'Use my deep rough', revChanged: 'Put mine back', revOut: 'Trim all', revCreek: 'Delete all', pathGap: 'Join all', cross: 'Fix all', tee: 'Accept all', edge: 'Fix all', outside: 'Fix all', tiny: 'Delete all', few: 'Delete all', bunkerGreen: 'Fix all', bunkerTee: 'Fix all', draft: 'Keep all' };
+  const FIX_LABEL = { neck: 'Claude Code: fix all', spike: 'Claude Code: fix all', revDeep: 'Use my deep rough', revChanged: 'Put mine back', revOut: 'Trim all', revCreek: 'Delete all', pathGap: 'Join all', cross: 'Fix all', tee: 'Accept all', edge: 'Fix all', outside: 'Fix all', tiny: 'Delete all', few: 'Delete all', bunkerGreen: 'Fix all', bunkerTee: 'Fix all', draft: 'Keep all' };
   function nearestOn(p, poly) {
     let best = null, bd = Infinity;
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -1227,6 +1361,14 @@
     const ids = {}; gr.items.forEach(function (c) { ids[c.id] = 1; });
     const S0 = sq(); let n = 0;
     snapshot();
+    // 1.3.100: thin spots and spikes: Claude Code fixes them all by script (shrink-and-grow by 0.18 m, round spikes), on its own file
+    if (key === 'neck' || key === 'spike') {
+      const items = gr.items.map(function (c) { const sh = P().shapes.find(function (x) { return x.id === c.id; }); return (sh ? sh.surface : '?') + ' ' + c.id + (sh && sh.hole ? ' (hole ' + sh.hole + ')' : ''); });
+      const body = 'From the Tracer\'s Check: ' + gr.items.length + ' ' + (key === 'neck' ? 'thin spots (under 0.35 m where they show, after the shapes above are cut away)' : 'sharp spikes on smooth shapes') + ' in ' + (P().reviewFile ? 'your finished file ' + P().reviewFile : 'my tracing') + '. Fix all of them by script' + (key === 'neck' ? ' (shrink and grow each visible part by 0.18 m; where a band has to run thinner, end it or split it there)' : ' (round each spike off, keep the rest of the edge)') + ', on a backed-up copy of ' + (P().reviewFile ? 'your file' : 'the course SVG') + '. Change nothing else. Shapes: ' + items.slice(0, 60).join(', ') + (items.length > 60 ? ', …' : '') + '. Then run the neck check again on the written file (it must find none) and show me the file in the Reviewer.';
+      if (T.api && T.api.writeInbox && T.api.S.current && !T.api.S.current.demo) { T.api.writeInbox('FIX ALL FROM THE TRACER CHECK', body).then(function (k) { toast('Sent to Claude Code (inbox item ' + k + '). It fixes them by script.'); }).catch(function (e) { toast('Could not send: ' + e.message); }); }
+      else toast('Open your course on the Start page first.');
+      return;
+    }
     // 1.3.92: one-click fixes for the checks on Claude Code's file
     if (key === 'revDeep' || key === 'revCreek') {
       P().shapes = P().shapes.filter(function (x) { if (ids[x.id]) { n++; return false; } return true; });
@@ -1454,13 +1596,16 @@
       if (reproj) rings = rings.map(function (r) { return r.map(reproj); });
       const good = rings.filter(function (r) { return r.length >= 3; });
       const info = good.map(function (r) { return { r: r, a: area(r), b: bbox(r) }; });
-      const isHole = function (k) { if (strokeW) return false; const me = info[k], q = me.r[0]; return info.some(function (o, j) { return j !== k && o.a > me.a && q[0] >= o.b.x && q[0] <= o.b.x + o.b.w && q[1] >= o.b.y && q[1] <= o.b.y + o.b.h && inside(q, o.r); }); };
+      // 1.3.100: even-odd nesting: a ring inside an odd number of others is a hole; inside an even number (an island in a hole) it's a shape of its own
+      const contains = function (o, me) { const q = me.r[0]; return o !== me && o.a > me.a && q[0] >= o.b.x && q[0] <= o.b.x + o.b.w && q[1] >= o.b.y && q[1] <= o.b.y + o.b.h && inside(q, o.r); };
+      info.forEach(function (me) { me.depth = strokeW ? 0 : info.filter(function (o) { return contains(o, me); }).length; });
+      const isHole = function (k) { return !strokeW && info[k].depth % 2 === 1; };
       const holesOf = {};
-      if (!strokeW) info.forEach(function (me, k) { if (!isHole(k)) return; let best = -1; info.forEach(function (o, j) { if (j === k || isHole(j) || o.a <= me.a) return; const q = me.r[0]; if (q[0] >= o.b.x && q[0] <= o.b.x + o.b.w && q[1] >= o.b.y && q[1] <= o.b.y + o.b.h && inside(q, o.r) && (best < 0 || o.a < info[best].a)) best = j; }); if (best >= 0) (holesOf[best] = holesOf[best] || []).push(simplify(me.r.concat([me.r[0]]), 0.15).slice(0, -1)); });
+      if (!strokeW) info.forEach(function (me, k) { if (!isHole(k)) return; let best = -1; info.forEach(function (o, j) { if (j === k || isHole(j) || o.depth !== me.depth - 1 || !contains(o, me)) return; if (best < 0 || o.a < info[best].a) best = j; }); if (best >= 0) (holesOf[best] = holesOf[best] || []).push(simplify(me.r.concat([me.r[0]]), review ? 0.01 : 0.15).slice(0, -1)); });
       good.forEach(function (raw, ri) {
         if (strokeW) { const pts = simplify(raw, 0.3); if (pts.length < 2) return; shapes.push({ id: ri === 0 && id0 ? id0 : uid(), surface: name, kind: 'path', pts: pts, corners: pts.map(function () { return false; }), width: strokeW, src: 'imported ' + file.name }); return; }
         if (isHole(ri)) return;   // a hole
-        let pts = simplify(raw.concat([raw[0]]), sharp ? 0.08 : 0.3); pts.pop();
+        let pts = simplify(raw.concat([raw[0]]), review ? 0.01 : (sharp ? 0.08 : 0.3)); pts.pop();   // 1.3.100: a finished file keeps its exact shape
         if (pts.length < 3 || area(pts) < 0.5) return;
         const sh = { id: ri === 0 && id0 ? id0 : uid(), surface: name, kind: 'area', pts: pts, corners: pts.map(function () { return review ? true : sharp; }), src: 'imported ' + file.name };   // a finished file's points are dense: kept straight between them so the shape looks exactly like the file
         if (holesOf[ri]) sh.holes = holesOf[ri].filter(function (h) { return h.length >= 3; });
@@ -1838,5 +1983,5 @@
     e.preventDefault();
   }
 
-  window.CourseTracer = { html: html, mount: mount, reviewAuto: function (id) { return reviewAuto(id); }, _t: { runChecks: runChecks, draw: draw, side: side, reviewDiff: reviewDiff, ll2utm: ll2utm, utm2ll: utm2ll, flatten: flatten, pathOutline: pathOutline, osmToShapes: osmToShapes, exportSvg: exportSvg, featSig: featSig, xyToLL: xyToLL, T: T } };
+  window.CourseTracer = { html: html, mount: mount, reviewAuto: function (id) { return reviewAuto(id); }, _t: { runChecks: runChecks, draw: draw, side: side, reviewDiff: reviewDiff, neckCheck: neckCheck, spikeCheck: spikeCheck, ll2utm: ll2utm, utm2ll: utm2ll, flatten: flatten, pathOutline: pathOutline, osmToShapes: osmToShapes, exportSvg: exportSvg, featSig: featSig, xyToLL: xyToLL, T: T } };
 })();
