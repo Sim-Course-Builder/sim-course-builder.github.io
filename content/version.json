@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.103",
-  "playbook_version": "2026-12-16m",
+  "app_version": "1.3.104",
+  "playbook_version": "2026-12-16n",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-14",
-  "playbook_md5": "5544824ac99fff69310d5deabdb68b21",
+  "playbook_md5": "4af0b971db728bc283241f25b6c87c41",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.104, playbook 2026-12-16n: Phase 4 steps 2 and 3 are yours too: import the terrain and conform the meshes in Blender (a few clicks), and look over the line-up. Claude Code gives the clicks and checks the result.",
     "App 1.3.103, playbook 2026-12-16m: Phase 4 step 1 is yours: export the Unity terrain (a few clicks, faster than Claude Code's script); Claude Code gives the exact clicks and checks the files and the returned .blend.",
     "App 1.3.102: the dashboard shows Claude Code's work live. Under the working step you see the last five things it did (BUILD_STATUS.json activity), refreshed every 10 seconds. Claude Code is told to put everything it says in chat on the dashboard too, and to update at least every 2 minutes.",
     "App 1.3.101, playbook 2026-12-16l: the Reviewer and the Tracer's Check catch a path made of several separate pieces (SVG Jobs stops the job for it: semi_rough had 23), with Fix all: one path per piece. The finish gate checks it too.",

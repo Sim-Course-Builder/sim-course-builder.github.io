@@ -788,12 +788,12 @@ These are the only rules you carry all the time. Everything else lives in the st
 
 <!-- file: steps/p04_s02.md -->
 # P4.2 · Import the terrain, conform the meshes, add the outer terrain
-**Who:** Claude Code  
+**Who:** You (a few clicks in Blender) · Claude Code (gives the clicks, checks)  
 **Goal:** Course meshes sitting on the real ground, with the outer land around them.
 
 **How:**
-1. Import the terrain OBJ and conform the meshes with the OPCD tools, by script.
-2. Add Outer Plot Mesh with the outer size and inner terrain size you recorded in Phase 2. Name the outer object "plot" or "outer", never with "terrain" in the name.
+1. Builder, in Blender with the OPCD tools (Claude Code gives the exact clicks from the video notes, with the sizes filled in): Terrain Manager > Import Terrain OBJ, then Conform Meshes > All > Conform to Terrain. Don't script this unless the builder asks: the clicks are faster.
+2. Builder: Add Outer Plot Mesh with the outer size and inner terrain size you recorded in Phase 2. Name the outer object "plot" or "outer", never with "terrain" in the name.
 3. Render a few views for the builder.
 
 **Done when:** Meshes follow the ground with no gaps; the outer mesh sits in the right place (you look).
@@ -807,11 +807,11 @@ These are the only rules you carry all the time. Everything else lives in the st
 
 <!-- file: steps/p04_s03.md -->
 # P4.3 · Check the shapes line up with the terrain
-**Who:** Claude Code  
+**Who:** You (look in Blender) · Claude Code (checks too)  
 **Goal:** Make sure greens, tees and water sit where they should on the ground.
 
 **How:**
-1. Overlay the meshes on the imagery and terrain shading; flag anything off by more than about 1 m.
+1. Builder: look over the course in Blender. Claude Code also checks by script: overlay the meshes on the imagery and terrain shading; flag anything off by more than about 1 m.
 2. Post one picture per problem area; fix after the builder's OK.
 
 **Done when:** You approve the line-up.

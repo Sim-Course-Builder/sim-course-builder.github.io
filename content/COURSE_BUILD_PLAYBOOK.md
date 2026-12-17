@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-16m** · Dec 16, 2026
+**Version 2026-12-16n** · Dec 16, 2026
 
 > **Read this first**
 >
@@ -735,7 +735,7 @@ When I approve, tell me that Phase 3 (tracing the course in Inkscape) is MY task
 
 A suggested split of your hour: 10 minutes for the feature list and missing references, 15 for grouped shape approvals, 15 for grouped detail approvals, 10 for exceptions and decisions, 10 for the final Blender handoff (Unity and GSPro play-testing is a separate phase). How reviews are batched: walls, approve one vertical and one sloped test section, then similar walls together with their check results; bridges, each distinct type and its path joins; buildings, silhouettes and roofs together, with signature buildings on their own; the waterfall keeps separate water-shape and rock-shape approvals and isn't batched until its method is proven. Routine fixes inside the approved work area don't need your OK; unclear references, edits to protected surfaces and two failed rounds come to you.
 
-**Claude does the setup by script (golden rule 47), not you:** the OPCD videos show these steps done by hand; Claude does them by script and you only look at the pictures. (1) **Unity terrain export: the builder's step** (it's a few clicks in Unity and much faster than a batch-mode script). Claude Code gives the builder the exact clicks from the "Exporting Your Unity Terrain(s) (V4)" video notes (menu, settings, the course's Blender folder as the target, inner and outer terrain), waits for the files to appear, then checks them (file names, size, that the inner and outer terrain are both there). Don't script it unless the builder asks. (2) **Import and conform:** Blender runs headless (`blender -b file.blend --python script.py`) with the OPCD add-on enabled; the script calls the OPCD operators themselves (Terrain Manager > Import Terrain OBJ, Add Outerplot Mesh, Conform Meshes > All > Conform to Terrain), with a context override where an operator needs one, checks the result (the mesh is named exactly Terrain, every course mesh got heights, no mesh left flat at 0), hides Terrain afterwards and saves a new version (old one backed up). If an OPCD operator truly can't run headless, open Blender only for that operator, set `using` with the reason, and close it again. Then show the builder top-down and low-angle renders, with `open_in` Blender for a look.
+**Claude does the setup by script (golden rule 47), not you:** the OPCD videos show these steps done by hand; Claude does them by script and you only look at the pictures. (1) **Unity terrain export: the builder's step** (it's a few clicks in Unity and much faster than a batch-mode script). Claude Code gives the builder the exact clicks from the "Exporting Your Unity Terrain(s) (V4)" video notes (menu, settings, the course's Blender folder as the target, inner and outer terrain), waits for the files to appear, then checks them (file names, size, that the inner and outer terrain are both there). Don't script it unless the builder asks. (2) **Import and conform: the builder's step too** (a few clicks: Terrain Manager > Import Terrain OBJ, Add Outer Plot Mesh with the sizes Claude Code gives, Conform Meshes > All > Conform to Terrain). Claude Code gives the exact clicks, then checks the saved .blend by script. Only if the builder asks Claude Code to do it: Blender runs headless (`blender -b file.blend --python script.py`) with the OPCD add-on enabled; the script calls the OPCD operators themselves (Terrain Manager > Import Terrain OBJ, Add Outerplot Mesh, Conform Meshes > All > Conform to Terrain), with a context override where an operator needs one, checks the result (the mesh is named exactly Terrain, every course mesh got heights, no mesh left flat at 0), hides Terrain afterwards and saves a new version (old one backed up). If an OPCD operator truly can't run headless, open Blender only for that operator, set `using` with the reason, and close it again. Then show the builder top-down and low-angle renders, with `open_in` Blender for a look.
 
 **OPCD videos**
 
@@ -2218,6 +2218,9 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - What not to flag: the editor's lighting or sky (judge those in GSPro), distant low detail, and a blocked camera (report it once as "camera blocked").
 
 ## What changed in this version
+
+**2026-12-16n**
+- Phase 4 steps 2 and 3 are the builder's too: import the terrain OBJ, conform the meshes and add the outer mesh in Blender (a few clicks), and look over the line-up. Claude Code gives the exact clicks and checks the result by script.
 
 **2026-12-16m**
 - Phase 4 step 1: the builder exports the Unity terrain (a few clicks, faster than a batch-mode script); Claude Code gives the exact clicks, then checks the files and the returned .blend.
