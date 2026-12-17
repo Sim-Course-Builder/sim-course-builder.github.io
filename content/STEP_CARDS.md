@@ -768,12 +768,12 @@ These are the only rules you carry all the time. Everything else lives in the st
 
 <!-- file: steps/p04_s01.md -->
 # P4.1 · Export the Unity terrain and check the returned .blend
-**Who:** Claude Code  
+**Who:** You (export, a few clicks) · Claude Code (checks)  
 **Goal:** Have the terrain out of Unity and a verified .blend from SVG Jobs.
 
 **How:**
-1. Export the inner and outer terrain by editor script (OPCD terrain export).
-2. Open the returned .blend headless: `blender -b <file> -y --python <check.py>` (the `-y` allows the OPCD tools script; without it there are no OPCD tools). Log the OPCD tool version.
+1. Builder: export the inner and outer terrain in Unity with OPCD's terrain export, into the course's Blender folder. Claude Code gives the exact clicks from the "Exporting Your Unity Terrain(s) (V4)" video notes, then waits for the files and checks them. Don't script this unless the builder asks: the clicks are faster.
+2. Claude Code: open the returned .blend headless: `blender -b <file> -y --python <check.py>` (the `-y` allows the OPCD tools script; without it there are no OPCD tools). Log the OPCD tool version.
 3. Check every shape arrived and every hole has a green; list problems in the app.
 
 **Done when:** Terrain files exported; the check lists every hole with tees, fairway and green.
