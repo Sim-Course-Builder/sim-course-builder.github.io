@@ -556,6 +556,7 @@
     if (kind === 'esri') return function (z, x, y) { return 'https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/' + z + '/' + y + '/' + x; };
     const m = MAPS[kind], it = m && m.wayback && seasonsReady() && P().seasons[m.wayback];
     if (it) return function (z, x, y) { return WB_BASE + '/WMTS/1.0.0/default028mm/MapServer/tile/' + it.rel + '/' + z + '/' + y + '/' + x; };
+    if (m && m.wayback) return hiSrc('esri');   // its photo isn't found yet, so the map shows Aerial: sharpen that
     return null;
   }
   function hiMap() {
@@ -566,7 +567,7 @@
       if (!src || vb[2] > 800) return;
       // only where Esri really has this sharper level (elsewhere it sends grey 'no data' squares)
       const cc = xyToLL(Math.min(s.size, Math.max(0, vb[0] + vb[2] / 2)), Math.min(s.size, Math.max(0, vb[1] + vb[3] / 2))), ct = tileXY(cc.lat, cc.lon, HI_Z), cx = Math.floor(ct[0]), cy = Math.floor(ct[1]);
-      const m = MAPS[kind], it = m && m.wayback ? P().seasons[m.wayback] : null;
+      const m = MAPS[kind], it = m && m.wayback && seasonsReady() ? P().seasons[m.wayback] : null;
       const key = kind + (it ? it.rel : '') + '/' + (cx >> 4) + '/' + (cy >> 4);
       T.hiOk = T.hiOk || {};
       if (T.hiOk[key] === undefined) {
