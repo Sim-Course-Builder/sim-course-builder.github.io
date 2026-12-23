@@ -392,6 +392,7 @@
     esri: { label: 'Aerial', note: 'Esri World Imagery (Esri, Maxar, Earthstar Geographics)', url: function (b, sr, w) { return 'https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/export?bbox=' + b + '&bboxSR=' + sr + '&imageSR=' + sr + '&size=' + w + ',' + w + '&format=jpg&transparent=false&f=image'; }, res: 0.3 },
     naip: { label: 'NAIP', note: 'USGS NAIP photo (US only, public domain)', url: function (b, sr, w) { return 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?bbox=' + b + '&bboxSR=' + sr + '&imageSR=' + sr + '&size=' + w + ',' + w + '&format=jpgpng&f=image'; }, res: 0.6 },
     summer: { label: 'Summer', wayback: 'summer', note: 'Esri World Imagery Wayback: the newest summer photo of this place (shows the mown edges). Esri, Maxar, Earthstar Geographics and the GIS user community' },
+    photo: { label: 'Photo', wayback: 'pick', hidden: true, note: 'Esri World Imagery Wayback: the dated photo you picked' },
     winter: { label: 'Winter', wayback: 'winter', note: 'Esri World Imagery Wayback: the newest winter photo of this place (leaves off: shows the ground under the trees, so you can tell mown grass from woods). Esri, Maxar, Earthstar Geographics and the GIS user community' },
     lidar: { label: 'Lidar', note: 'USGS 3DEP hillshade (US only, public domain)', url: function (b, sr, w) { return 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=' + b + '&bboxSR=' + sr + '&imageSR=' + sr + '&size=' + w + ',' + w + '&format=jpg&renderingRule=' + encodeURIComponent('{"rasterFunction":"Hillshade Gray"}') + '&f=image'; }, res: 1 }
   };
@@ -471,7 +472,7 @@
     if (!dated.length) throw new Error('Esri\'s photo date server didn\'t answer');
     dated.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     const su = dated.find(function (v) { return isSu(v.date); }), wi = dated.find(function (v) { return isWi(v.date); }) || dated.find(function (v) { return isWi2(v.date); });
-    P().seasons = { at: s.e0 + ',' + s.n0 + ',' + s.size, summer: su ? { rel: su.rel, date: su.date } : null, winter: wi ? { rel: wi.rel, date: wi.date } : null, found: dated.length };
+    P().seasons = { at: s.e0 + ',' + s.n0 + ',' + s.size, summer: su ? { rel: su.rel, date: su.date } : null, winter: wi ? { rel: wi.rel, date: wi.date } : null, found: dated.length, all: dated.map(function (v) { return { rel: v.rel, date: v.date }; }) };
     save(true);
     return P().seasons;
   }
@@ -529,7 +530,7 @@
     } catch (e) { return url; }
   }
   async function trimTiles(c) {
-    try { const keys = await c.keys(); if (keys.length > 900) for (let i = 0; i < keys.length - 800; i++) await c.delete(keys[i]); } catch (e) {}
+    try { const keys = await c.keys(); if (keys.length > 2500) for (let i = 0; i < keys.length - 2200; i++) await c.delete(keys[i]); } catch (e) {}
   }
   function loadMap() {
     if (!T.gMap) return;
@@ -545,6 +546,55 @@
       im.addEventListener('error', function () { if (tries < 2) { tries++; setTimeout(function () { im.setAttribute('href', t.url + (t.url.indexOf('?') >= 0 ? '&' : '?') + '_r=' + tries); }, 3000 * tries); return; } status('A ' + MAPS[kind].label + ' map piece did not load (no picture for this place, or the server is busy). Click Reload map in the top bar in a minute.'); });
       T.gMap.appendChild(im);
     });
+    T.gMapHi = el('g', {}); T.gMap.appendChild(T.gMapHi); T.hiSeen = {}; T.hiN = 0;
+    hiMap();
+  }
+  // 1.3.109: when you zoom in (view under 800 m across), the photo's sharpest level (about 0.26 m a pixel, Esri's best)
+  // is laid over the part you're looking at, so green, tee and bunker edges are as sharp as the photo allows
+  const HI_Z = 19;
+  function hiSrc(kind) {
+    if (kind === 'esri') return function (z, x, y) { return 'https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/' + z + '/' + y + '/' + x; };
+    const m = MAPS[kind], it = m && m.wayback && seasonsReady() && P().seasons[m.wayback];
+    if (it) return function (z, x, y) { return WB_BASE + '/WMTS/1.0.0/default028mm/MapServer/tile/' + it.rel + '/' + z + '/' + y + '/' + x; };
+    return null;
+  }
+  function hiMap() {
+    clearTimeout(T.hiT);
+    T.hiT = setTimeout(function () {
+      if (!T.gMapHi || !T.st.mapOn || !T.st.vb) return;
+      const s = sq(), kind = P().map || 'esri', src = hiSrc(kind), vb = T.st.vb;
+      if (!src || vb[2] > 800) return;
+      // only where Esri really has this sharper level (elsewhere it sends grey 'no data' squares)
+      const cc = xyToLL(Math.min(s.size, Math.max(0, vb[0] + vb[2] / 2)), Math.min(s.size, Math.max(0, vb[1] + vb[3] / 2))), ct = tileXY(cc.lat, cc.lon, HI_Z), cx = Math.floor(ct[0]), cy = Math.floor(ct[1]);
+      const m = MAPS[kind], it = m && m.wayback ? P().seasons[m.wayback] : null;
+      const key = kind + (it ? it.rel : '') + '/' + (cx >> 4) + '/' + (cy >> 4);
+      T.hiOk = T.hiOk || {};
+      if (T.hiOk[key] === undefined) {
+        T.hiOk[key] = 'ask';
+        const tmU = it ? WB_BASE + '/MapServer/tilemap/' + it.rel + '/' + HI_Z + '/' + cy + '/' + cx : 'https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tilemap/' + HI_Z + '/' + cy + '/' + cx + '/1/1';
+        wbJson(tmU, 10000).then(function (j) { T.hiOk[key] = !!(j && j.data && j.data[0] === 1); if (T.hiOk[key]) hiMap(); }, function () { delete T.hiOk[key]; });
+        return;
+      }
+      if (T.hiOk[key] !== true) return;
+      if (T.hiN > 700) { T.gMapHi.innerHTML = ''; T.hiSeen = {}; T.hiN = 0; }
+      const x0 = Math.max(0, vb[0] - 40), y0 = Math.max(0, vb[1] - 40), x1 = Math.min(s.size, vb[0] + vb[2] + 40), y1 = Math.min(s.size, vb[1] + vb[3] + 40);
+      if (x1 <= x0 || y1 <= y0) return;
+      const cs = [xyToLL(x0, y0), xyToLL(x1, y0), xyToLL(x0, y1), xyToLL(x1, y1)].map(function (c) { return tileXY(c.lat, c.lon, HI_Z); });
+      const tx0 = Math.floor(Math.min.apply(null, cs.map(function (c) { return c[0]; }))), tx1 = Math.floor(Math.max.apply(null, cs.map(function (c) { return c[0]; })));
+      const ty0 = Math.floor(Math.min.apply(null, cs.map(function (c) { return c[1]; }))), ty1 = Math.floor(Math.max.apply(null, cs.map(function (c) { return c[1]; })));
+      for (let x = tx0; x <= tx1; x++) for (let y = ty0; y <= ty1; y++) {
+        const url = src(HI_Z, x, y); if (T.hiSeen[url]) continue; T.hiSeen[url] = 1; T.hiN++;
+        const a = tileLL(x, y, HI_Z), b = tileLL(x + 1, y, HI_Z), c = tileLL(x, y + 1, HI_Z);
+        const p0 = llToXY(a.lat, a.lon), p1 = llToXY(b.lat, b.lon), p2 = llToXY(c.lat, c.lon);
+        const im = el('image', { x: 0, y: 0, width: 256, height: 256, preserveAspectRatio: 'none', transform: 'matrix(' + [(p1[0] - p0[0]) / 256, (p1[1] - p0[1]) / 256, (p2[0] - p0[0]) / 256, (p2[1] - p0[1]) / 256, p0[0], p0[1]].map(function (v) { return +v.toFixed(5); }).join(' ') + ')' });
+        im.style.opacity = 0;   // shown once it has loaded, so a missing piece never covers the photo underneath
+        im.addEventListener('load', function () { im.style.opacity = 1; });
+        im.addEventListener('error', function () { im.remove(); });
+        const hit = TILE_MEM.get(url);
+        if (hit) im.setAttribute('href', hit); else tileHref(url).then(function (u) { im.setAttribute('href', u); });
+        T.gMapHi.appendChild(im);
+      }
+    }, 250);
   }
   function draw() {
     if (!T.gShapes) return;
@@ -628,7 +678,7 @@
   function status(t) { const s = T.root && T.root.querySelector('#trStatus'); if (s) s.textContent = t; }
 
   // ---------------- view ----------------
-  function applyVb() { if (T.svg) { T.svg.setAttribute('viewBox', T.st.vb.join(' ')); drawUi(); } }
+  function applyVb() { if (T.svg) { T.svg.setAttribute('viewBox', T.st.vb.join(' ')); drawUi(); hiMap(); } }
   function fit() { const s = sq(); if (!s) return; T.st.vb = [-s.size * 0.02, -s.size * 0.02, s.size * 1.04, s.size * 1.04]; applyVb(); }
   function toM(cx, cy) { const pt = T.svg.createSVGPoint(); pt.x = cx; pt.y = cy; const p = pt.matrixTransform(T.svg.getScreenCTM().inverse()); return [p.x, p.y]; }
   function zoomAt(cx, cy, f) { const p = toM(cx, cy), v = T.st.vb, s = sq(); const w = Math.max(5, Math.min(s.size * 3, v[2] * f)), k = w / v[2]; T.st.vb = [p[0] - (p[0] - v[0]) * k, p[1] - (p[1] - v[1]) * k, v[2] * k, v[3] * k]; applyVb(); }
@@ -1917,7 +1967,14 @@
     const tool = function (t, lab, k) { return '<button type="button" class="btn small-btn' + (T.st.tool === t ? ' on' : '') + '" data-tr="tool" data-t="' + t + '" title="' + k + '">' + lab + ' (' + k + ')</button>'; };
     b.innerHTML = tool('select', 'Select', 'V') + tool('draw', 'Draw', 'P') + tool('path', 'Path', 'L') + tool('hand', 'Hand', 'H') +
       '<button type="button" class="btn small-btn" data-tr="undo" title="Ctrl+Z">Undo</button><button type="button" class="btn small-btn" data-tr="redo" title="Ctrl+Y">Redo</button>' +
-      '<span class="tr-sep"></span>' + Object.keys(MAPS).map(function (k) { return '<button type="button" class="btn small-btn' + ((P().map || 'esri') === k && T.st.mapOn ? ' on' : '') + '" data-tr="map" data-m="' + k + '" title="' + esc(MAPS[k].note) + '">' + MAPS[k].label + (MAPS[k].wayback && seasonsReady() && P().seasons[MAPS[k].wayback] ? ' \'' + P().seasons[MAPS[k].wayback].date.slice(2, 4) : '') + '</button>'; }).join('') +
+      '<span class="tr-sep"></span>' + Object.keys(MAPS).filter(function (k) { return !MAPS[k].hidden; }).map(function (k) { return '<button type="button" class="btn small-btn' + ((P().map || 'esri') === k && T.st.mapOn ? ' on' : '') + '" data-tr="map" data-m="' + k + '" title="' + esc(MAPS[k].note) + '">' + MAPS[k].label + (MAPS[k].wayback && seasonsReady() && P().seasons[MAPS[k].wayback] ? ' \'' + P().seasons[MAPS[k].wayback].date.slice(2, 4) : '') + '</button>'; }).join('') +
+      (function () {   // 1.3.109: every dated photo of this place, to pick the clearest one
+        const ss = P().seasons;
+        if (!seasonsReady() || !ss.all) return '<button type="button" class="btn small-btn" data-tr="findDates" title="Finds every dated Esri photo of this place, so you can pick the clearest">Photo dates…</button>';
+        const mo = function (d) { const m = +d.slice(5, 7); return m >= 5 && m <= 9 ? 'summer' : (m === 12 || m <= 2) ? 'winter' : m <= 4 ? 'spring' : 'autumn'; };
+        const cur = P().map === 'photo' && ss.pick ? ss.pick.rel : null;
+        return '<select id="trDate" title="Every dated Esri photo of this place. Pick the one where the green, tee and bunker edges are clearest."><option value="">Photo dates (' + ss.all.length + ')</option>' + ss.all.map(function (v, i) { return '<option value="' + i + '"' + (cur === v.rel ? ' selected' : '') + '>' + v.date + ' (' + mo(v.date) + ')</option>'; }).join('') + '</select>';
+      })() +
       '<button type="button" class="btn small-btn" data-tr="reloadMap" title="Downloads the map again, if a piece is missing (dark square)">Reload map</button>' +
       '<button type="button" class="btn small-btn" data-tr="recentre" title="Moves the square so the golf course is in the middle (same size, or bigger if the course doesn\'t fit)">Centre on course</button>' +
       '<button type="button" class="btn small-btn" data-tr="newSquare" title="Pick a different place or square size">Map area</button>' +
@@ -2060,6 +2117,7 @@
     else if (a === 'find') find();
     else if (a === 'pick') { const x = T.found[+b.dataset.i]; const size = +document.getElementById('trSize').value || 1500; let hint = null; if (x.boundingbox && /golf/i.test((x.type || '') + (x.class || ''))) { const bb = x.boundingbox.map(Number); hint = { minlat: bb[0], maxlat: bb[1], minlon: bb[2], maxlon: bb[3] }; } if (!P().name) P().name = String(x.display_name).split(',')[0]; squareAtCourse(+x.lat, +x.lon, size, 'search: ' + String(x.display_name).split(',').slice(0, 2).join(','), hint); }
     else if (a === 'recentre') recentre();
+    else if (a === 'findDates') { const tok = T.mapTok = (T.mapTok || 0) + 1; status('Finding every dated photo of this place in Esri\'s photo archive… (can take up to a minute, once)'); if (!T.wbP) T.wbP = findSeasons().finally(function () { T.wbP = null; }); T.wbP.then(function () { drawBar(); if (tok === T.mapTok) status(P().seasons.all.length + ' dated photos found: pick one in Photo dates.'); }, function (e) { status('Couldn\'t reach Esri\'s photo archive (' + e.message + '). Try again in a minute.'); }); }
     else if (a === 'reloadMap') { mapTiles(P().map || 'esri').forEach(function (t) { const u = TILE_MEM.get(t.url); if (u && /^blob:/.test(u)) URL.revokeObjectURL(u); TILE_MEM.delete(t.url); }); loadMap(); status('Map reloaded.'); }
     else if (a === 'tool') setTool(b.dataset.t);
     else if (a === 'surf') { T.st.surface = b.dataset.s; if (T.st.tool === 'select' || T.st.tool === 'hand') setTool('draw'); side(); }
@@ -2119,6 +2177,7 @@
     else if (t.id === 'trImport' && t.files[0]) { await importSvg(t.files[0]); t.value = ''; }
     else if (t.id === 'trReview' && t.files[0]) { await importSvg(t.files[0], true); t.value = ''; }
     else if (t.id === 'trGpl' && t.files[0]) { await loadGpl(t.files[0]); }
+    else if (t.id === 'trDate') { const ss = P().seasons, v = t.value === '' ? null : ss.all[+t.value]; if (!v) return; T.mapTok = (T.mapTok || 0) + 1; ss.pick = { rel: v.rel, date: v.date }; P().map = 'photo'; T.st.mapOn = true; save(true); loadMap(); drawBar(); status('Photo from ' + v.date + '. Zoom in to see it at full sharpness.'); }
     else if (t.id === 'trOutl') { T.st.outlines = t.checked; draw(); }
     else if (t.id === 'trSnap') { P().snap = t.checked; save(true); toast(t.checked ? 'Snap to neighbours on: points near another shape land on its edge (hold Alt to place one freely).' : 'Snap to neighbours off.'); }
     else if (t.id === 'trCreekW') { snapshot(); const w = +t.value; P().shapes.forEach(function (x) { if (x.surface === 'Creek' && x.kind === 'path') x.width = w; }); save(); draw(); const v = T.root.querySelector('#trCreekWV'); if (v) v.textContent = w + ' m'; status('Every creek is now ' + w + ' m wide. Claude Code fits the real banks from the lidar when it finishes the file.'); }
@@ -2157,7 +2216,7 @@
     else if (lk === 'n') nextDraft();
     else if (lk === 'c') toggleCorner();
     else if (lk === 'f') { const sh = selShape(); if (sh) zoomTo(bbox(outline(sh))); else fit(); }
-    else if (lk === 'q') { const ks = Object.keys(MAPS), i = ks.indexOf(P().map || 'esri'); P().map = ks[(i + 1) % ks.length]; T.st.mapOn = true; save(); loadMap(); drawBar(); }
+    else if (lk === 'q') { const ks = Object.keys(MAPS).filter(function (k) { return !MAPS[k].hidden; }), i = ks.indexOf(P().map || 'esri'); P().map = ks[(i + 1) % ks.length]; T.st.mapOn = true; save(); loadMap(); drawBar(); }
     else if (lk === 'e') { T.st.mapOn = !T.st.mapOn; loadMap(); drawBar(); }
     else return;
     e.preventDefault();
