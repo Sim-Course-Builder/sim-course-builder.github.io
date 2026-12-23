@@ -324,6 +324,20 @@
       const pick = (inside.length ? inside : els).sort(function (a, b) { return dist(a.bounds) - dist(b.bounds); })[0];
       return Object.assign(fromBox(pick.bounds), { how: 'the golf course outline' });
     }
+    // 1.3.108: OpenStreetMap's map servers are often busy; its search (Nominatim) also knows golf course outlines
+    try {
+      const d = 0.05, vb = [lon - d, lat + d, lon + d, lat - d].join(',');
+      const ctl = window.AbortController ? new AbortController() : null; const tm = ctl ? setTimeout(function () { ctl.abort(); }, 15000) : 0;
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=20&bounded=1&viewbox=' + vb + '&q=' + encodeURIComponent('golf course'), { signal: ctl ? ctl.signal : undefined });
+      if (tm) clearTimeout(tm);
+      const js = r.ok ? await r.json() : [];
+      const g = (js || []).filter(function (x) { return x.type === 'golf_course' && x.boundingbox; }).map(function (x) { const bb = x.boundingbox.map(Number); return { minlat: bb[0], maxlat: bb[1], minlon: bb[2], maxlon: bb[3] }; });
+      if (g.length) {
+        const inside = g.filter(function (b) { return lat >= b.minlat && lat <= b.maxlat && lon >= b.minlon && lon <= b.maxlon; });
+        const b = (inside.length ? inside : g).sort(function (a, c) { return dist(a) - dist(c); })[0];
+        if (dist(b) < 5000 || inside.length) return Object.assign(fromBox(b), { how: 'the golf course outline' });
+      }
+    } catch (e) {}
     els = await ask(q2);
     if (els && els.length) {
       const b = { minlat: 90, minlon: 180, maxlat: -90, maxlon: -180 };
@@ -413,7 +427,13 @@
     }
     return out;
   }
-  async function wbJson(url) { const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
+  // 1.3.108: every archive request has a time limit, so a slow Esri server can't leave Summer/Winter stuck
+  async function wbJson(url, ms) {
+    const ctl = window.AbortController ? new AbortController() : null, tm = ctl ? setTimeout(function () { ctl.abort(); }, ms || 15000) : 0;
+    try { const r = await fetch(url, { signal: ctl ? ctl.signal : undefined }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+    catch (e) { throw new Error(e && e.name === 'AbortError' ? 'timed out' : (e && e.message) || 'no connection'); }
+    finally { if (tm) clearTimeout(tm); }
+  }
   // walk the archive from newest to oldest, keeping only the versions where this spot's photo really changed, then read each photo's date
   async function findSeasons() {
     const s = sq(), c = xyToLL(s.size / 2, s.size / 2), z = 17, txy = tileXY(c.lat, c.lon, z), tx = Math.floor(txy[0]), ty = Math.floor(txy[1]);
@@ -422,32 +442,33 @@
     const list = Object.keys(cfg).map(function (k) { const it = cfg[k]; const m = String(it.itemTitle || '').match(/(\d{4}-\d{2}-\d{2})/); return { rel: +k, rd: m ? m[1] : '', meta: it.metadataLayerUrl }; }).filter(function (x) { return x.rd; }).sort(function (a, b) { return a.rd < b.rd ? 1 : -1; });
     const geo = encodeURIComponent(JSON.stringify({ x: c.lon, y: c.lat, spatialReference: { wkid: 4326 } }));
     const dateOf = async function (v) {
-      for (const lid of [5, 4, 6]) {
+      const got = await Promise.all([5, 4, 6].map(async function (lid) {
         try {
-          const q = await wbJson(v.meta + '/' + lid + '/query?f=json&where=1%3D1&outFields=SRC_DATE2,SRC_DATE,NICE_DESC&returnGeometry=false&spatialRel=esriSpatialRelIntersects&geometryType=esriGeometryPoint&inSR=4326&geometry=' + geo);
+          const q = await wbJson(v.meta + '/' + lid + '/query?f=json&where=1%3D1&outFields=SRC_DATE2,SRC_DATE,NICE_DESC&returnGeometry=false&spatialRel=esriSpatialRelIntersects&geometryType=esriGeometryPoint&inSR=4326&geometry=' + geo, 60000);
           const f = q && q.features && q.features[0] && q.features[0].attributes;
           if (f) { let d = f.SRC_DATE2 ? new Date(f.SRC_DATE2) : null; if (!d && f.SRC_DATE) { const sd = String(f.SRC_DATE); d = new Date(sd.slice(0, 4) + '-' + sd.slice(4, 6) + '-' + sd.slice(6, 8)); } if (d && !isNaN(d)) return d.toISOString().slice(0, 10); }
-        } catch (e) { /* try the next level */ }
-      }
-      return null;
+        } catch (e) {}
+        return null;
+      }));
+      return got[0] || got[1] || got[2];
     };
     const mon = function (d) { return +d.slice(5, 7); };
     const isSu = function (d) { return mon(d) >= 5 && mon(d) <= 9; }, isWi = function (d) { return mon(d) === 12 || mon(d) <= 2; }, isWi2 = function (d) { return mon(d) === 11 || mon(d) === 3; };
-    const dated = [], seen = {}; let i = 0, calls = 0;
-    while (i < list.length && calls < 45) {
+    const dated = [], seen = {}, vers = []; let i = 0, calls = 0;
+    while (i < list.length && calls < 45 && vers.length < 14) {
       calls++;
-      let j = null; try { j = await wbJson(WB_BASE + '/MapServer/tilemap/' + list[i].rel + '/' + z + '/' + ty + '/' + tx); } catch (e) { i++; continue; }
+      let j = null; try { j = await wbJson(WB_BASE + '/MapServer/tilemap/' + list[i].rel + '/' + z + '/' + ty + '/' + tx, 10000); } catch (e) { i++; continue; }
       if (!j || !j.data || j.data[0] !== 1) { i++; continue; }
       const actual = j.select && j.select[0] ? +j.select[0] : list[i].rel;
       let k = list.findIndex(function (x) { return x.rel === actual; }); if (k < 0) k = i;
-      if (!seen[list[k].rel]) {
-        seen[list[k].rel] = 1;
-        const d = await dateOf(list[k]);
-        if (d && !dated.some(function (x) { return x.date === d; })) dated.push({ rel: list[k].rel, date: d });
-      }
+      if (!seen[list[k].rel]) { seen[list[k].rel] = 1; vers.push(list[k]); }
       i = Math.max(i, k) + 1;
-      if (dated.some(function (x) { return isSu(x.date); }) && dated.some(function (x) { return isWi(x.date); })) break;
     }
+    if (!vers.length) throw new Error('no photos found');
+    status('Reading the dates of ' + vers.length + ' photos of this place from Esri… (Esri\'s date server can be slow: up to a minute)');
+    const ds = await Promise.all(vers.map(dateOf));
+    vers.forEach(function (v, n) { const d = ds[n]; if (d && !dated.some(function (x) { return x.date === d; })) dated.push({ rel: v.rel, date: d }); });
+    if (!dated.length) throw new Error('Esri\'s photo date server didn\'t answer');
     dated.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     const su = dated.find(function (v) { return isSu(v.date); }), wi = dated.find(function (v) { return isWi(v.date); }) || dated.find(function (v) { return isWi2(v.date); });
     P().seasons = { at: s.e0 + ',' + s.n0 + ',' + s.size, summer: su ? { rel: su.rel, date: su.date } : null, winter: wi ? { rel: wi.rel, date: wi.date } : null, found: dated.length };
@@ -456,10 +477,12 @@
   }
   function seasonsReady() { const s = sq(), ss = P().seasons; return ss && ss.at === s.e0 + ',' + s.n0 + ',' + s.size; }
   async function showSeason(kind) {
+    const tok = T.mapTok = (T.mapTok || 0) + 1;
     if (!seasonsReady()) {
       status('Finding the newest ' + MAPS[kind].label.toLowerCase() + ' photo of this place in Esri\'s photo archive… (about 10-20 seconds, once)');
-      try { await findSeasons(); } catch (e) { status('Couldn\'t reach Esri\'s photo archive (' + e.message + '). Try again in a minute.'); return; }
+      try { if (!T.wbP) T.wbP = findSeasons().finally(function () { T.wbP = null; }); await T.wbP; } catch (e) { status('Couldn\'t reach Esri\'s photo archive (' + e.message + '). Try again in a minute.'); return; }
       drawBar();
+      if (tok !== T.mapTok) { status('Summer and Winter photos are ready.'); return; }   // another map was picked while this one was being looked up
     }
     const it = P().seasons[MAPS[kind].wayback];
     if (!it) { status('Esri has no ' + MAPS[kind].label.toLowerCase() + ' photo of this place (' + (P().seasons.found || 0) + ' dated photos found). Use Aerial or NAIP.'); return; }
@@ -2041,7 +2064,7 @@
     else if (a === 'tool') setTool(b.dataset.t);
     else if (a === 'surf') { T.st.surface = b.dataset.s; if (T.st.tool === 'select' || T.st.tool === 'hand') setTool('draw'); side(); }
     else if (a === 'map' && MAPS[b.dataset.m] && MAPS[b.dataset.m].wayback && !((P().map || 'esri') === b.dataset.m && T.st.mapOn)) { showSeason(b.dataset.m); }
-    else if (a === 'map') { if ((P().map || 'esri') === b.dataset.m && T.st.mapOn) { T.st.mapOn = false; } else { P().map = b.dataset.m; T.st.mapOn = true; save(); } loadMap(); drawBar(); }
+    else if (a === 'map') { T.mapTok = (T.mapTok || 0) + 1; if ((P().map || 'esri') === b.dataset.m && T.st.mapOn) { T.st.mapOn = false; } else { P().map = b.dataset.m; T.st.mapOn = true; save(); } loadMap(); drawBar(); }
     else if (a === 'fit') fit();
     else if (a === 'undo') undo(); else if (a === 'redo') redo();
     else if (a === 'keep' && sh) { snapshot(); delete sh.draft; save(); draw(); nextDraftOrStay(); }
