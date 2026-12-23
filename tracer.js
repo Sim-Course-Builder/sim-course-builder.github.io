@@ -287,7 +287,7 @@
   async function find() {
     const q = (document.getElementById('trFind').value || '').trim(), size = +document.getElementById('trSize').value || 1500, out = document.getElementById('trFindRes');
     const m = q.match(/^\s*(-?\d+(\.\d+)?)\s*,\s*(-?\d+(\.\d+)?)\s*$/);
-    if (m) { squareAt(+m[1], +m[3], size, 'lat, lon'); return; }
+    if (m) { squareAtCourse(+m[1], +m[3], size, 'lat, lon'); return; }
     if (!q) return;
     out.innerHTML = '<span class="soft small">Searching…</span>';
     try {
@@ -297,6 +297,60 @@
       T.found = js;
       out.innerHTML = js.map(function (x, i) { return '<div><button type="button" class="btn small-btn" data-tr="pick" data-i="' + i + '">Use</button> <span class="small">' + esc(x.display_name) + '</span></div>'; }).join('') + '<div class="small mute">Search © OpenStreetMap contributors (Nominatim)</div>';
     } catch (e) { out.innerHTML = '<span class="small">Search failed (' + esc(e.message) + '). Paste lat, lon instead.</span>'; }
+  }
+  // 1.3.107: the square is centred on the golf course itself (the middle of its OpenStreetMap outline, or of its
+  // fairways, greens and tees if it has no outline), whatever point the search gave and whatever size the square is
+  async function courseCentre(lat, lon, bbHint) {
+    const q = '[out:json][timeout:25];(way["leisure"="golf_course"](around:3000,' + lat + ',' + lon + ');relation["leisure"="golf_course"](around:3000,' + lat + ',' + lon + '););out bb;';
+    const q2 = '[out:json][timeout:25];way["golf"~"^(fairway|green|tee)$"](around:1500,' + lat + ',' + lon + ');out bb;';
+    const HOSTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+    const ask = async function (qq) {
+      for (let h = 0; h < HOSTS.length; h++) {
+        try {
+          const ctl = window.AbortController ? new AbortController() : null; const tm = ctl ? setTimeout(function () { ctl.abort(); }, 20000) : 0;
+          const r = await fetch(HOSTS[h], { method: 'POST', body: 'data=' + encodeURIComponent(qq), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctl ? ctl.signal : undefined });
+          if (tm) clearTimeout(tm);
+          if (r.ok) { const j = await r.json(); if (j && Array.isArray(j.elements)) return j.elements.filter(function (e) { return e.bounds; }); }
+        } catch (e) {}
+      }
+      return null;
+    };
+    const fromBox = function (b) { const u1 = ll2utm(b.minlat, b.minlon), u2 = ll2utm(b.maxlat, b.maxlon); return { lat: (b.minlat + b.maxlat) / 2, lon: (b.minlon + b.maxlon) / 2, ext: Math.max(Math.abs(u2.e - u1.e), Math.abs(u2.n - u1.n)) }; };
+    const u0 = ll2utm(lat, lon);
+    const dist = function (b) { const c = ll2utm((b.minlat + b.maxlat) / 2, (b.minlon + b.maxlon) / 2); return Math.hypot(c.e - u0.e, c.n - u0.n); };
+    let els = await ask(q);
+    if (els && els.length) {
+      const inside = els.filter(function (e) { const b = e.bounds; return lat >= b.minlat && lat <= b.maxlat && lon >= b.minlon && lon <= b.maxlon; });
+      const pick = (inside.length ? inside : els).sort(function (a, b) { return dist(a.bounds) - dist(b.bounds); })[0];
+      return Object.assign(fromBox(pick.bounds), { how: 'the golf course outline' });
+    }
+    els = await ask(q2);
+    if (els && els.length) {
+      const b = { minlat: 90, minlon: 180, maxlat: -90, maxlon: -180 };
+      els.forEach(function (e) { b.minlat = Math.min(b.minlat, e.bounds.minlat); b.minlon = Math.min(b.minlon, e.bounds.minlon); b.maxlat = Math.max(b.maxlat, e.bounds.maxlat); b.maxlon = Math.max(b.maxlon, e.bounds.maxlon); });
+      return Object.assign(fromBox(b), { how: 'the course\'s fairways, greens and tees' });
+    }
+    if (bbHint) return Object.assign(fromBox(bbHint), { how: 'the search result\'s outline' });
+    return null;
+  }
+  async function squareAtCourse(lat, lon, size, from, bbHint, keepIfNone) {
+    status('Finding the middle of the golf course…');
+    const tok = T.sqTok = (T.sqTok || 0) + 1;
+    const c = await courseCentre(lat, lon, bbHint);
+    if (tok !== T.sqTok) return;   // a newer search or Centre on course click has taken over
+    if (!c && keepIfNone) { status('Couldn\'t find this golf course on OpenStreetMap (or its servers are busy), so the square wasn\'t moved. Try again in a minute, or use Map area and paste the lat, lon of the course\'s middle.'); return; }
+    if (!c) { status('Couldn\'t find the golf course on OpenStreetMap near there, so the square is centred on the point you gave.'); squareAt(lat, lon, size, from); return; }
+    let sz = size; const need = Math.ceil((c.ext + 200) / 50) * 50;
+    if (need > sz) sz = need;
+    const before = JSON.stringify(sq() || null);
+    squareAt(c.lat, c.lon, sz, from);
+    if (JSON.stringify(sq() || null) === before) { status(''); return; }
+    status('Square centred on ' + c.how + (sz > size ? ', and made ' + sz + ' m so the whole course fits' : '') + '.');
+  }
+  async function recentre() {
+    const s = sq(); if (!s) return;
+    const c = xyToLL(s.size / 2, s.size / 2);
+    await squareAtCourse(c.lat, c.lon, s.size, s.from || 'search', null, true);
   }
   function squareAt(lat, lon, size, from) {
     const u = ll2utm(lat, lon), epsg = (u.south ? 32700 : 32600) + u.zone;
@@ -438,8 +492,12 @@
       const c = await caches.open(TILE_CACHE);
       let r = await c.match(url);
       if (!r) {
-        r = await fetch(url, { mode: 'cors' });
-        if (!r.ok || !/image/.test(r.headers.get('content-type') || '')) throw new Error('not an image');
+        // 1.3.107: a busy server gets three tries before the piece is given up on
+        for (let k = 0; k < 3; k++) {
+          try { r = await fetch(url, { mode: 'cors' }); if (r.ok && /image/.test(r.headers.get('content-type') || '')) break; } catch (e) {}
+          r = null; await new Promise(function (res) { setTimeout(res, 1500 * (k + 1)); });
+        }
+        if (!r) throw new Error('not an image');
         try { await c.put(url, r.clone()); trimTiles(c); } catch (e) {}
       }
       const u = URL.createObjectURL(await r.blob());
@@ -460,7 +518,8 @@
       if (t.tf) im.setAttribute('transform', t.tf);
       const hit = TILE_MEM.get(t.url);
       if (hit) im.setAttribute('href', hit); else tileHref(t.url).then(function (u) { im.setAttribute('href', u); });
-      im.addEventListener('error', function () { status('A ' + MAPS[kind].label + ' map piece did not load (no picture for this place, or the server is busy). Try another map or Reload map.'); });
+      let tries = 0;
+      im.addEventListener('error', function () { if (tries < 2) { tries++; setTimeout(function () { im.setAttribute('href', t.url + (t.url.indexOf('?') >= 0 ? '&' : '?') + '_r=' + tries); }, 3000 * tries); return; } status('A ' + MAPS[kind].label + ' map piece did not load (no picture for this place, or the server is busy). Click Reload map in the top bar in a minute.'); });
       T.gMap.appendChild(im);
     });
   }
@@ -1836,7 +1895,10 @@
     b.innerHTML = tool('select', 'Select', 'V') + tool('draw', 'Draw', 'P') + tool('path', 'Path', 'L') + tool('hand', 'Hand', 'H') +
       '<button type="button" class="btn small-btn" data-tr="undo" title="Ctrl+Z">Undo</button><button type="button" class="btn small-btn" data-tr="redo" title="Ctrl+Y">Redo</button>' +
       '<span class="tr-sep"></span>' + Object.keys(MAPS).map(function (k) { return '<button type="button" class="btn small-btn' + ((P().map || 'esri') === k && T.st.mapOn ? ' on' : '') + '" data-tr="map" data-m="' + k + '" title="' + esc(MAPS[k].note) + '">' + MAPS[k].label + (MAPS[k].wayback && seasonsReady() && P().seasons[MAPS[k].wayback] ? ' \'' + P().seasons[MAPS[k].wayback].date.slice(2, 4) : '') + '</button>'; }).join('') +
-      '<label class="small soft"><input type="checkbox" id="trOutl"' + (T.st.outlines ? ' checked' : '') + '> Outlines</label>' +
+      '<button type="button" class="btn small-btn" data-tr="reloadMap" title="Downloads the map again, if a piece is missing (dark square)">Reload map</button>' +
+      '<button type="button" class="btn small-btn" data-tr="recentre" title="Moves the square so the golf course is in the middle (same size, or bigger if the course doesn\'t fit)">Centre on course</button>' +
+      '<button type="button" class="btn small-btn" data-tr="newSquare" title="Pick a different place or square size">Map area</button>' +
+      '<span class="tr-sep"></span><label class="small soft"><input type="checkbox" id="trOutl"' + (T.st.outlines ? ' checked' : '') + '> Outlines</label>' +
       '<label class="small soft" title="Snap to neighbours: a point placed or dragged near another shape lands exactly on its edge, and two points in a row on the same shape follow its edge between them, so shapes meet with no gap or overlap. Hold Alt to place one point freely."><input type="checkbox" id="trSnap"' + (snapOn() ? ' checked' : '') + '> Snap</label>' +
       '<label class="small soft" title="Smooth edges: Through points = the curve goes through every point you click. BSpline = like Inkscape\'s BSpline tool, the curve is pulled towards each point, always smooth, never bulges past your points. Corners (C) stay sharp either way."><select id="trCurve"><option value="through"' + (P().curve === 'bspline' ? '' : ' selected') + '>Curves: through points</option><option value="bspline"' + (P().curve === 'bspline' ? ' selected' : '') + '>Curves: BSpline</option></select></label>' +
       '<label class="small soft" title="How solid the shapes are (like Inkscape\'s layer opacity). 100 % hides the aerial under them.">Opacity <input type="range" id="trOpa" min="0" max="100" step="5" value="' + Math.round(opa() * 100) + '" style="width:80px;vertical-align:middle"> <span id="trOpaV">' + Math.round(opa() * 100) + '%</span></label>' +
@@ -1973,7 +2035,9 @@
     const a = b.dataset.tr, sh = selShape();
     if (a === 'useCourse') useCourse();
     else if (a === 'find') find();
-    else if (a === 'pick') { const x = T.found[+b.dataset.i]; let size = +document.getElementById('trSize').value || 1500; if (x.boundingbox && /golf/i.test((x.type || '') + (x.class || ''))) { const bb = x.boundingbox.map(Number); const u1 = ll2utm(bb[0], bb[2]), u2 = ll2utm(bb[1], bb[3]); size = Math.max(size, Math.ceil((Math.max(Math.abs(u2.e - u1.e), Math.abs(u2.n - u1.n)) + 300) / 250) * 250); } if (!P().name) P().name = String(x.display_name).split(',')[0]; squareAt(+x.lat, +x.lon, size, 'search: ' + String(x.display_name).split(',').slice(0, 2).join(',')); }
+    else if (a === 'pick') { const x = T.found[+b.dataset.i]; const size = +document.getElementById('trSize').value || 1500; let hint = null; if (x.boundingbox && /golf/i.test((x.type || '') + (x.class || ''))) { const bb = x.boundingbox.map(Number); hint = { minlat: bb[0], maxlat: bb[1], minlon: bb[2], maxlon: bb[3] }; } if (!P().name) P().name = String(x.display_name).split(',')[0]; squareAtCourse(+x.lat, +x.lon, size, 'search: ' + String(x.display_name).split(',').slice(0, 2).join(','), hint); }
+    else if (a === 'recentre') recentre();
+    else if (a === 'reloadMap') { mapTiles(P().map || 'esri').forEach(function (t) { const u = TILE_MEM.get(t.url); if (u && /^blob:/.test(u)) URL.revokeObjectURL(u); TILE_MEM.delete(t.url); }); loadMap(); status('Map reloaded.'); }
     else if (a === 'tool') setTool(b.dataset.t);
     else if (a === 'surf') { T.st.surface = b.dataset.s; if (T.st.tool === 'select' || T.st.tool === 'hand') setTool('draw'); side(); }
     else if (a === 'map' && MAPS[b.dataset.m] && MAPS[b.dataset.m].wayback && !((P().map || 'esri') === b.dataset.m && T.st.mapOn)) { showSeason(b.dataset.m); }
