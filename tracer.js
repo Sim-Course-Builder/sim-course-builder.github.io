@@ -178,6 +178,7 @@
   function blankProject() { return { v: 1, name: '', square: null, shapes: [], map: 'esri', palette: null }; }
   function key() { return 'tracer:' + (T.courseId || 'nocourse'); }
   function save(quiet) {
+    T.snapVer = (T.snapVer || 0) + 1;
     try { localStorage.setItem(key(), JSON.stringify(T.st.proj)); T.st.dirty = true; } catch (e) { if (!quiet) toast('Could not autosave: ' + e.message); }
     // 1.3.29: once Check has run, keep it up to date after every change (no need to press Check again)
     if (T.st.checks && !T.inCheck) { clearTimeout(T.recheckT); T.recheckT = setTimeout(function () { runChecks(true); }, 700); }
@@ -526,6 +527,7 @@
       if (d.kind === 'area' && d.pts.length >= 3) { const f = d.pts[0], near = T.st.hover && dist(T.st.hover, f) < pxToM(12); g.appendChild(el('circle', { cx: f[0], cy: f[1], r: r * (near ? 2 : 1.4), fill: near ? '#6fd08c' : 'none', stroke: '#6fd08c', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' })); }
     }
     draftBar();
+    if (T.st.snapAt) { const q = T.st.snapAt, rr = pxToM(6); g.appendChild(el('path', { d: 'M' + (q[0] - rr) + ' ' + q[1] + ' L' + q[0] + ' ' + (q[1] - rr) + ' L' + (q[0] + rr) + ' ' + q[1] + ' L' + q[0] + ' ' + (q[1] + rr) + ' Z', fill: 'none', stroke: '#FF6BD6', 'stroke-width': 2.5, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' })); }
     if (T.st.flash) { const b = T.st.flash; g.appendChild(el('circle', { cx: b[0], cy: b[1], r: pxToM(18), fill: 'none', stroke: '#FF6BD6', 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' })); }
   }
   // 1.3.53: while drawing, two buttons on the map: take back the last point, or finish
@@ -563,7 +565,7 @@
     // 1.3.27: a hero feature is one click where it is (a pin). Hold Shift and click along or around it to outline it instead.
     if (T.st.tool === 'feature' && !e.shiftKey && !(T.st.draft && T.st.draft.pts.length)) { T.st.draft = { surface: 'Feature', kind: 'feature', pts: [m] }; finishDraft(); return; }
     // 1.3.70: while drawing, a click adds a point but a drag moves the map (so moving around never adds stray points)
-    if (T.st.tool === 'draw' || T.st.tool === 'path' || T.st.tool === 'feature') { T.drag = { kind: 'pan', x: e.clientX, y: e.clientY, vb: T.st.vb.slice(), addAt: m }; return; }
+    if (T.st.tool === 'draw' || T.st.tool === 'path' || T.st.tool === 'feature') { const sp = T.st.tool === 'draw' ? snapPt(m, null, e, T.st.surface) : { p: m, hit: null }; T.drag = { kind: 'pan', x: e.clientX, y: e.clientY, vb: T.st.vb.slice(), addAt: sp.p, snapHit: sp.hit }; return; }
     const ptEl = e.target.closest && e.target.closest('.tr-pt');
     const sh = selShape();
     if (ptEl && sh && ptEl.dataset.pt != null) { const i = +ptEl.dataset.pt; T.st.selPt = i; snapshot(); T.drag = { kind: 'pt', i: i, moved: false }; drawUi(); return; }
@@ -579,7 +581,8 @@
   }
   function onMove(e) {
     if (!T.svg) return;
-    if ((T.st.tool === 'draw' || T.st.tool === 'path' || T.st.tool === 'feature') && T.st.draft) { T.st.hover = toM(e.clientX, e.clientY); drawUi(); }
+    if (T.st.tool === 'draw' && !T.drag) { const sp = snapPt(toM(e.clientX, e.clientY), null, e, T.st.surface); const was = !!T.st.snapAt; T.st.snapAt = sp.hit ? sp.p : null; if (T.st.draft) T.st.hover = sp.p; if (T.st.draft || was || T.st.snapAt) drawUi(); }
+    else if ((T.st.tool === 'path' || T.st.tool === 'feature') && T.st.draft) { T.st.hover = toM(e.clientX, e.clientY); drawUi(); }
     const d = T.drag; if (!d) return;
     if (d.kind === 'pan') {
       if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 3) d.moved = true;
@@ -587,15 +590,17 @@
     }
     const sh = selShape(); if (!sh) return;
     const m = toM(e.clientX, e.clientY);
-    if (d.kind === 'pt') { sh.pts[d.i] = m; d.moved = true; }
+    if (d.kind === 'pt') { const sp = sh.kind === 'path' || isF(sh) ? { p: m, hit: null } : snapPt(m, sh.id, e, sh.surface); sh.pts[d.i] = sp.p; d.snapped = !!sp.hit; T.st.snapAt = sp.hit ? sp.p : null; d.moved = true; }
     else if (d.kind === 'shape') { const dx = m[0] - d.from[0], dy = m[1] - d.from[1]; if (Math.abs(dx) + Math.abs(dy) > pxToM(3)) d.moved = true; if (d.moved) sh.pts = d.orig.map(function (p) { return [p[0] + dx, p[1] + dy]; }); }
     draw();
   }
   function onUp() {
     const d = T.drag; T.drag = null; if (!d) return;
-    if (d.kind === 'pan' && d.addAt) { if (!d.moved) addDraftPoint(d.addAt); return; }
+    if (d.kind === 'pan' && d.addAt) { if (!d.moved) addDraftPoint(d.addAt, d.snapHit); return; }
     if (d.kind === 'pan' && d.click && !d.moved && T.st.sel) { T.st.sel = null; T.st.selPt = -1; draw(); side(); return; }
-    if ((d.kind === 'pt' || d.kind === 'shape')) { if (d.moved) { save(); side(); } else T.st.undo.pop(); }
+    if (d.kind === 'pt' && d.moved && d.snapped) { const sh = selShape(); if (sh && sh.kind !== 'path') { sh.corners = sh.corners || sh.pts.map(function () { return false; }); sh.corners[d.i] = true; } }   // a point on a neighbour's edge is sharp, so the edge between stays on it
+    T.st.snapAt = null;
+    if ((d.kind === 'pt' || d.kind === 'shape')) { if (d.moved) { save(); draw(); side(); } else T.st.undo.pop(); }
   }
   // where a click on the drawn edge would go in the shape's point list (-1 if the click isn't on the edge)
   function edgeInsert(sh, m) {
@@ -622,9 +627,75 @@
     snapshot(); sh.pts.splice(best + 1, 0, m); if (sh.corners) sh.corners.splice(best + 1, 0, false); T.st.selPt = best + 1; save(); draw(); side();
   }
 
+  // ---------------- snap to neighbours (1.3.106) ----------------
+  // A point you place or drag near another shape's edge lands exactly on it (on its point if one is close).
+  // Two points in a row on the same neighbour follow that neighbour's edge between them, so the two shapes meet with no gap or overlap.
+  // Hold Alt to place a point freely. The Snap box in the top bar turns it off.
+  function snapOn() { return P().snap !== false; }
+  function snapList() {
+    if (T.snapCache && T.snapCache.ver === T.snapVer) return T.snapCache.list;
+    const list = [];
+    P().shapes.forEach(function (sh) {
+      if (isF(sh) || sh.kind === 'path' || sh.draft || (P().hidden || {})[sh.surface] || sh.pts.length < 3) return;
+      const rings = [flatten(sh, 0.01)].concat((sh.holes || []).map(function (h) { return h.slice(); }));
+      rings.forEach(function (r, ri) {
+        if (r.length < 3) return;
+        // which side of the ring is the neighbour's own surface (its inside, or outside a hole in it)
+        let k = 0, L = 0; for (let i = 0; i < r.length; i++) { const l = dist(r[i], r[(i + 1) % r.length]); if (l > L) { L = l; k = i; } }
+        const a = r[k], c = r[(k + 1) % r.length], nx = -(c[1] - a[1]) / (L || 1), ny = (c[0] - a[0]) / (L || 1), mid = [(a[0] + c[0]) / 2 + nx * 0.02, (a[1] + c[1]) / 2 + ny * 0.02];
+        const leftIn = inside(mid, r), sign = (leftIn ? 1 : -1) * (ri > 0 ? -1 : 1);
+        list.push({ id: sh.id, surface: sh.surface, ri: ri, ring: r, bb: bbox(r), sign: sign });
+      });
+    });
+    T.snapCache = { ver: T.snapVer, list: list };
+    return list;
+  }
+  function snapFind(m, exclude, surface) {
+    const r = pxToM(10), rv = pxToM(7);
+    let best = null;
+    snapList().forEach(function (it) {
+      if (it.id === exclude || (surface && it.surface === surface)) return;   // the same surface is never snapped to: two of them touching is an SVG Jobs error (they get joined instead)
+      const b = it.bb; if (m[0] < b.x - r || m[0] > b.x + b.w + r || m[1] < b.y - r || m[1] > b.y + b.h + r) return;
+      const R = it.ring, n = R.length;
+      for (let i = 0; i < n; i++) {   // a nearby point of the neighbour wins
+        const dv = dist(m, R[i]); if (dv < rv && (!best || best.v === false || dv < best.d)) best = { p: R[i].slice(), d: dv, v: true, it: it, s: i, t: 0 };
+      }
+      if (best && best.v) return;
+      for (let i = 0; i < n; i++) {
+        const a = R[i], c = R[(i + 1) % n], dx = c[0] - a[0], dy = c[1] - a[1], L = dx * dx + dy * dy;
+        let t = L ? ((m[0] - a[0]) * dx + (m[1] - a[1]) * dy) / L : 0; t = Math.max(0, Math.min(1, t));
+        const q = [a[0] + t * dx, a[1] + t * dy], dd = dist(m, q);
+        if (dd < r && (!best || (!best.v && dd < best.d))) best = { p: q, d: dd, v: false, it: it, s: i, t: t };
+      }
+    });
+    if (best) best.p = snapNudge(best.it, best.s, best.v, best.p);
+    return best;
+  }
+  // 5 cm into the neighbour, so the two shapes always overlap a little and never leave a gap for the rough to show through
+  const SNAP_IN = 0.05;
+  function snapNormal(it, i) { const R = it.ring, n = R.length, a = R[((i % n) + n) % n], c = R[(((i + 1) % n) + n) % n], L = dist(a, c) || 1; return [-(c[1] - a[1]) / L * it.sign, (c[0] - a[0]) / L * it.sign]; }
+  function snapNudge(it, s, onVertex, p) {
+    let nv = snapNormal(it, s);
+    if (onVertex) { const nb = snapNormal(it, s - 1); nv = [nv[0] + nb[0], nv[1] + nb[1]]; const l = Math.hypot(nv[0], nv[1]) || 1; nv = [nv[0] / l, nv[1] / l]; }
+    return [p[0] + nv[0] * SNAP_IN, p[1] + nv[1] * SNAP_IN];
+  }
+  function snapPt(m, exclude, ev, surface) { if (!snapOn() || (ev && ev.altKey)) return { p: m, hit: null }; const h = snapFind(m, exclude, surface); return h ? { p: h.p, hit: h } : { p: m, hit: null }; }
+  // the neighbour's own points between two snap spots on the same ring, the short way round (empty if they're far apart or on different shapes)
+  function snapFollow(h0, h1) {
+    if (!h0 || !h1 || h0.it.id !== h1.it.id || h0.it.ri !== h1.it.ri) return [];
+    const R = h0.it.ring, n = R.length;
+    const a = h0.s + h0.t, b = h1.s + h1.t, md = function (v) { return ((v % n) + n) % n; };
+    const fwd = [], bwd = [];
+    for (let i = Math.floor(a) + 1, k = 0; k < n && md(i - a) < md(b - a) - 1e-9; i++, k++) fwd.push(snapNudge(h0.it, md(i), true, R[md(i)]));
+    for (let i = Math.ceil(a) - 1, k = 0; k < n && md(a - i) < md(a - b) - 1e-9; i--, k++) bwd.push(snapNudge(h0.it, md(i), true, R[md(i)]));
+    const len = function (pts) { let L = 0, prev = h0.p; pts.forEach(function (q) { L += dist(prev, q); prev = q; }); return L + dist(prev, h1.p); };
+    const lf = len(fwd), lb = len(bwd), pick = lf <= lb ? { pts: fwd, L: lf } : { pts: bwd, L: lb };
+    return pick.L > 400 ? [] : pick.pts;   // a very long way round is not what you meant
+  }
+
   // ---------------- drawing tools ----------------
   function setTool(t) { if (T.st.draft && t !== T.st.tool) finishDraft(); T.st.tool = t; T.st.hover = null; drawBar(); status(t === 'draw' ? 'Click around the edge of the ' + T.st.surface.toLowerCase() + '. Click the first point again (or Enter) to close it. Backspace or Ctrl+Z takes back the last point, Esc cancels.' : t === 'path' ? 'Click along the CENTRE of the path. Enter or double-click finishes.' : t === 'feature' ? 'Hero feature (' + T.st.fkind + '): click on the map where it is. (Optional: hold Shift and click along or around it to outline it, then press Enter.)' : 'Click a shape to select it, drag its points, double-click its edge to add a point, C makes a point sharp.'); }
-  function addDraftPoint(m) {
+  function addDraftPoint(m, hit) {
     if (!T.st.draft) T.st.draft = T.st.tool === 'feature' ? { surface: 'Feature', kind: 'feature', pts: [] } : { surface: T.st.surface, kind: T.st.tool === 'path' ? 'path' : 'area', pts: [], width: T.st.tool === 'path' ? (T.st.surface === 'Creek' ? 2 : +(P().pathWidth || 2.5)) : undefined };
     const d = T.st.draft;
     // a path started on the end of another path carries it on
@@ -633,8 +704,12 @@
       if (near) { snapshot(); if (dist(near.pts[0], m) < 1.5) near.pts.reverse(); T.st.extend = near.id; d.pts = []; }
     }
     if (d.pts.length && dist(d.pts[d.pts.length - 1], m) < pxToM(3)) return;
-    if (d.kind === 'area' && d.pts.length >= 3 && dist(d.pts[0], m) < pxToM(12)) { finishDraft(); return; }   // 1.3.53: click the first point to close it
-    d.pts.push(m); drawUi();
+    if (d.kind === 'area' && d.pts.length >= 3 && dist(d.pts[0], m) < pxToM(12)) {   // 1.3.53: click the first point to close it
+      finishDraft(); return;
+    }
+    d.hits = d.hits || []; d.sharp = d.sharp || [];
+    if (d.kind === 'area' && hit) { const fol = snapFollow(d.hits[d.hits.length - 1], hit); fol.forEach(function (q) { d.pts.push(q); d.sharp.push(true); d.hits.push(null); }); }
+    d.pts.push(m); d.sharp.push(!!hit); d.hits.push(hit || null); drawUi();
   }
   function finishDraft() {
     const d = T.st.draft; T.st.draft = null; T.st.hover = null;
@@ -653,9 +728,13 @@
       return;
     }
     if ((d.kind === 'path' && d.pts.length < 2) || (d.kind !== 'path' && d.pts.length < 3)) { drawUi(); status('Too few points: that shape was not kept.'); return; }
+    if (d.kind === 'area' && d.hits && d.hits.length) {   // closing the shape: if the last and first points are on the same neighbour, follow its edge back round
+      let hl = null; for (let i = d.hits.length - 1; i >= 0 && !hl; i--) if (d.hits[i]) hl = i === d.hits.length - 1 ? d.hits[i] : null;
+      const fol = snapFollow(hl, d.hits[0]); fol.forEach(function (q) { d.pts.push(q); d.sharp.push(true); });
+    }
     snapshot();
     const sharp = surf(d.surface)[3] === 'sharp';
-    const sh = { id: uid(), surface: d.surface, kind: d.kind, pts: d.pts, corners: d.pts.map(function () { return sharp && d.kind !== 'path'; }), width: d.width };
+    const sh = { id: uid(), surface: d.surface, kind: d.kind, pts: d.pts, corners: d.pts.map(function (q, i) { return d.kind !== 'path' && (sharp || !!(d.sharp && d.sharp[i])); }), width: d.width };
     // 1.3.55: back to Select when a shape is finished, so the next click moves the map instead of starting a new shape
     P().shapes.push(sh); T.st.sel = null; save(); draw(); side(); drawBar();   // 1.3.70: stay on the same surface, ready for the next one
     status(d.surface + ' added. Click to start the next ' + d.surface.toLowerCase() + ', drag to move the map, V to select and fix a shape.');
@@ -1010,8 +1089,8 @@
       if (!ok) { const n = near(m.surface, mc); out.push({ k: 'revChanged', lv: 'warn', text: 'Your ' + m.surface.toLowerCase() + (m.hole ? ' (hole ' + m.hole + ')' : '') + ' was changed or is missing in Claude Code\'s file.', id: n ? n.id : null, at: mc, mine: m.id }); }
     });
   }
-  // 1.3.100: SVG Jobs neck check, as the playbook describes it: each shape's VISIBLE part (after every shape drawn above it is cut away),
-  // shrunk and grown back by 0.18 m (0.35 m safety margin over SVG Jobs' 0.24 m). A part that splits or disappears is a neck.
+  // SVG Jobs neck check (1.3.106): each shape ON ITS OWN, before the shapes above are cut away (SVG Jobs blends 0.12 m each side, so a part needs
+  // to be wider than about 0.25 m; overlapping shapes above doesn't matter), shrunk and grown back by 0.18 m (0.35 m safety margin). A part that splits or disappears is a neck.
   // Done on an exact raster (our own scanline fill, 0.06 m pixels, no antialiasing) in 90 m tiles, so it runs in the browser.
   function fillPoly(buf, W, H, x0, y0, res, rings, val, nonzero) {
     // rings: arrays of [x,y] in metres; fills pixel centres inside (even-odd, or nonzero for path outlines). Active-edge scanline.
@@ -1081,12 +1160,13 @@
       if (!here.length) continue;
       if (done % 6 === 0) { if (progress) progress(done, tiles.length); await new Promise(function (r) { setTimeout(r, 0); }); }
       buf.fill(0);
-      here.forEach(function (o) { fillPoly(buf, W, H, x0, y0, res, o.rings, o.val, o.nz); });
-      // each shape's box inside the tile, so the work is done on just that crop
-      const bx = {}; for (let y = 0; y < H; y++) { const o = y * W; for (let x = 0; x < W; x++) { const v = buf[o + x]; if (!v) continue; const e = bx[v]; if (!e) bx[v] = [x, x, y, y]; else { if (x < e[0]) e[0] = x; if (x > e[1]) e[1] = x; if (y < e[2]) e[2] = y; if (y > e[3]) e[3] = y; } } }
-      Object.keys(bx).forEach(function (vk) {
+      // 2026-12-23: each shape is measured on its own, as SVG Jobs does: it needs every part of a shape wider than about 0.25 m (a 0.12 m blend on each side)
+      // BEFORE the shapes above are cut away, so overlapping the shapes above doesn't matter
+      here.forEach(function (o0) {
+        fillPoly(buf, W, H, x0, y0, res, o0.rings, o0.val, o0.nz);
+        (function (vk) {
         const v = +vk, o = list[v - 1]; if (found[o.sh.id] && found[o.sh.id].length >= 3) return;
-        const e = bx[v], gx0 = Math.max(0, e[0] - R - 2), gx1 = Math.min(W - 1, e[1] + R + 2), gy0 = Math.max(0, e[2] - R - 2), gy1 = Math.min(H - 1, e[3] + R + 2);
+        const e = [Math.max(0, Math.floor((o.b.x - x0) / res)), Math.min(W - 1, Math.ceil((o.b.x + o.b.w - x0) / res)), Math.max(0, Math.floor((o.b.y - y0) / res)), Math.min(H - 1, Math.ceil((o.b.y + o.b.h - y0) / res))], gx0 = Math.max(0, e[0] - R - 2), gx1 = Math.min(W - 1, e[1] + R + 2), gy0 = Math.max(0, e[2] - R - 2), gy1 = Math.min(H - 1, e[3] + R + 2);
         const w = gx1 - gx0 + 1, h = gy1 - gy0 + 1, N = w * h;
         const m = mask.subarray(0, N), opn = op.subarray(0, N), tp = tmp.subarray(0, N), lb = lab.subarray(0, N), lb2 = lab2.subarray(0, N);
         for (let y = 0; y < h; y++) { const so = (y + gy0) * W + gx0, d = y * w; for (let x = 0; x < w; x++) m[d + x] = buf[so + x] === v ? 1 : 0; }
@@ -1116,10 +1196,12 @@
           }
           if (at && at[0] >= t[0] && at[1] >= t[1] && at[0] < t[0] + TILE && at[1] < t[1] + TILE) { (found[o.sh.id] = found[o.sh.id] || []).push(at); }
         }
+        })(o0.val);
+        fillPoly(buf, W, H, x0, y0, res, o0.rings, 0, o0.nz);
       });
     }
     const out = [];
-    Object.keys(found).forEach(function (id) { const sh = P().shapes.find(function (x) { return x.id === id; }); found[id].slice(0, 3).forEach(function (at) { out.push({ k: 'neck', lv: 'error', text: (sh ? sh.surface : 'Shape') + ' has a thin spot (under 0.35 m after the shapes on top are cut away): SVG Jobs rejects it. Widen it, or trim it off.', id: id, at: at }); }); });
+    Object.keys(found).forEach(function (id) { const sh = P().shapes.find(function (x) { return x.id === id; }); found[id].slice(0, 3).forEach(function (at) { out.push({ k: 'neck', lv: 'error', text: (sh ? sh.surface : 'Shape') + ' has a thin spot (under 0.35 m wide): SVG Jobs needs every part of a shape wider than about 0.25 m (its blend takes 0.12 m on each side), measured before the shapes on top are cut away. Widen it, or trim it off.', id: id, at: at }); }); });
     return out;
   }
   // sharp corners on smooth surfaces (a spike: the edge turns back on itself within about half a metre)
@@ -1267,7 +1349,7 @@
     noDeep: ['no woods or brush marked as Deep Rough: outline them (7), the Winter photo shows them best', 'no woods or brush marked'],
     noPark: ['no car park or drive drawn: Pull map shapes adds them, or draw them in Concrete', 'no car park or drive drawn'],
     multi: ['path in Claude Code\'s file holds several separate pieces (SVG Jobs stops the job)', 'paths in Claude Code\'s file hold several separate pieces (SVG Jobs stops the job)'],
-    neck: ['thin spot (under 0.35 m where it shows): SVG Jobs rejects it, widen it or trim it off', 'thin spots (under 0.35 m where they show): SVG Jobs rejects them, widen or trim each one'],
+    neck: ['thin spot (part of the shape under 0.35 m wide): SVG Jobs rejects it, widen it or trim it off', 'thin spots (parts of shapes under 0.35 m wide): SVG Jobs rejects them, widen or trim each one'],
     spike: ['sharp spike on a smooth shape: round it off', 'sharp spikes on smooth shapes: round each one off'],
     revCreek: ['creek went onto the Concrete layer in Claude Code\'s file', 'creeks went onto the Concrete layer in Claude Code\'s file'],
     revDeep: ['deep rough in Claude Code\'s file that you didn\'t draw', 'deep rough shapes in Claude Code\'s file that you didn\'t draw'],
@@ -1371,7 +1453,7 @@
     }
     if (key === 'neck' || key === 'spike') {
       const items = gr.items.map(function (c) { const sh = P().shapes.find(function (x) { return x.id === c.id; }); return (sh ? sh.surface : '?') + ' ' + c.id + (sh && sh.hole ? ' (hole ' + sh.hole + ')' : ''); });
-      const body = 'From the Tracer\'s Check: ' + gr.items.length + ' ' + (key === 'neck' ? 'thin spots (under 0.35 m where they show, after the shapes above are cut away)' : 'sharp spikes on smooth shapes') + ' in ' + (P().reviewFile ? 'your finished file ' + P().reviewFile : 'my tracing') + '. Fix all of them by script' + (key === 'neck' ? ' (shrink and grow each visible part by 0.18 m; where a band has to run thinner, end it or split it there)' : ' (round each spike off, keep the rest of the edge)') + ', on a backed-up copy of ' + (P().reviewFile ? 'your file' : 'the course SVG') + '. Change nothing else. Shapes: ' + items.slice(0, 60).join(', ') + (items.length > 60 ? ', …' : '') + '. Then run the neck check again on the written file (it must find none) and show me the file in the Reviewer.';
+      const body = 'From the Tracer\'s Check: ' + gr.items.length + ' ' + (key === 'neck' ? 'thin spots (parts of a shape under 0.35 m wide, measured on the shape itself before the shapes above are cut away: SVG Jobs needs over about 0.25 m)' : 'sharp spikes on smooth shapes') + ' in ' + (P().reviewFile ? 'your finished file ' + P().reviewFile : 'my tracing') + '. Fix all of them by script' + (key === 'neck' ? ' (shrink and grow each visible part by 0.18 m; where a band has to run thinner, end it or split it there)' : ' (round each spike off, keep the rest of the edge)') + ', on a backed-up copy of ' + (P().reviewFile ? 'your file' : 'the course SVG') + '. Change nothing else. Shapes: ' + items.slice(0, 60).join(', ') + (items.length > 60 ? ', …' : '') + '. Then run the neck check again on the written file (it must find none) and show me the file in the Reviewer.';
       if (T.api && T.api.writeInbox && T.api.S.current && !T.api.S.current.demo) { T.api.writeInbox('FIX ALL FROM THE TRACER CHECK', body).then(function (k) { toast('Sent to Claude Code (inbox item ' + k + '). It fixes them by script.'); }).catch(function (e) { toast('Could not send: ' + e.message); }); }
       else toast('Open your course on the Start page first.');
       return;
@@ -1755,6 +1837,7 @@
       '<button type="button" class="btn small-btn" data-tr="undo" title="Ctrl+Z">Undo</button><button type="button" class="btn small-btn" data-tr="redo" title="Ctrl+Y">Redo</button>' +
       '<span class="tr-sep"></span>' + Object.keys(MAPS).map(function (k) { return '<button type="button" class="btn small-btn' + ((P().map || 'esri') === k && T.st.mapOn ? ' on' : '') + '" data-tr="map" data-m="' + k + '" title="' + esc(MAPS[k].note) + '">' + MAPS[k].label + (MAPS[k].wayback && seasonsReady() && P().seasons[MAPS[k].wayback] ? ' \'' + P().seasons[MAPS[k].wayback].date.slice(2, 4) : '') + '</button>'; }).join('') +
       '<label class="small soft"><input type="checkbox" id="trOutl"' + (T.st.outlines ? ' checked' : '') + '> Outlines</label>' +
+      '<label class="small soft" title="Snap to neighbours: a point placed or dragged near another shape lands exactly on its edge, and two points in a row on the same shape follow its edge between them, so shapes meet with no gap or overlap. Hold Alt to place one point freely."><input type="checkbox" id="trSnap"' + (snapOn() ? ' checked' : '') + '> Snap</label>' +
       '<label class="small soft" title="Smooth edges: Through points = the curve goes through every point you click. BSpline = like Inkscape\'s BSpline tool, the curve is pulled towards each point, always smooth, never bulges past your points. Corners (C) stay sharp either way."><select id="trCurve"><option value="through"' + (P().curve === 'bspline' ? '' : ' selected') + '>Curves: through points</option><option value="bspline"' + (P().curve === 'bspline' ? ' selected' : '') + '>Curves: BSpline</option></select></label>' +
       '<label class="small soft" title="How solid the shapes are (like Inkscape\'s layer opacity). 100 % hides the aerial under them.">Opacity <input type="range" id="trOpa" min="0" max="100" step="5" value="' + Math.round(opa() * 100) + '" style="width:80px;vertical-align:middle"> <span id="trOpaV">' + Math.round(opa() * 100) + '%</span></label>' +
       '<button type="button" class="btn small-btn" data-tr="fit" title="F">Fit</button>';
@@ -1950,6 +2033,7 @@
     else if (t.id === 'trReview' && t.files[0]) { await importSvg(t.files[0], true); t.value = ''; }
     else if (t.id === 'trGpl' && t.files[0]) { await loadGpl(t.files[0]); }
     else if (t.id === 'trOutl') { T.st.outlines = t.checked; draw(); }
+    else if (t.id === 'trSnap') { P().snap = t.checked; save(true); toast(t.checked ? 'Snap to neighbours on: points near another shape land on its edge (hold Alt to place one freely).' : 'Snap to neighbours off.'); }
     else if (t.id === 'trCreekW') { snapshot(); const w = +t.value; P().shapes.forEach(function (x) { if (x.surface === 'Creek' && x.kind === 'path') x.width = w; }); save(); draw(); const v = T.root.querySelector('#trCreekWV'); if (v) v.textContent = w + ' m'; status('Every creek is now ' + w + ' m wide. Claude Code fits the real banks from the lidar when it finishes the file.'); }
     else if (t.id === 'trCurve') { P().curve = t.value; save(true); draw(); drawUi(); status(t.value === 'bspline' ? 'BSpline curves: smooth, pulled towards your points (like Inkscape\'s BSpline). Corners (C) stay sharp.' : 'Curves go through every point you click.'); }
     else if (t.id === 'trOpa') { P().opacity = (+t.value) / 100; save(true); draw(); const v = T.root.querySelector('#trOpaV'); if (v) v.textContent = t.value + '%'; }
@@ -1968,7 +2052,7 @@
     const tg = e.target;
     if (tg && /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)) { if (e.key === 'Escape' || (e.key === 'Enter' && tg.tagName === 'INPUT')) tg.blur(); return; }
     const k = e.key;
-    if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'Z')) { e.preventDefault(); if (!e.shiftKey && T.st.draft && T.st.draft.pts.length) { T.st.draft.pts.pop(); if (!T.st.draft.pts.length) T.st.draft = null; drawUi(); return; } if (e.shiftKey) redo(); else undo(); return; }
+    if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'Z')) { e.preventDefault(); if (!e.shiftKey && T.st.draft && T.st.draft.pts.length) { T.st.draft.pts.pop(); if (T.st.draft.sharp) T.st.draft.sharp.pop(); if (T.st.draft.hits) T.st.draft.hits.pop(); if (!T.st.draft.pts.length) T.st.draft = null; drawUi(); return; } if (e.shiftKey) redo(); else undo(); return; }
     if ((e.ctrlKey || e.metaKey) && (k === 'y' || k === 'Y')) { e.preventDefault(); redo(); return; }
     if ((e.ctrlKey || e.metaKey) && (k === 's' || k === 'S')) { e.preventDefault(); saveToCourse(false); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1980,7 +2064,7 @@
     else if (lk === 'v') setTool('select'); else if (lk === 'p') setTool('draw'); else if (lk === 'l') setTool('path'); else if (lk === 'h') setTool('hand');
     else if (k === 'Enter') finishDraft();
     else if (k === 'Escape') { if (T.st.draft) { T.st.draft = null; T.st.extend = null; drawUi(); } else { T.st.sel = null; T.st.selPt = -1; draw(); side(); } }
-    else if ((k === 'Backspace' || k === 'Delete') && T.st.draft) { T.st.draft.pts.pop(); if (!T.st.draft.pts.length) T.st.draft = null; drawUi(); }
+    else if ((k === 'Backspace' || k === 'Delete') && T.st.draft) { T.st.draft.pts.pop(); if (T.st.draft.sharp) T.st.draft.sharp.pop(); if (T.st.draft.hits) T.st.draft.hits.pop(); if (!T.st.draft.pts.length) T.st.draft = null; drawUi(); }
     else if (k === 'Delete' || k === 'Backspace') delSel();
     else if (lk === 'k') { const sh = selShape(); if (sh && sh.draft) { snapshot(); delete sh.draft; save(); draw(); nextDraftOrStay(); } }
     else if (lk === 'n') nextDraft();
@@ -1992,5 +2076,5 @@
     e.preventDefault();
   }
 
-  window.CourseTracer = { html: html, mount: mount, reviewAuto: function (id) { return reviewAuto(id); }, _t: { runChecks: runChecks, draw: draw, side: side, reviewDiff: reviewDiff, neckCheck: neckCheck, spikeCheck: spikeCheck, ll2utm: ll2utm, utm2ll: utm2ll, flatten: flatten, pathOutline: pathOutline, osmToShapes: osmToShapes, exportSvg: exportSvg, featSig: featSig, xyToLL: xyToLL, T: T } };
+  window.CourseTracer = { html: html, mount: mount, reviewAuto: function (id) { return reviewAuto(id); }, _t: { snapFind: snapFind, snapFollow: snapFollow, runChecks: runChecks, draw: draw, side: side, reviewDiff: reviewDiff, neckCheck: neckCheck, spikeCheck: spikeCheck, ll2utm: ll2utm, utm2ll: utm2ll, flatten: flatten, pathOutline: pathOutline, osmToShapes: osmToShapes, exportSvg: exportSvg, featSig: featSig, xyToLL: xyToLL, T: T } };
 })();
