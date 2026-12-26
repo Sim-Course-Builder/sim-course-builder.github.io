@@ -1139,7 +1139,7 @@
     let lastH = '#';
     // 1.3.68: one width for every creek, set by eye against the photo (Claude Code then fits the real channel from the lidar)
     const cw = k === 'Creek' && all.some(function (x) { return x.kind === 'path'; }) ? '<label class="small soft" title="Width of every creek line. Match it to the channel on the photo; Claude Code uses this width as it is.">All creeks <input type="range" id="trCreekW" min="1" max="30" step="0.5" value="' + (all.find(function (x) { return x.kind === 'path'; }).width || 2) + '" style="width:110px;vertical-align:middle"> <span id="trCreekWV">' + (all.find(function (x) { return x.kind === 'path'; }).width || 2) + ' m</span></label>' : '';
-    return '<div class="tr-objs">' + cw + '<div class="row"><button type="button" class="btn small-btn" data-tr="lyrDelAll" data-s="' + esc(k) + '">Delete all ' + all.length + '</button>' + (all.some(function (x) { return x.draft; }) ? '<button type="button" class="btn small-btn" data-tr="lyrKeep" data-s="' + esc(k) + '">Keep the ' + all.filter(function (x) { return x.draft; }).length + ' to check</button>' : '') + '</div>' + sorted.map(function (x, i) {
+    return '<div class="tr-objs">' + cw + '<div class="row"><button type="button" class="btn small-btn" data-tr="lyrDelAll" data-s="' + esc(k) + '">Delete all ' + all.length + '</button>' + (surf(k)[3] === 'smooth' && all.some(function (x) { return x.kind !== 'path' && (sharpCount(x) || isDense(x)); }) ? '<button type="button" class="btn small-btn" data-tr="lyrSmooth" data-s="' + esc(k) + '" title="Makes every ' + esc(k) + ' outline a smooth curve, no sharp points">Make all smooth</button>' : '') + (all.some(function (x) { return x.draft; }) ? '<button type="button" class="btn small-btn" data-tr="lyrKeep" data-s="' + esc(k) + '">Keep the ' + all.filter(function (x) { return x.draft; }).length + ' to check</button>' : '') + '</div>' + sorted.map(function (x, i) {
       const hk = x.hole || '', head = hk !== lastH && (P().holes || []).length ? '<div class="tr-objh">' + (hk === 'P' ? 'Practice' : hk ? 'Hole ' + hk : 'No hole yet') + '</div>' : ''; lastH = hk;
       const o = outline(x), ar = x.kind === 'path' ? 0 : area(o);
       const label = (x.name || (k + ' ' + (i + 1))) + (x.hole ? ' · Hole ' + x.hole : '') + (x.kind === 'path' ? ' · path' : ' · ' + (ar >= 10000 ? (ar / 10000).toFixed(1) + ' ha' : Math.round(ar) + ' m²')) + (x.draft ? ' · draft' : '');
@@ -2043,7 +2043,7 @@
         (sh.src ? '<div class="small mute">From ' + esc(sh.src) + '</div>' : '') +
         '<div class="row">' + (sh.draft ? '<button type="button" class="btn small-btn primary" data-tr="keep">Keep (K)</button>' : '') +
         '<button type="button" class="btn small-btn" data-tr="del">Delete (Del)</button>' +
-        (sh.kind === 'path' ? '<label class="small">Width <input type="number" id="trW" value="' + (sh.width || 2.5) + '" step="0.1" min="0.5" max="20" style="width:64px"> m</label>' : '<button type="button" class="btn small-btn" data-tr="corner" title="C">' + (T.st.selPt >= 0 && sh.corners && sh.corners[T.st.selPt] ? 'Smooth point' : 'Sharp point') + ' (C)</button>') +
+        (sh.kind === 'path' ? '<label class="small">Width <input type="number" id="trW" value="' + (sh.width || 2.5) + '" step="0.1" min="0.5" max="20" style="width:64px"> m</label>' : '<button type="button" class="btn small-btn" data-tr="corner" title="C">' + (T.st.selPt >= 0 && sh.corners && sh.corners[T.st.selPt] ? 'Smooth point' : 'Sharp point') + ' (C)</button>' + (sharpCount(sh) || isDense(sh) ? '<button type="button" class="btn small-btn" data-tr="smoothSh" title="Turns every sharp point into a smooth curve' + (isDense(sh) ? ' and thins the ' + sh.pts.length + ' points (stays within 15 cm)' : '') + '">Make smooth</button>' : '')) +
         '</div><label class="small soft">Surface <select id="trSurfSel">' + SURF.map(function (x) { return '<option' + (x[0] === sh.surface ? ' selected' : '') + '>' + esc(x[0]) + '</option>'; }).join('') + '</select></label>' +
         ((P().holes || []).length && sh.kind !== 'path' ? '<label class="small soft">Hole <select id="trHoleSel"><option value="">' + (sh.hole ? 'auto (' + sh.hole + ')' : 'auto') + '</option>' + P().holes.map(function (h) { return '<option value="' + h.ref + '"' + (sh.holeSet && sh.hole === h.ref ? ' selected' : '') + '>Hole ' + h.ref + '</option>'; }).join('') + '<option value="P"' + (sh.holeSet && sh.hole === 'P' ? ' selected' : '') + '>Practice / range</option></select></label>' : '') +
         '<div class="small mute">Drag a point to move it. Click the edge to add a point. Delete removes a selected point. Hold Shift and drag to move the whole shape.</div></section>';
@@ -2126,6 +2126,8 @@
     else if (a === 'map') { T.mapTok = (T.mapTok || 0) + 1; if ((P().map || 'esri') === b.dataset.m && T.st.mapOn) { T.st.mapOn = false; } else { P().map = b.dataset.m; T.st.mapOn = true; save(); } loadMap(); drawBar(); }
     else if (a === 'fit') fit();
     else if (a === 'undo') undo(); else if (a === 'redo') redo();
+    else if (a === 'smoothSh' && sh) { snapshot(); const n0 = sh.pts.length; if (smoothShape(sh)) { T.st.selPt = -1; save(); draw(); side(); toast('Smooth now' + (sh.pts.length < n0 ? ' (' + n0 + ' points thinned to ' + sh.pts.length + ', within 15 cm of the original)' : '') + '. Ctrl+Z undoes it.'); } }
+    else if (a === 'lyrSmooth') { const k = b.dataset.s; snapshot(); let n = 0; P().shapes.forEach(function (x) { if (x.surface === k && smoothShape(x)) n++; }); T.st.selPt = -1; save(); draw(); side(); toast(n + ' ' + k + ' shapes made smooth. Ctrl+Z undoes it.'); }
     else if (a === 'keep' && sh) { snapshot(); delete sh.draft; save(); draw(); nextDraftOrStay(); }
     else if (a === 'del') delSel();
     else if (a === 'corner') toggleCorner();
@@ -2170,6 +2172,17 @@
     else if (a === 'newSquare') { if (confirm('Pick a new map square? Your shapes stay in metres on the page.')) { T.svg = null; T.gShapes = null; showStart(); } }
   }
   function nextDraftOrStay() { if (P().shapes.some(function (x) { return x.draft; })) nextDraft(); else side(); }
+  // 1.3.111: Make smooth: an imported or hand-cornered outline becomes a smooth curve (no sharp points), so BSpline and
+  // Through points both round it. Very dense outlines (an imported file) are thinned first, staying within 15 cm of the original.
+  function sharpCount(sh) { return (sh.corners || []).filter(Boolean).length; }
+  function isDense(sh) { const r = sh.pts, n = r.length; if (n < 12) return false; let L = 0; for (let i = 0; i < n; i++) L += dist(r[i], r[(i + 1) % n]); return L / n < 1.2; }
+  function smoothShape(sh) {
+    if (!sh || sh.kind === 'path') return false;
+    let ch = false;
+    if (isDense(sh)) { const r = simplify(sh.pts.concat([sh.pts[0]]), 0.15); r.pop(); if (r.length >= 4 && r.length < sh.pts.length) { sh.pts = r; ch = true; } }
+    if (sharpCount(sh) || ch || (sh.corners || []).length !== sh.pts.length) { sh.corners = sh.pts.map(function () { return false; }); ch = true; }
+    return ch;
+  }
   function toggleCorner() { const sh = selShape(); if (!sh || sh.kind === 'path' || T.st.selPt < 0) { toast('Select a point first (click it).'); return; } snapshot(); sh.corners = sh.corners || sh.pts.map(function () { return false; }); sh.corners[T.st.selPt] = !sh.corners[T.st.selPt]; save(); draw(); side(); }
   async function onChange(e) {
     const t = e.target;
@@ -2182,7 +2195,7 @@
     else if (t.id === 'trOutl') { T.st.outlines = t.checked; draw(); }
     else if (t.id === 'trSnap') { P().snap = t.checked; save(true); toast(t.checked ? 'Snap to neighbours on: points near another shape land on its edge (hold Alt to place one freely).' : 'Snap to neighbours off.'); }
     else if (t.id === 'trCreekW') { snapshot(); const w = +t.value; P().shapes.forEach(function (x) { if (x.surface === 'Creek' && x.kind === 'path') x.width = w; }); save(); draw(); const v = T.root.querySelector('#trCreekWV'); if (v) v.textContent = w + ' m'; status('Every creek is now ' + w + ' m wide. Claude Code fits the real banks from the lidar when it finishes the file.'); }
-    else if (t.id === 'trCurve') { P().curve = t.value; save(true); draw(); drawUi(); status(t.value === 'bspline' ? 'BSpline curves: smooth, pulled towards your points (like Inkscape\'s BSpline). Corners (C) stay sharp.' : 'Curves go through every point you click.'); }
+    else if (t.id === 'trCurve') { P().curve = t.value; save(true); draw(); drawUi(); const nSh = P().shapes.filter(function (x) { return x.kind !== 'path' && surf(x.surface)[3] === 'smooth' && sharpCount(x) > 2; }).length; status((t.value === 'bspline' ? 'BSpline curves: smooth, pulled towards your points (like Inkscape\'s BSpline). Corners (C) stay sharp.' : 'Curves go through every point you click.') + (nSh ? ' ' + nSh + ' shapes still have sharp points (imported ones often do): open a layer\'s list (▸) and click Make all smooth, or select one and click Make smooth.' : '')); }
     else if (t.id === 'trOpa') { P().opacity = (+t.value) / 100; save(true); draw(); const v = T.root.querySelector('#trOpaV'); if (v) v.textContent = t.value + '%'; }
     else if (t.id === 'trFName') { const sh = selShape(); if (sh) { sh.name = t.value; save(); draw(); side(); } }
     else if (t.id === 'trFNotes') { const sh = selShape(); if (sh) { sh.notes = t.value; save(); } }

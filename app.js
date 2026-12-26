@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 10000;   // 1.3.102: the dashboard follows Claude Code's work closely
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.3.110'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.3.111'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 10;
