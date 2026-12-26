@@ -7,7 +7,7 @@
   const PHASE_COUNT = 13;
   const POLL_MS = 10000;   // 1.3.102: the dashboard follows Claude Code's work closely
   const UPDATE_CHECK_MS = 10 * 60 * 1000;
-  const APP_BUILD = '1.3.111'; // must match content/version.json app_version when published
+  const APP_BUILD = '1.3.112'; // must match content/version.json app_version when published
   const fsOK = 'showDirectoryPicker' in window;
   const STOPPED_MIN = 45;
   const QUIET_MIN = 10;
@@ -967,7 +967,7 @@
       const doneLook = isDone || (mine && sent);
       const yourTurn = !waitFix && mine && !isVoid && !isDone && !toldMine && !forMe && (j === nextIdx || isNow);
       return '<div class="step' + (isVoid ? ' void' : '') + (working ? ' active' : '') + (yourTurn ? ' yourturn' : '') + '"' + (working || yourTurn ? ' id="current-step"' : '') + '><span class="mark sm ' + (isVoid ? 'void' : doneLook ? 'done' : isNow ? 'now' : '') + '">' + (isVoid ? '–' : doneLook ? '✓' : isNow ? (working ? '<span class="pulse"></span>' : '!') : '') + '</span>' +
-        '<div class="body"><div class="txt">' + esc(s.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(s.who) + '">' + esc(s.who) + '</span>' + howtoLink(s, pk) + aboutLink(s, key) +
+        '<div class="body"><div class="txt">' + esc(s.text) + '</div><div class="row small" style="gap:10px"><span class="who ' + whoClass(s.who) + '">' + esc(s.who) + '</span>' + speedTag(s) + howtoLink(s, pk) + aboutLink(s, key) +
         (!mine && !isVoid ? '<button type="button" class="linkbtn" data-act="openNote" data-p="' + pk + '" data-j="' + j + '">' + (isDone ? 'Something\'s wrong?' : 'Add a note for Claude Code') + '</button>' : '') + '</div>' + aboutBox(s, key) + stepVideoLinks(s, p) + (isDone || m === 'answered' || m === 'approved' ? '' : stepTip(s)) +
         (note ? '<div class="note' + (note === flow ? ' flow' : '') + '">' + esc(note) + '</div>' : '') +
         // 1.3.102: live activity: the last few things Claude Code did on this step, newest first (BUILD_STATUS.json "activity")
@@ -1011,6 +1011,12 @@
     if (!S.pics.length) g = '<div class="empty">No pictures yet. Before/after shots, renders and benchmark results appear here as Claude Code makes them.</div>';
     else g = '<div class="gallery">' + S.pics.map(function (p, k) { return '<figure><img src="' + S.picUrls[k] + '" alt="' + esc(p.caption) + '" data-act="zoom" data-k="' + k + '" loading="lazy"><figcaption>' + esc(p.caption) + '</figcaption></figure>'; }).join('') + '</div>';
     return '<section class="panel"><div class="row between"><h2>Pictures</h2><span class="mute small">Newest first</span></div>' + g + '</section>';
+  }
+  function speedTag(s) {   // 1.3.112
+    if (!/claude/i.test(s.who || '')) return '';
+    const sp = CB.speed(s.text);
+    return sp === 'quick' ? '<span class="who" style="background:#2a3b1d;color:#cde98f" title="Quick step: Claude Code hands it to a fast helper (smaller model, low effort), so it is done fast. If the helper\'s result fails a check, it is redone at full effort.">⚡ Quick</span>' :
+      sp === 'heavy' ? '<span class="who" style="background:#3b2a1d;color:#f0c890" title="Heavy step: full effort, checked carefully.">Heavy</span>' : '';
   }
   function aboutLink(s, key) {
     if (!s.about && !s.doing) return '';

@@ -1,6 +1,6 @@
 # Building a GSPro Course with Claude – Step-by-Step Playbook
 
-**Version 2026-12-23a** · Dec 23, 2026
+**Version 2026-12-25a** · Dec 25, 2026
 
 > **Read this first**
 >
@@ -227,6 +227,8 @@ Then go straight on to Phase 0.
 **How Claude Code reads the playbook now (app 1.3.4).** The app writes a short version into your course folder's `playbook\` folder: `00_START_HERE.md` with about 25 core rules (about 1,000 words), and one short card per app step in `steps\` (who, goal, how, done when, watch out, videos), with `steps\INDEX.md` saying which card goes with which step. Claude Code reads only the core rules and the card for the step it's on, and opens this full playbook (copied as `99_REFERENCE.md`) only when a card points there or a step fails twice. The golden rules below are the background and the detail behind the core rules; nothing was removed.
 
 CLAUDE.md in your project folder points Claude Code to the core rules every session; these golden rules are where the core rules come from.
+
+**Step speed (playbook 2026-12-25a).** The app marks Claude Code steps ⚡ Quick, Normal or Heavy. **Quick** steps (sorting and renaming photos, folders and CLAUDE.md, setting up the toolkit and course_config, finding public lidar, the SVG pre-check and `_nosat` copy, backups and copies, camera fix, power lines): hand the step to a helper agent on a smaller, faster model at low effort, with the exact files and the expected result, and carry on. Check its result with the step's normal check; if it fails, redo the step yourself at full effort. **Heavy** steps (the one-pass file finish, the Tracing PNG check, the FairwayMapper draft, trees, deep rough, Set Mesh, waterfalls, coordinates, the first performance check): full effort, never handed to a fast helper. Everything else: as usual.
 
 **Speed first (golden rule 65 overrides every slower rule below).**
 - **Quick jobs** (anything the builder could do by hand in about a minute): do it straight away. One backup if it changes a file, one screenshot, a one-line reply. No review agents, dry runs, batch renders or long reports.
@@ -2218,6 +2220,9 @@ The measurable limits and look checks Claude Code's checkers use (golden rules 6
 - What not to flag: the editor's lighting or sky (judge those in GSPro), distant low detail, and a blocked camera (report it once as "camera blocked").
 
 ## What changed in this version
+
+**2026-12-25a**
+- Step speed: ⚡ Quick steps go to a fast helper (smaller model, low effort) and are checked; Heavy steps always get full effort.
 
 **2026-12-23a**
 - Narrow necks are measured on each shape itself, before the shapes above are cut away (SVG Jobs blends about 0.12 m each side, so every part needs to be wider than about 0.25 m; check to 0.35 m). Overlapping the shapes on top doesn't matter.

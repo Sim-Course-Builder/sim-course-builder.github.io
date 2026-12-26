@@ -648,7 +648,11 @@
     out['README.md'] = head('index') + '# Playbook, split by phase\n\n' + Object.keys(out).filter(function (n) { return n !== 'README.md'; }).map(function (n) { return '- ' + n; }).join('\n') + '\n';
     return out;
   }
-  const api = {
+  // 1.3.112: step speed. Quick steps go to a fast helper (smaller model, low effort); heavy ones get full effort.
+  const QUICK_RX = /sort any new photos|crop, sort and rename|set up the toolkit|course_config|find free public lidar|check the svg before the svg jobs upload|_nosat|build the course folders|notes copied to the cloud|nightly copy task|travel copy|check a usb drive|full backup|camera fix|power lines|name ponds/i;
+  const HEAVY_RX = /finish the file in one pass|tracing png into unity|fairwaymapper draft|plant every tree|treetop|deep rough|set mesh checks|waterfall|prove the coordinates|game mode and first performance/i;
+  function speed(text) { const t = String(text || ''); return QUICK_RX.test(t) ? 'quick' : HEAVY_RX.test(t) ? 'heavy' : 'normal'; }
+  const api = { speed: speed,
     esc: esc, slug: slug, safeFolderName: safeFolderName,
     playbookVersion: playbookVersion, compareVersions: compareVersions, FAST_MODE_TEXT: FAST_MODE_TEXT, splitPlaybook: splitPlaybook, parseCards: parseCards, cardIndex: cardIndex,
     inline: inline, renderMarkdown: renderMarkdown,
