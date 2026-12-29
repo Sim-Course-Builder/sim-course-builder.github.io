@@ -638,6 +638,7 @@
   function drawUi() {
     const g = T.gUi; if (!g) return; g.innerHTML = '';
     const sh = selShape(), r = pxToM(5);
+    if (T.st.tool === 'push' && T.st.brushAt) g.appendChild(el('circle', { cx: T.st.brushAt[0], cy: T.st.brushAt[1], r: brushR(), fill: 'rgba(255,255,255,0.06)', stroke: '#fff', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }));
     if (sh) {
       const halo = el('path', { d: pathD(sh), fill: 'none', stroke: '#8EC5F2', 'stroke-width': 2.5, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' });
       g.appendChild(halo);
@@ -684,7 +685,7 @@
   function toM(cx, cy) { const pt = T.svg.createSVGPoint(); pt.x = cx; pt.y = cy; const p = pt.matrixTransform(T.svg.getScreenCTM().inverse()); return [p.x, p.y]; }
   function zoomAt(cx, cy, f) { const p = toM(cx, cy), v = T.st.vb, s = sq(); const w = Math.max(5, Math.min(s.size * 3, v[2] * f)), k = w / v[2]; T.st.vb = [p[0] - (p[0] - v[0]) * k, p[1] - (p[1] - v[1]) * k, v[2] * k, v[3] * k]; applyVb(); }
   function zoomTo(b) { const s = sq(); const w = Math.max(b.w * 2.2, b.h * 2.2, 25); T.st.vb = [b.x + b.w / 2 - w / 2, b.y + b.h / 2 - w / 2, w, w]; applyVb(); }
-  function onWheel(e) { if (!T.svg) return; e.preventDefault(); const r = T.svg.getBoundingClientRect(); zoomAt(e.clientX, e.clientY, e.deltaY > 0 ? 1.2 : 1 / 1.2); }
+  function onWheel(e) { if (!T.svg) return; e.preventDefault(); if (e.shiftKey && T.st.tool === 'push') { T.st.brushPx = Math.max(10, Math.min(300, (T.st.brushPx || 45) * (e.deltaY > 0 ? 0.85 : 1.18))); T.st.brushAt = toM(e.clientX, e.clientY); drawUi(); status('Brush ' + (brushR() * 2).toFixed(1) + ' m across.'); return; } const r = T.svg.getBoundingClientRect(); zoomAt(e.clientX, e.clientY, e.deltaY > 0 ? 1.2 : 1 / 1.2); }
 
   // ---------------- mouse ----------------
   function onDown(e) {
@@ -699,6 +700,13 @@
     if (T.st.tool === 'feature' && !e.shiftKey && !(T.st.draft && T.st.draft.pts.length)) { T.st.draft = { surface: 'Feature', kind: 'feature', pts: [m] }; finishDraft(); return; }
     // 1.3.70: while drawing, a click adds a point but a drag moves the map (so moving around never adds stray points)
     if (T.st.tool === 'draw' || T.st.tool === 'path' || T.st.tool === 'feature') { const sp = T.st.tool === 'draw' ? snapPt(m, null, e, T.st.surface) : { p: m, hit: null }; T.drag = { kind: 'pan', x: e.clientX, y: e.clientY, vb: T.st.vb.slice(), addAt: sp.p, snapHit: sp.hit }; return; }
+    if (T.st.tool === 'push') {   // 1.3.113: Push brush
+      let ps = selShape();
+      const hitEl = e.target.closest && e.target.closest('.tr-shape');
+      if ((!ps || ps.kind === 'path' || isF(ps)) && hitEl) { T.st.sel = hitEl.dataset.id; T.st.selPt = -1; ps = selShape(); draw(); side(); }
+      if (!ps || ps.kind === 'path' || isF(ps) || ps.draft) { status('Push brush: click a shape first (or press V and select it), then drag its edge out or in.'); T.drag = { kind: 'pan', x: e.clientX, y: e.clientY, vb: T.st.vb.slice() }; return; }
+      snapshot(); T.drag = { kind: 'push', last: m, moved: false }; return;
+    }
     const ptEl = e.target.closest && e.target.closest('.tr-pt');
     const sh = selShape();
     if (ptEl && sh && ptEl.dataset.pt != null) { const i = +ptEl.dataset.pt; T.st.selPt = i; snapshot(); T.drag = { kind: 'pt', i: i, moved: false }; drawUi(); return; }
@@ -716,7 +724,9 @@
     if (!T.svg) return;
     if (T.st.tool === 'draw' && !T.drag) { const sp = snapPt(toM(e.clientX, e.clientY), null, e, T.st.surface); const was = !!T.st.snapAt; T.st.snapAt = sp.hit ? sp.p : null; if (T.st.draft) T.st.hover = sp.p; if (T.st.draft || was || T.st.snapAt) drawUi(); }
     else if ((T.st.tool === 'path' || T.st.tool === 'feature') && T.st.draft) { T.st.hover = toM(e.clientX, e.clientY); drawUi(); }
+    if (T.st.tool === 'push') { T.st.brushAt = toM(e.clientX, e.clientY); if (!T.drag || T.drag.kind !== 'push') drawUi(); }
     const d = T.drag; if (!d) return;
+    if (d.kind === 'push') { const sh0 = selShape(); if (sh0) { const m0 = toM(e.clientX, e.clientY); pushStroke(sh0, d.last, m0); d.last = m0; d.moved = true; draw(); } return; }
     if (d.kind === 'pan') {
       if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 3) d.moved = true;
       const a = T.svg.getScreenCTM().a; T.st.vb = [d.vb[0] - (e.clientX - d.x) / a, d.vb[1] - (e.clientY - d.y) / a, d.vb[2], d.vb[3]]; applyVb(); return;
@@ -729,11 +739,58 @@
   }
   function onUp() {
     const d = T.drag; T.drag = null; if (!d) return;
+    if (d.kind === 'push') { const sh = selShape(); if (d.moved && sh) { pushTidy(sh); save(); draw(); side(); } else T.st.undo.pop(); return; }
     if (d.kind === 'pan' && d.addAt) { if (!d.moved) addDraftPoint(d.addAt, d.snapHit); return; }
     if (d.kind === 'pan' && d.click && !d.moved && T.st.sel) { T.st.sel = null; T.st.selPt = -1; draw(); side(); return; }
     if (d.kind === 'pt' && d.moved && d.snapped) { const sh = selShape(); if (sh && sh.kind !== 'path') { sh.corners = sh.corners || sh.pts.map(function () { return false; }); sh.corners[d.i] = true; } }   // a point on a neighbour's edge is sharp, so the edge between stays on it
     T.st.snapAt = null;
     if ((d.kind === 'pt' || d.kind === 'shape')) { if (d.moved) { save(); draw(); side(); } else T.st.undo.pop(); }
+  }
+  // 1.3.113: Push brush. Points under the circle move with the drag, most at the centre and none at the rim, so the edge
+  // bends smoothly. Long stretches get extra points as they're pulled; on Up, bunched points are thinned. A point is never
+  // pushed into a shape of another surface (it stops at the edge, like Snap).
+  function brushR() { return pxToM(T.st.brushPx || 45); }
+  function inOther(sh, p) {
+    let hit = false;
+    const own = {};
+    snapList().forEach(function (it) { if (it.id === sh.id || it.surface === sh.surface) return; if (p[0] < it.bb.x || p[1] < it.bb.y || p[0] > it.bb.x + it.bb.w || p[1] > it.bb.y + it.bb.h) return; (own[it.id] = own[it.id] || []).push(it); });
+    Object.keys(own).forEach(function (id) { const rs = own[id], outer = rs.find(function (x) { return x.ri === 0; }); if (!outer || !inside(p, outer.ring)) return; if (rs.some(function (x) { return x.ri > 0 && inside(p, x.ring); })) return; hit = true; });
+    return hit;
+  }
+  function pushStroke(sh, a, b) {
+    const R = brushR(), dx = b[0] - a[0], dy = b[1] - a[1];
+    if (!dx && !dy) return;
+    sh.corners = sh.corners && sh.corners.length === sh.pts.length ? sh.corners : sh.pts.map(function () { return false; });
+    // add points where an edge near the brush is longer than a quarter of its size
+    const maxL = R / 4;
+    for (let i = 0; i < sh.pts.length; i++) {
+      const j = (i + 1) % sh.pts.length, p = sh.pts[i], q = sh.pts[j];
+      if (segDist(b, p, q) > R * 1.5) continue;
+      const L = dist(p, q); if (L <= maxL) continue;
+      const n = Math.ceil(L / maxL), add = [];
+      for (let k = 1; k < n; k++) add.push([p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]);
+      sh.pts.splice.apply(sh.pts, [i + 1, 0].concat(add));
+      sh.corners.splice.apply(sh.corners, [i + 1, 0].concat(add.map(function () { return false; })));
+      i += add.length;
+    }
+    // the circle works like a bulldozer: every point inside it is pushed out to its rim, so the edge takes the
+    // circle's round shape (no spikes, however long the stroke)
+    sh.pts = sh.pts.map(function (p) {
+      const vx = p[0] - b[0], vy = p[1] - b[1], dd = Math.hypot(vx, vy); if (dd >= R) return p;
+      const ux = dd > 1e-6 ? vx / dd : dx / Math.hypot(dx, dy), uy = dd > 1e-6 ? vy / dd : dy / Math.hypot(dx, dy);
+      const np = [b[0] + ux * R, b[1] + uy * R];
+      if (!inOther(sh, np)) return np;
+      // blocked by a neighbour: go as far as its edge
+      let lo = 0, hi = 1; for (let k = 0; k < 10; k++) { const mid = (lo + hi) / 2, q = [p[0] + (np[0] - p[0]) * mid, p[1] + (np[1] - p[1]) * mid]; if (inOther(sh, q)) hi = mid; else lo = mid; }
+      return [p[0] + (np[0] - p[0]) * lo, p[1] + (np[1] - p[1]) * lo];
+    });
+  }
+  function pushTidy(sh) {
+    const R = brushR(), minL = R / 6;
+    for (let i = 0; i < sh.pts.length && sh.pts.length > 4; i++) {
+      const j = (i + 1) % sh.pts.length;
+      if (dist(sh.pts[i], sh.pts[j]) < minL && !(sh.corners && sh.corners[j])) { sh.pts.splice(j, 1); if (sh.corners) sh.corners.splice(j, 1); i--; }
+    }
   }
   // where a click on the drawn edge would go in the shape's point list (-1 if the click isn't on the edge)
   function edgeInsert(sh, m) {
@@ -827,7 +884,7 @@
   }
 
   // ---------------- drawing tools ----------------
-  function setTool(t) { if (T.st.draft && t !== T.st.tool) finishDraft(); T.st.tool = t; T.st.hover = null; drawBar(); status(t === 'draw' ? 'Click around the edge of the ' + T.st.surface.toLowerCase() + '. Click the first point again (or Enter) to close it. Backspace or Ctrl+Z takes back the last point, Esc cancels.' : t === 'path' ? 'Click along the CENTRE of the path. Enter or double-click finishes.' : t === 'feature' ? 'Hero feature (' + T.st.fkind + '): click on the map where it is. (Optional: hold Shift and click along or around it to outline it, then press Enter.)' : 'Click a shape to select it, drag its points, double-click its edge to add a point, C makes a point sharp.'); }
+  function setTool(t) { if (T.st.draft && t !== T.st.tool) finishDraft(); T.st.tool = t; T.st.hover = null; T.st.brushAt = null; drawBar(); drawUi(); if (t === 'push') { status('Push brush: click a shape, then drag its edge out or in. [ and ] (or Shift+wheel) change the size (now ' + (brushR() * 2).toFixed(1) + ' m across). Right-drag moves the map. Ctrl+Z undoes a stroke.'); return; } status(t === 'draw' ? 'Click around the edge of the ' + T.st.surface.toLowerCase() + '. Click the first point again (or Enter) to close it. Backspace or Ctrl+Z takes back the last point, Esc cancels.' : t === 'path' ? 'Click along the CENTRE of the path. Enter or double-click finishes.' : t === 'feature' ? 'Hero feature (' + T.st.fkind + '): click on the map where it is. (Optional: hold Shift and click along or around it to outline it, then press Enter.)' : 'Click a shape to select it, drag its points, double-click its edge to add a point, C makes a point sharp.'); }
   function addDraftPoint(m, hit) {
     if (!T.st.draft) T.st.draft = T.st.tool === 'feature' ? { surface: 'Feature', kind: 'feature', pts: [] } : { surface: T.st.surface, kind: T.st.tool === 'path' ? 'path' : 'area', pts: [], width: T.st.tool === 'path' ? (T.st.surface === 'Creek' ? 2 : +(P().pathWidth || 2.5)) : undefined };
     const d = T.st.draft;
@@ -1966,7 +2023,7 @@
     const b = T.root.querySelector('#trBar'); if (!b) return;
     if (!sq() || !T.svg) { b.innerHTML = ''; return; }
     const tool = function (t, lab, k) { return '<button type="button" class="btn small-btn' + (T.st.tool === t ? ' on' : '') + '" data-tr="tool" data-t="' + t + '" title="' + k + '">' + lab + ' (' + k + ')</button>'; };
-    b.innerHTML = tool('select', 'Select', 'V') + tool('draw', 'Draw', 'P') + tool('path', 'Path', 'L') + tool('hand', 'Hand', 'H') +
+    b.innerHTML = tool('select', 'Select', 'V') + tool('draw', 'Draw', 'P') + tool('path', 'Path', 'L') + tool('hand', 'Hand', 'H') + tool('push', 'Push', 'B') +
       '<button type="button" class="btn small-btn" data-tr="undo" title="Ctrl+Z">Undo</button><button type="button" class="btn small-btn" data-tr="redo" title="Ctrl+Y">Redo</button>' +
       '<span class="tr-sep"></span>' + Object.keys(MAPS).filter(function (k) { return !MAPS[k].hidden; }).map(function (k) { return '<button type="button" class="btn small-btn' + ((P().map || 'esri') === k && T.st.mapOn ? ' on' : '') + '" data-tr="map" data-m="' + k + '" title="' + esc(MAPS[k].note) + '">' + MAPS[k].label + (MAPS[k].wayback && seasonsReady() && P().seasons[MAPS[k].wayback] ? ' \'' + P().seasons[MAPS[k].wayback].date.slice(2, 4) : '') + '</button>'; }).join('') +
       (function () {   // 1.3.109: every dated photo of this place, to pick the clearest one
@@ -2221,7 +2278,8 @@
     const sNum = SURF.find(function (s) { return s[2] && s[2] === k; });
     if (sNum) { T.st.surface = sNum[0]; if (T.st.tool === 'select' || T.st.tool === 'hand') setTool('draw'); side(); }
     else if (lk === 'g') { T.st.fkind = T.st.fkind || 'Bridge'; setTool('feature'); side(); }
-    else if (lk === 'v') setTool('select'); else if (lk === 'p') setTool('draw'); else if (lk === 'l') setTool('path'); else if (lk === 'h') setTool('hand');
+    else if (lk === 'v') setTool('select'); else if (lk === 'p') setTool('draw'); else if (lk === 'l') setTool('path'); else if (lk === 'h') setTool('hand'); else if (lk === 'b') setTool('push');
+    else if ((k === '[' || k === ']') && T.st.tool === 'push') { T.st.brushPx = Math.max(10, Math.min(300, (T.st.brushPx || 45) * (k === ']' ? 1.25 : 0.8))); drawUi(); status('Brush ' + (brushR() * 2).toFixed(1) + ' m across. [ smaller, ] bigger.'); }
     else if (k === 'Enter') finishDraft();
     else if (k === 'Escape') { if (T.st.draft) { T.st.draft = null; T.st.extend = null; drawUi(); } else { T.st.sel = null; T.st.selPt = -1; draw(); side(); } }
     else if ((k === 'Backspace' || k === 'Delete') && T.st.draft) { T.st.draft.pts.pop(); if (T.st.draft.sharp) T.st.draft.sharp.pop(); if (T.st.draft.hits) T.st.draft.hits.pop(); if (!T.st.draft.pts.length) T.st.draft = null; drawUi(); }

@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.112",
+  "app_version": "1.3.113",
   "playbook_version": "2026-12-25a",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-25",
   "playbook_md5": "fd3e607eb0385e0d20da46c289a05375",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.113: Push brush (B) in the Tracer: click a shape, then drag a circle along its edge to push it out (start inside) or in (start outside). The edge takes the circle's round shape, points are added and thinned by themselves, and it stops at a neighbour's edge. [ and ] or Shift+wheel change the size; Ctrl+Z undoes a stroke.",
     "App 1.3.112 / playbook 2026-12-25a: Claude Code steps are marked ⚡ Quick, Normal or Heavy. Quick ones (photo sorting, toolkit setup, lidar search, the SVG pre-check, backups) go to a fast helper at low effort so they finish fast, and are checked; Heavy ones always get full effort.",
     "App 1.3.111: Make smooth: a shape with sharp points (imported ones often have one at every point) becomes a smooth curve, so BSpline rounds it. On a selected shape, or Make all smooth in a layer's list. Very dense outlines are thinned first, staying within 15 cm.",
     "App 1.3.110: the sharp zoomed-in photo also works while Summer or Winter is still being looked up (the Aerial shown meanwhile is sharpened).",
