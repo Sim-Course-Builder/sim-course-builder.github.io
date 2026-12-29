@@ -705,7 +705,7 @@
       const hitEl = e.target.closest && e.target.closest('.tr-shape');
       if ((!ps || ps.kind === 'path' || isF(ps)) && hitEl) { T.st.sel = hitEl.dataset.id; T.st.selPt = -1; ps = selShape(); draw(); side(); }
       if (!ps || ps.kind === 'path' || isF(ps) || ps.draft) { status('Push brush: click a shape first (or press V and select it), then drag its edge out or in.'); T.drag = { kind: 'pan', x: e.clientX, y: e.clientY, vb: T.st.vb.slice() }; return; }
-      snapshot(); T.drag = { kind: 'push', last: m, moved: false }; return;
+      snapshot(); T.drag = { kind: 'push', paint: paintStart(ps, m, e.altKey), moved: false }; paintDab(T.drag.paint, m, m); return;
     }
     const ptEl = e.target.closest && e.target.closest('.tr-pt');
     const sh = selShape();
@@ -726,7 +726,7 @@
     else if ((T.st.tool === 'path' || T.st.tool === 'feature') && T.st.draft) { T.st.hover = toM(e.clientX, e.clientY); drawUi(); }
     if (T.st.tool === 'push') { T.st.brushAt = toM(e.clientX, e.clientY); if (!T.drag || T.drag.kind !== 'push') drawUi(); }
     const d = T.drag; if (!d) return;
-    if (d.kind === 'push') { const sh0 = selShape(); if (sh0) { const m0 = toM(e.clientX, e.clientY); pushStroke(sh0, d.last, m0); d.last = m0; d.moved = true; draw(); } return; }
+    if (d.kind === 'push') { const sh0 = selShape(); if (sh0) { const m0 = toM(e.clientX, e.clientY); paintDab(d.paint, d.paint.last, m0); d.paint.last = m0; d.moved = true; if (!d.raf) d.raf = requestAnimationFrame(function () { d.raf = 0; paintApply(sh0, d.paint); draw(); }); } return; }
     if (d.kind === 'pan') {
       if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 3) d.moved = true;
       const a = T.svg.getScreenCTM().a; T.st.vb = [d.vb[0] - (e.clientX - d.x) / a, d.vb[1] - (e.clientY - d.y) / a, d.vb[2], d.vb[3]]; applyVb(); return;
@@ -739,7 +739,7 @@
   }
   function onUp() {
     const d = T.drag; T.drag = null; if (!d) return;
-    if (d.kind === 'push') { const sh = selShape(); if (d.moved && sh) { pushTidy(sh); save(); draw(); side(); } else T.st.undo.pop(); return; }
+    if (d.kind === 'push') { const sh = selShape(); if (d.raf) cancelAnimationFrame(d.raf); if (sh) { paintApply(sh, d.paint); save(); draw(); side(); } else T.st.undo.pop(); return; }
     if (d.kind === 'pan' && d.addAt) { if (!d.moved) addDraftPoint(d.addAt, d.snapHit); return; }
     if (d.kind === 'pan' && d.click && !d.moved && T.st.sel) { T.st.sel = null; T.st.selPt = -1; draw(); side(); return; }
     if (d.kind === 'pt' && d.moved && d.snapped) { const sh = selShape(); if (sh && sh.kind !== 'path') { sh.corners = sh.corners || sh.pts.map(function () { return false; }); sh.corners[d.i] = true; } }   // a point on a neighbour's edge is sharp, so the edge between stays on it
@@ -757,41 +757,56 @@
     Object.keys(own).forEach(function (id) { const rs = own[id], outer = rs.find(function (x) { return x.ri === 0; }); if (!outer || !inside(p, outer.ring)) return; if (rs.some(function (x) { return x.ri > 0 && inside(p, x.ring); })) return; hit = true; });
     return hit;
   }
-  function pushStroke(sh, a, b) {
-    const R = brushR(), dx = b[0] - a[0], dy = b[1] - a[1];
-    if (!dx && !dy) return;
-    sh.corners = sh.corners && sh.corners.length === sh.pts.length ? sh.corners : sh.pts.map(function () { return false; });
-    // add points where an edge near the brush is longer than a quarter of its size
-    const maxL = R / 4;
-    for (let i = 0; i < sh.pts.length; i++) {
-      const j = (i + 1) % sh.pts.length, p = sh.pts[i], q = sh.pts[j];
-      if (segDist(b, p, q) > R * 1.5) continue;
-      const L = dist(p, q); if (L <= maxL) continue;
-      const n = Math.ceil(L / maxL), add = [];
-      for (let k = 1; k < n; k++) add.push([p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]);
-      sh.pts.splice.apply(sh.pts, [i + 1, 0].concat(add));
-      sh.corners.splice.apply(sh.corners, [i + 1, 0].concat(add.map(function () { return false; })));
-      i += add.length;
+  // 1.3.114: the brush paints. Dragging adds the circle's area to the shape (hold Alt as you start to erase instead).
+  // The new outline is traced from the painted area and thinned to a few points (within 10 cm), all smooth, so
+  // BSpline rounds it. Paint never covers a shape of another surface.
+  function paintStart(sh, m, erase) {
+    const R = brushR(), o = flatten(sh, 0.02), b0 = bbox(o);
+    const ext = Math.max(b0.w, b0.h) + 8 * R, res = Math.max(0.04, ext / 1400);
+    const x0 = b0.x - 4 * R, y0 = b0.y - 4 * R, W = Math.ceil((b0.w + 8 * R) / res), H = Math.ceil((b0.h + 8 * R) / res);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+    const poly = function (r) { c.beginPath(); r.forEach(function (p, k) { const x = (p[0] - x0) / res, y = (p[1] - y0) / res; if (k) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); };
+    c.fillStyle = '#fff'; poly(o); c.fill();
+    const own = c.getImageData(0, 0, W, H).data, mask = new Uint8Array(W * H);
+    for (let k = 0; k < W * H; k++) mask[k] = own[k * 4] > 127 ? 1 : 0;
+    c.clearRect(0, 0, W, H);
+    snapList().forEach(function (it) { if (it.id === sh.id || it.surface === sh.surface || it.ri > 0) return; const bb = it.bb; if (bb.x > x0 + W * res || bb.y > y0 + H * res || bb.x + bb.w < x0 || bb.y + bb.h < y0) return; poly(it.ring); c.fill(); });
+    const nb = c.getImageData(0, 0, W, H).data, block = new Uint8Array(W * H);
+    for (let k = 0; k < W * H; k++) block[k] = nb[k * 4] > 127 ? 1 : 0;
+    return { x0: x0, y0: y0, W: W, H: H, res: res, mask: mask, block: block, erase: !!erase, orig: clone(sh.pts), last: m };
+  }
+  function paintDab(P0, a, b) {
+    const R = brushR(), r = R / P0.res, L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / (R / 4)));
+    for (let s2 = 0; s2 <= n; s2++) {
+      const cx = (a[0] + (b[0] - a[0]) * s2 / n - P0.x0) / P0.res, cy = (a[1] + (b[1] - a[1]) * s2 / n - P0.y0) / P0.res;
+      const i0 = Math.max(0, Math.floor(cx - r)), i1 = Math.min(P0.W - 1, Math.ceil(cx + r)), j0 = Math.max(0, Math.floor(cy - r)), j1 = Math.min(P0.H - 1, Math.ceil(cy + r));
+      for (let y = j0; y <= j1; y++) for (let x = i0; x <= i1; x++) { if ((x + 0.5 - cx) * (x + 0.5 - cx) + (y + 0.5 - cy) * (y + 0.5 - cy) > r * r) continue; const k = y * P0.W + x; if (P0.erase) P0.mask[k] = 0; else if (!P0.block[k]) P0.mask[k] = 1; }
     }
-    // the circle works like a bulldozer: every point inside it is pushed out to its rim, so the edge takes the
-    // circle's round shape (no spikes, however long the stroke)
-    sh.pts = sh.pts.map(function (p) {
-      const vx = p[0] - b[0], vy = p[1] - b[1], dd = Math.hypot(vx, vy); if (dd >= R) return p;
-      const ux = dd > 1e-6 ? vx / dd : dx / Math.hypot(dx, dy), uy = dd > 1e-6 ? vy / dd : dy / Math.hypot(dx, dy);
-      const np = [b[0] + ux * R, b[1] + uy * R];
-      if (!inOther(sh, np)) return np;
-      // blocked by a neighbour: go as far as its edge
-      let lo = 0, hi = 1; for (let k = 0; k < 10; k++) { const mid = (lo + hi) / 2, q = [p[0] + (np[0] - p[0]) * mid, p[1] + (np[1] - p[1]) * mid]; if (inOther(sh, q)) hi = mid; else lo = mid; }
-      return [p[0] + (np[0] - p[0]) * lo, p[1] + (np[1] - p[1]) * lo];
+  }
+  // outline of the painted area: the cell edges between painted and not, linked into loops; the biggest loop wins
+  function paintTrace(P0) {
+    const W = P0.W, H = P0.H, M = P0.mask, at = function (x, y) { return x >= 0 && y >= 0 && x < W && y < H && M[y * W + x]; };
+    const nxt = new Map(), key = function (x, y) { return y * (W + 1) + x; };
+    for (let y = 0; y <= H; y++) for (let x = 0; x <= W; x++) {
+      // edges with the painted side on the right (clockwise on screen)
+      if (x < W && at(x, y) !== at(x, y - 1)) { if (at(x, y)) nxt.set(key(x + 1, y), key(x, y)); else nxt.set(key(x, y), key(x + 1, y)); }
+      if (y < H && at(x, y) !== at(x - 1, y)) { if (at(x, y)) nxt.set(key(x, y), key(x, y + 1)); else nxt.set(key(x, y + 1), key(x, y)); }
+    }
+    let best = null, bestA = 0; const seen = new Set();
+    nxt.forEach(function (v, k0) {
+      if (seen.has(k0)) return;
+      const loop = []; let k = k0, guard = 0;
+      while (!seen.has(k) && guard++ < 4e6) { seen.add(k); loop.push([(k % (W + 1)) * P0.res + P0.x0, Math.floor(k / (W + 1)) * P0.res + P0.y0]); k = nxt.get(k); if (k === undefined) break; }
+      let A = 0; for (let i = 0; i < loop.length; i++) { const p = loop[i], q = loop[(i + 1) % loop.length]; A += p[0] * q[1] - q[0] * p[1]; }
+      if (Math.abs(A) > bestA) { bestA = Math.abs(A); best = loop; }
     });
+    if (!best || best.length < 8) return null;
+    const r = simplify(best.concat([best[0]]), Math.max(0.1, P0.res * 1.2)); r.pop();
+    return r.length >= 4 ? r : null;
   }
-  function pushTidy(sh) {
-    const R = brushR(), minL = R / 6;
-    for (let i = 0; i < sh.pts.length && sh.pts.length > 4; i++) {
-      const j = (i + 1) % sh.pts.length;
-      if (dist(sh.pts[i], sh.pts[j]) < minL && !(sh.corners && sh.corners[j])) { sh.pts.splice(j, 1); if (sh.corners) sh.corners.splice(j, 1); i--; }
-    }
-  }
+  function paintApply(sh, P0) { let r = paintTrace(P0); if (!r) return;
+    const minL = Math.max(0.3, brushR() / 10); r = r.filter(function (p, i) { return i === 0 || dist(p, r[i - 1]) >= minL; }); if (r.length > 4 && dist(r[r.length - 1], r[0]) < minL) r.pop(); if (r.length < 4) return;
+    sh.pts = r; sh.corners = r.map(function () { return false; }); }
   // where a click on the drawn edge would go in the shape's point list (-1 if the click isn't on the edge)
   function edgeInsert(sh, m) {
     const tol = pxToM(7), o = outline(sh);
@@ -884,7 +899,7 @@
   }
 
   // ---------------- drawing tools ----------------
-  function setTool(t) { if (T.st.draft && t !== T.st.tool) finishDraft(); T.st.tool = t; T.st.hover = null; T.st.brushAt = null; drawBar(); drawUi(); if (t === 'push') { status('Push brush: click a shape, then drag its edge out or in. [ and ] (or Shift+wheel) change the size (now ' + (brushR() * 2).toFixed(1) + ' m across). Right-drag moves the map. Ctrl+Z undoes a stroke.'); return; } status(t === 'draw' ? 'Click around the edge of the ' + T.st.surface.toLowerCase() + '. Click the first point again (or Enter) to close it. Backspace or Ctrl+Z takes back the last point, Esc cancels.' : t === 'path' ? 'Click along the CENTRE of the path. Enter or double-click finishes.' : t === 'feature' ? 'Hero feature (' + T.st.fkind + '): click on the map where it is. (Optional: hold Shift and click along or around it to outline it, then press Enter.)' : 'Click a shape to select it, drag its points, double-click its edge to add a point, C makes a point sharp.'); }
+  function setTool(t) { if (T.st.draft && t !== T.st.tool) finishDraft(); T.st.tool = t; T.st.hover = null; T.st.brushAt = null; drawBar(); drawUi(); if (t === 'push') { status('Paint brush: click a shape, then paint to add to it (hold Alt as you start to erase). [ and ] (or Shift+wheel) change the size (now ' + (brushR() * 2).toFixed(1) + ' m across). Right-drag moves the map. Ctrl+Z undoes a stroke.'); return; } status(t === 'draw' ? 'Click around the edge of the ' + T.st.surface.toLowerCase() + '. Click the first point again (or Enter) to close it. Backspace or Ctrl+Z takes back the last point, Esc cancels.' : t === 'path' ? 'Click along the CENTRE of the path. Enter or double-click finishes.' : t === 'feature' ? 'Hero feature (' + T.st.fkind + '): click on the map where it is. (Optional: hold Shift and click along or around it to outline it, then press Enter.)' : 'Click a shape to select it, drag its points, double-click its edge to add a point, C makes a point sharp.'); }
   function addDraftPoint(m, hit) {
     if (!T.st.draft) T.st.draft = T.st.tool === 'feature' ? { surface: 'Feature', kind: 'feature', pts: [] } : { surface: T.st.surface, kind: T.st.tool === 'path' ? 'path' : 'area', pts: [], width: T.st.tool === 'path' ? (T.st.surface === 'Creek' ? 2 : +(P().pathWidth || 2.5)) : undefined };
     const d = T.st.draft;
@@ -2023,7 +2038,7 @@
     const b = T.root.querySelector('#trBar'); if (!b) return;
     if (!sq() || !T.svg) { b.innerHTML = ''; return; }
     const tool = function (t, lab, k) { return '<button type="button" class="btn small-btn' + (T.st.tool === t ? ' on' : '') + '" data-tr="tool" data-t="' + t + '" title="' + k + '">' + lab + ' (' + k + ')</button>'; };
-    b.innerHTML = tool('select', 'Select', 'V') + tool('draw', 'Draw', 'P') + tool('path', 'Path', 'L') + tool('hand', 'Hand', 'H') + tool('push', 'Push', 'B') +
+    b.innerHTML = tool('select', 'Select', 'V') + tool('draw', 'Draw', 'P') + tool('path', 'Path', 'L') + tool('hand', 'Hand', 'H') + tool('push', 'Brush', 'B') +
       '<button type="button" class="btn small-btn" data-tr="undo" title="Ctrl+Z">Undo</button><button type="button" class="btn small-btn" data-tr="redo" title="Ctrl+Y">Redo</button>' +
       '<span class="tr-sep"></span>' + Object.keys(MAPS).filter(function (k) { return !MAPS[k].hidden; }).map(function (k) { return '<button type="button" class="btn small-btn' + ((P().map || 'esri') === k && T.st.mapOn ? ' on' : '') + '" data-tr="map" data-m="' + k + '" title="' + esc(MAPS[k].note) + '">' + MAPS[k].label + (MAPS[k].wayback && seasonsReady() && P().seasons[MAPS[k].wayback] ? ' \'' + P().seasons[MAPS[k].wayback].date.slice(2, 4) : '') + '</button>'; }).join('') +
       (function () {   // 1.3.109: every dated photo of this place, to pick the clearest one
