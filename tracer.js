@@ -944,16 +944,25 @@
     if (!best || best.length < 8) return null;
     // 1.3.119: smooth the traced edge (a moving average about 1.2 m long, done twice) so fills and brush strokes come
     // out rounded, with no corners or stair steps
+    const raw = best.slice();
     const win = Math.max(2, Math.min(80, Math.round((P0.smoothM || 0.6) / P0.res)));
     for (let pass = 0; pass < 2; pass++) {
       const n = best.length, sm = new Array(n);
       let sx = 0, sy = 0; for (let j = -win; j <= win; j++) { const q = best[(j + n) % n]; sx += q[0]; sy += q[1]; }
       for (let i = 0; i < n; i++) { sm[i] = [sx / (2 * win + 1), sy / (2 * win + 1)]; const a = best[(i - win + n) % n], b = best[(i + win + 1) % n]; sx += b[0] - a[0]; sy += b[1] - a[1]; }
       // never let the smoothing push the edge into another surface: keep the traced point where it would
-      if (P0.block) for (let i = 0; i < n; i++) { const cx = Math.floor((sm[i][0] - P0.x0) / P0.res), cy = Math.floor((sm[i][1] - P0.y0) / P0.res); if (cx >= 0 && cy >= 0 && cx < P0.W && cy < P0.H && P0.block[cy * P0.W + cx]) sm[i] = best[i]; }
+      // 1.3.122: a smoothed point that lands on another surface slides back only as far as that surface's edge (not all
+      // the way to the jagged traced point), so the outline stays smooth along a bunker
+      if (P0.block) { const isB = function (p) { const cx = Math.floor((p[0] - P0.x0) / P0.res), cy = Math.floor((p[1] - P0.y0) / P0.res); return cx >= 0 && cy >= 0 && cx < P0.W && cy < P0.H && P0.block[cy * P0.W + cx]; };
+        for (let i = 0; i < n; i++) { if (!isB(sm[i])) continue; let lo = 0, hi = 1; for (let k = 0; k < 8; k++) { const mid = (lo + hi) / 2, q = [best[i][0] + (sm[i][0] - best[i][0]) * mid, best[i][1] + (sm[i][1] - best[i][1]) * mid]; if (isB(q)) hi = mid; else lo = mid; } sm[i] = [best[i][0] + (sm[i][0] - best[i][0]) * lo, best[i][1] + (sm[i][1] - best[i][1]) * lo]; } }
       best = sm;
     }
-    const r = simplify(best.concat([best[0]]), Math.max(0.1, P0.res * 1.2)); r.pop();
+    let r = simplify(best.concat([best[0]]), Math.max(0.1, P0.res * 1.2)); r.pop();
+    // drop any point that makes a sharp spike or notch (turn sharper than about 70 degrees)
+    for (let pass = 0; pass < 3 && r.length > 6; pass++) r = r.filter(function (p, i) { const a = r[(i - 1 + r.length) % r.length], b = r[(i + 1) % r.length]; const v1x = a[0] - p[0], v1y = a[1] - p[1], v2x = b[0] - p[0], v2y = b[1] - p[1]; const c = (v1x * v2x + v1y * v2y) / (Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y) || 1); return c < 0.34; });
+    // nothing may end up on another surface: such a point goes back to the nearest traced edge point
+    if (P0.block) { const isB2 = function (p) { const cx = Math.floor((p[0] - P0.x0) / P0.res), cy = Math.floor((p[1] - P0.y0) / P0.res); return cx >= 0 && cy >= 0 && cx < P0.W && cy < P0.H && P0.block[cy * P0.W + cx]; };
+      r = r.map(function (p) { if (!isB2(p)) return p; let bq = p, bd = Infinity; for (let j = 0; j < raw.length; j += 2) { const v = dist(p, raw[j]); if (v < bd && !isB2(raw[j])) { bd = v; bq = raw[j]; } } return bq; }); }
     return r.length >= 4 ? r : null;
   }
   function paintApply(sh, P0) { let r = paintTrace(P0); if (!r) return;
