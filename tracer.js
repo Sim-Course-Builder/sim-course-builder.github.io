@@ -817,7 +817,7 @@
     snapList().forEach(function (it) { if (it.id === sh.id || it.surface === sh.surface || it.ri > 0) return; const bb = it.bb; if (bb.x > x0 + W * res || bb.y > y0 + H * res || bb.x + bb.w < x0 || bb.y + bb.h < y0) return; poly(it.ring); c.fill(); });
     const nb = c.getImageData(0, 0, W, H).data, block = new Uint8Array(W * H);
     for (let k = 0; k < W * H; k++) block[k] = nb[k * 4] > 127 ? 1 : 0;
-    return { x0: x0, y0: y0, W: W, H: H, res: res, mask: mask, block: block, erase: !!erase, orig: clone(sh.pts), last: m };
+    return { x0: x0, y0: y0, W: W, H: H, res: res, mask: mask, mask0: new Uint8Array(mask), block: block, erase: !!erase, orig: clone(sh.pts), last: m };
   }
   function paintDab(P0, a, b) {
     const R = brushR(), r = R / P0.res, L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / (R / 4)));
@@ -966,7 +966,32 @@
       r = r.map(function (p) { if (!isB2(p)) return p; let bq = p, bd = Infinity; for (let j = 0; j < raw.length; j += 2) { const v = dist(p, raw[j]); if (v < bd && !isB2(raw[j])) { bd = v; bq = raw[j]; } } return bq; }); }
     return r.length >= 4 ? r : null;
   }
-  function paintApply(sh, P0) { let r = paintTrace(P0); if (!r) return;
+  // 1.3.125: the new edge is where the CROSS went, not the outside of the circle. Painting out: the painted area is
+  // shrunk back by the brush radius (the old shape is kept as it was). Erasing: the old shape loses only up to the cross.
+  function minmax(A, W, H, k, isMax) {
+    const B = new Uint8Array(W * H), C = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) { const o = y * W; let run = 0;   // distance-to-change along the row, both ways
+      for (let x = 0; x < W; x++) B[o + x] = A[o + x];
+      if (isMax) { let last = -1e9; for (let x = 0; x < W; x++) { if (A[o + x]) last = x; if (x - last <= k) B[o + x] = 1; } last = 1e9; for (let x = W - 1; x >= 0; x--) { if (A[o + x]) last = x; if (last - x <= k) B[o + x] = 1; } }
+      else { let last = -1e9; for (let x = 0; x < W; x++) { if (!A[o + x]) last = x; if (x - last <= k) B[o + x] = 0; } last = 1e9; for (let x = W - 1; x >= 0; x--) { if (!A[o + x]) last = x; if (last - x <= k) B[o + x] = 0; } } }
+    for (let x = 0; x < W; x++) {
+      for (let y = 0; y < H; y++) C[y * W + x] = B[y * W + x];
+      if (isMax) { let last = -1e9; for (let y = 0; y < H; y++) { if (B[y * W + x]) last = y; if (y - last <= k) C[y * W + x] = 1; } last = 1e9; for (let y = H - 1; y >= 0; y--) { if (B[y * W + x]) last = y; if (last - y <= k) C[y * W + x] = 1; } }
+      else { let last = -1e9; for (let y = 0; y < H; y++) { if (!B[y * W + x]) last = y; if (y - last <= k) C[y * W + x] = 0; } last = 1e9; for (let y = H - 1; y >= 0; y--) { if (!B[y * W + x]) last = y; if (last - y <= k) C[y * W + x] = 0; } }
+    }
+    return C;
+  }
+  function paintApply(sh, P0) {
+    const W = P0.W, H = P0.H, k = Math.max(1, Math.round(brushR() * 0.72 / P0.res)), M0 = P0.mask0, n = W * H;
+    let mk;
+    // a loop drawn round an area fills it in (the hole inside the ring is painted), so you can just run the cross round the edge
+    const holes = function (A) { const out = new Uint8Array(A), seen = new Uint8Array(n), st = [];
+      for (let x = 0; x < W; x++) { st.push(x, (H - 1) * W + x); } for (let y = 0; y < H; y++) { st.push(y * W, y * W + W - 1); }
+      while (st.length) { const q = st.pop(); if (q < 0 || q >= n || seen[q] || A[q]) continue; seen[q] = 1; const x = q % W; if (x > 0) st.push(q - 1); if (x < W - 1) st.push(q + 1); st.push(q - W, q + W); }
+      for (let i = 0; i < n; i++) if (!A[i] && !seen[i] && !P0.block[i]) out[i] = 1; return out; };
+    if (!P0.erase) { const er = minmax(holes(P0.mask), W, H, k, false); mk = new Uint8Array(n); for (let i = 0; i < n; i++) mk[i] = (M0[i] || er[i]) && !P0.block[i] ? 1 : 0; }
+    else { const di = minmax(P0.mask, W, H, k, true); mk = new Uint8Array(n); for (let i = 0; i < n; i++) mk[i] = M0[i] && di[i] ? 1 : 0; }
+    let r = paintTrace(Object.assign({}, P0, { mask: mk })); if (!r) return;
     const minL = Math.max(0.3, brushR() / 10); r = r.filter(function (p, i) { return i === 0 || dist(p, r[i - 1]) >= minL; }); if (r.length > 4 && dist(r[r.length - 1], r[0]) < minL) r.pop(); if (r.length < 4) return;
     sh.pts = r; sh.corners = r.map(function () { return false; }); }
   // where a click on the drawn edge would go in the shape's point list (-1 if the click isn't on the edge)
