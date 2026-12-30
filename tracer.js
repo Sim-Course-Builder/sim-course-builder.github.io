@@ -858,8 +858,10 @@
     r0 /= n0; g0 /= n0; b0 /= n0;
     // 1.3.118: colour is judged mostly by its hue, not its brightness, so a tree's shadow over sand still counts as sand
     // and a shadow over grass doesn't pass for anything light
+    // on open turf (greens, tees, fairways) brightness matters as much as hue: a green is usually lighter than the fairway
+    const lw = /green|tee|fairway/i.test(T.st.surface) ? 1.2 : 0.35;
     const s0 = r0 + g0 + b0 + 1, cr0 = r0 / s0, cg0 = g0 / s0;
-    const cdist = function (r, g, b) { const s1 = r + g + b + 1, a = (r / s1 - cr0) * 700, c = (g / s1 - cg0) * 700, l = (s1 - s0) / 3 * 0.35; return a * a + c * c + l * l; };
+    const cdist = function (r, g, b) { const s1 = r + g + b + 1, a = (r / s1 - cr0) * 700, c = (g / s1 - cg0) * 700, l = (s1 - s0) / 3 * lw; return a * a + c * c + l * l; };
     // other surfaces block the fill
     const bc = document.createElement('canvas'); bc.width = W; bc.height = H; const bx = bc.getContext('2d'); bx.fillStyle = '#fff';
     const sc = function (p) { const pt = T.svg.createSVGPoint(); pt.x = p[0]; pt.y = p[1]; const q = pt.matrixTransform(T.svg.getScreenCTM()); return [q.x - rect.left, q.y - rect.top]; };
@@ -868,12 +870,29 @@
     const add = e.shiftKey && selShape() && selShape().kind === 'area' && !isF(selShape()) ? selShape() : null;
     let lim = null;
     if (add) { const ab = bbox(flatten(add, 0.05)), m2 = Math.max(ab.w, ab.h) * 0.3, p0 = sc([ab.x - m2, ab.y - m2]), p1 = sc([ab.x + ab.w + m2, ab.y + ab.h + m2]); lim = [Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1])]; }
-    const tol = T.st.wandTol || 30, t2 = tol * tol, mask = new Uint8Array(W * H), stack = [sy * W + sx];
+    // 1.3.120: the soft mown edge around greens, tees and fairways stops the fill too. The photo is blurred a little, the
+    // change in brightness and green-ness is measured at every pixel, and the strongest few per cent count as an edge.
+    const edge = new Uint8Array(W * H);
+    { const L = new Float32Array(W * H), G = new Float32Array(W * H);
+      for (let k = 0; k < W * H; k++) { const r = px[k * 4], g = px[k * 4 + 1], b = px[k * 4 + 2]; L[k] = r + g + b; G[k] = (2 * g - r - b) * 2; }
+      // blur about 0.4 m wide (box blur along rows then columns, twice), so grass texture and specks don't count as edges
+      const rb = Math.max(2, Math.min(25, Math.round(0.4 / pxToM(1))));
+      const box = function (A) { const B = new Float32Array(W * H), C = new Float32Array(W * H);
+        for (let y = 0; y < H; y++) { let acc = 0; const o = y * W; for (let x = -rb; x <= rb; x++) acc += A[o + Math.min(W - 1, Math.max(0, x))]; for (let x = 0; x < W; x++) { B[o + x] = acc / (2 * rb + 1); acc += A[o + Math.min(W - 1, x + rb + 1)] - A[o + Math.max(0, x - rb)]; } }
+        for (let x = 0; x < W; x++) { let acc = 0; for (let y = -rb; y <= rb; y++) acc += B[Math.min(H - 1, Math.max(0, y)) * W + x]; for (let y = 0; y < H; y++) { C[y * W + x] = acc / (2 * rb + 1); acc += B[Math.min(H - 1, y + rb + 1) * W + x] - B[Math.max(0, y - rb) * W + x]; } }
+        return C; };
+      const Lb = box(box(L)), Gb = box(box(G)), M = new Float32Array(W * H), hist = [], st = rb;
+      for (let y = st + 1; y < H - st - 1; y++) for (let x = st + 1; x < W - st - 1; x++) { const k = y * W + x; const lx = Lb[k + st] - Lb[k - st], ly = Lb[k + st * W] - Lb[k - st * W], gx = Gb[k + st] - Gb[k - st], gy = Gb[k + st * W] - Gb[k - st * W]; M[k] = Math.sqrt(lx * lx + ly * ly + gx * gx + gy * gy); if ((x + y) % 5 === 0 && Math.abs(x - sx) < 260 && Math.abs(y - sy) < 260) hist.push(M[k]); }
+      hist.sort(function (a, b) { return a - b; });
+      const pct = { 1: 0.97, 2: 0.94, 3: 0.90 }[T.st.wandEdge || 2], thr = hist.length ? hist[Math.floor(hist.length * pct)] : Infinity;
+      if (T.st.wandEdge !== 0) for (let k = 0; k < W * H; k++) if (M[k] > thr) edge[k] = 1;
+      edge[sy * W + sx] = 0; }
+    const tol = T.st.wandTol || (/green|tee|fairway/i.test(T.st.surface) ? 12 : 30), t2 = tol * tol, mask = new Uint8Array(W * H), stack = [sy * W + sx];
     mask[sy * W + sx] = 1; let cnt = 0;
     while (stack.length) {
       const k = stack.pop(); cnt++; const x = k % W, y = (k - x) / W;
       const nb = [x > 0 ? k - 1 : -1, x < W - 1 ? k + 1 : -1, y > 0 ? k - W : -1, y < H - 1 ? k + W : -1];
-      for (let i = 0; i < 4; i++) { const q = nb[i]; if (q < 0 || mask[q]) continue; if (bd[q * 4] > 127) continue; if (lim) { const qx = q % W, qy = (q - qx) / W; if (qx < lim[0] || qy < lim[1] || qx > lim[2] || qy > lim[3]) continue; } if (cdist(px[q * 4], px[q * 4 + 1], px[q * 4 + 2]) > t2) continue; mask[q] = 1; stack.push(q); }
+      for (let i = 0; i < 4; i++) { const q = nb[i]; if (q < 0 || mask[q]) continue; if (bd[q * 4] > 127 || edge[q]) continue; if (lim) { const qx = q % W, qy = (q - qx) / W; if (qx < lim[0] || qy < lim[1] || qx > lim[2] || qy > lim[3]) continue; } if (cdist(px[q * 4], px[q * 4 + 1], px[q * 4 + 2]) > t2) continue; mask[q] = 1; stack.push(q); }
     }
     if (!add && cnt > W * H * 0.5) { status('Fill spread over half the view (the colour around there is too even). Press [ to make it stricter, or zoom in, and click again.'); return; }
     if (cnt < 30) { status('Fill found almost nothing there. Press ] to let it reach further.'); return; }
@@ -1022,7 +1041,7 @@
   }
 
   // ---------------- drawing tools ----------------
-  function setTool(t) { if (T.st.draft && t !== T.st.tool) finishDraft(); T.st.tool = t; T.st.hover = null; T.st.brushAt = null; drawBar(); drawUi(); if (t === 'wand') { status('Fill: pick the surface (1-0), then click inside a bunker, green or pond: it fills to where the photo\'s colour changes. Shift+click a missed patch (a shadowed end) to add it. [ stricter, ] reaches further (now ' + (T.st.wandTol || 30) + '). Works best zoomed in.'); return; } if (t === 'push') { status('Paint brush: pick a surface (1-0) and paint over it to make a new shape, or start inside a shape to add to it (hold Alt as you start to erase). [ and ] (or Shift+wheel) change the size (now ' + (brushR() * 2).toFixed(1) + ' m across). Right-drag moves the map. Ctrl+Z undoes a stroke.'); return; } status(t === 'draw' ? 'Click around the edge of the ' + T.st.surface.toLowerCase() + '. Click the first point again (or Enter) to close it. Backspace or Ctrl+Z takes back the last point, Esc cancels.' : t === 'path' ? 'Click along the CENTRE of the path. Enter or double-click finishes.' : t === 'feature' ? 'Hero feature (' + T.st.fkind + '): click on the map where it is. (Optional: hold Shift and click along or around it to outline it, then press Enter.)' : 'Click a shape to select it, drag its points, double-click its edge to add a point, C makes a point sharp.'); }
+  function setTool(t) { if (T.st.draft && t !== T.st.tool) finishDraft(); T.st.tool = t; T.st.hover = null; T.st.brushAt = null; drawBar(); drawUi(); if (t === 'wand') { status('Fill: pick the surface (1-0), then click inside a bunker, green or pond: it fills to where the photo\'s colour changes. Shift+click a missed patch (a shadowed end) to add it. It also stops at the soft mown edge round greens, tees and fairways (, and . set how faint an edge counts). [ stricter, ] reaches further (now ' + (T.st.wandTol || 30) + '). Works best zoomed in.'); return; } if (t === 'push') { status('Paint brush: pick a surface (1-0) and paint over it to make a new shape, or start inside a shape to add to it (hold Alt as you start to erase). [ and ] (or Shift+wheel) change the size (now ' + (brushR() * 2).toFixed(1) + ' m across). Right-drag moves the map. Ctrl+Z undoes a stroke.'); return; } status(t === 'draw' ? 'Click around the edge of the ' + T.st.surface.toLowerCase() + '. Click the first point again (or Enter) to close it. Backspace or Ctrl+Z takes back the last point, Esc cancels.' : t === 'path' ? 'Click along the CENTRE of the path. Enter or double-click finishes.' : t === 'feature' ? 'Hero feature (' + T.st.fkind + '): click on the map where it is. (Optional: hold Shift and click along or around it to outline it, then press Enter.)' : 'Click a shape to select it, drag its points, double-click its edge to add a point, C makes a point sharp.'); }
   function addDraftPoint(m, hit) {
     if (!T.st.draft) T.st.draft = T.st.tool === 'feature' ? { surface: 'Feature', kind: 'feature', pts: [] } : { surface: T.st.surface, kind: T.st.tool === 'path' ? 'path' : 'area', pts: [], width: T.st.tool === 'path' ? (T.st.surface === 'Creek' ? 2 : +(P().pathWidth || 2.5)) : undefined };
     const d = T.st.draft;
@@ -2417,7 +2436,8 @@
     if (sNum) { T.st.surface = sNum[0]; if (T.st.tool === 'select' || T.st.tool === 'hand') setTool('draw'); side(); }
     else if (lk === 'g') { T.st.fkind = T.st.fkind || 'Bridge'; setTool('feature'); side(); }
     else if (lk === 'v') setTool('select'); else if (lk === 'p') setTool('draw'); else if (lk === 'l') setTool('path'); else if (lk === 'h') setTool('hand'); else if (lk === 'b') setTool('push'); else if (lk === 'w') setTool('wand');
-    else if ((k === '[' || k === ']') && T.st.tool === 'wand') { T.st.wandTol = Math.max(6, Math.min(90, (T.st.wandTol || 30) + (k === ']' ? 6 : -6))); status('Fill reach ' + T.st.wandTol + ' (lower stays tighter to the clicked colour). Ctrl+Z then click again to retry.'); }
+    else if ((k === ',' || k === '.') && T.st.tool === 'wand') { const cur = T.st.wandEdge === undefined ? 2 : T.st.wandEdge; T.st.wandEdge = Math.max(0, Math.min(3, cur + (k === '.' ? 1 : -1))); status('Fill edges: ' + ['off (colour only)', 'only the sharpest edges', 'soft mown edges (normal)', 'faint edges too'][T.st.wandEdge] + '. , fewer edges, . more.'); }
+    else if ((k === '[' || k === ']') && T.st.tool === 'wand') { T.st.wandTol = Math.max(4, Math.min(90, (T.st.wandTol || (/green|tee|fairway/i.test(T.st.surface) ? 12 : 30)) + (k === ']' ? 4 : -4))); status('Fill reach ' + T.st.wandTol + ' (lower stays tighter to the clicked colour). Ctrl+Z then click again to retry.'); }
     else if ((k === '[' || k === ']') && T.st.tool === 'push') { T.st.brushPx = Math.max(10, Math.min(300, (T.st.brushPx || 45) * (k === ']' ? 1.25 : 0.8))); drawUi(); status('Brush ' + (brushR() * 2).toFixed(1) + ' m across. [ smaller, ] bigger.'); }
     else if (k === 'Enter') finishDraft();
     else if (k === 'Escape') { if (T.st.draft) { T.st.draft = null; T.st.extend = null; drawUi(); } else { T.st.sel = null; T.st.selPt = -1; draw(); side(); } }
