@@ -722,7 +722,7 @@
         if (e.altKey || T.st.surface === 'Feature') { status('Brush: drag over the ' + T.st.surface.toLowerCase() + ' to paint a new one, or click a shape and paint to add to it (Alt to erase).'); T.drag = { kind: 'pan', x: e.clientX, y: e.clientY, vb: T.st.vb.slice() }; return; }
         snapshot(); const q = brushR() / 10; ps = { id: uid(), surface: T.st.surface, kind: 'area', pts: [[m[0] - q, m[1] - q], [m[0] + q, m[1] - q], [m[0], m[1] + q]], corners: [false, false, false] }; P().shapes.push(ps); T.st.sel = ps.id; T.st.selPt = -1; isNew = true;
       } else snapshot();
-      T.drag = { kind: 'push', paint: paintStart(ps, m, e.altKey), moved: false, isNew: isNew }; paintDab(T.drag.paint, m, m); return;
+      T.drag = { kind: 'push', paint: Object.assign(paintStart(ps, m, e.altKey), { isNew: isNew }), moved: false, isNew: isNew }; paintDab(T.drag.paint, m, m); return;
     }
     const ptEl = e.target.closest && e.target.closest('.tr-pt');
     const sh = selShape();
@@ -989,7 +989,10 @@
       for (let x = 0; x < W; x++) { st.push(x, (H - 1) * W + x); } for (let y = 0; y < H; y++) { st.push(y * W, y * W + W - 1); }
       while (st.length) { const q = st.pop(); if (q < 0 || q >= n || seen[q] || A[q]) continue; seen[q] = 1; const x = q % W; if (x > 0) st.push(q - 1); if (x < W - 1) st.push(q + 1); st.push(q - W, q + W); }
       for (let i = 0; i < n; i++) if (!A[i] && !seen[i] && !P0.block[i]) out[i] = 1; return out; };
-    if (!P0.erase) { const er = minmax(holes(P0.mask), W, H, k, false); mk = new Uint8Array(n); for (let i = 0; i < n; i++) mk[i] = (M0[i] || er[i]) && !P0.block[i] ? 1 : 0; }
+    // a stroke that doesn't touch the shape (a new one) keeps the full brush width; pushing an existing edge puts the edge at the cross
+    let touch = false; if (!P0.erase && !P0.isNew) { for (let i = 0; i < n; i++) if (M0[i] && P0.mask[i] && !P0.block[i]) { const x = i % W; touch = true; break; } }
+    if (!P0.erase && !touch) { const f = holes(P0.mask); mk = new Uint8Array(n); for (let i = 0; i < n; i++) mk[i] = (M0[i] || f[i]) && !P0.block[i] ? 1 : 0; }
+    else if (!P0.erase) { const er = minmax(holes(P0.mask), W, H, k, false); mk = new Uint8Array(n); for (let i = 0; i < n; i++) mk[i] = (M0[i] || er[i]) && !P0.block[i] ? 1 : 0; }
     else { const di = minmax(P0.mask, W, H, k, true); mk = new Uint8Array(n); for (let i = 0; i < n; i++) mk[i] = M0[i] && di[i] ? 1 : 0; }
     let r = paintTrace(Object.assign({}, P0, { mask: mk })); if (!r) return;
     const minL = Math.max(0.3, brushR() / 10); r = r.filter(function (p, i) { return i === 0 || dist(p, r[i - 1]) >= minL; }); if (r.length > 4 && dist(r[r.length - 1], r[0]) < minL) r.pop(); if (r.length < 4) return;
