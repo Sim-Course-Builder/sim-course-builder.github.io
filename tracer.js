@@ -854,7 +854,7 @@
     const sx = Math.round(e.clientX - rect.left), sy = Math.round(e.clientY - rect.top);
     if (sx < 2 || sy < 2 || sx >= W - 2 || sy >= H - 2) return;
     let r0 = 0, g0 = 0, b0 = 0, n0 = 0;
-    for (let y = sy - 2; y <= sy + 2; y++) for (let x = sx - 2; x <= sx + 2; x++) { const k = (y * W + x) * 4; r0 += px[k]; g0 += px[k + 1]; b0 += px[k + 2]; n0++; }
+    { const rr = Math.max(2, Math.min(12, Math.round(0.6 / pxToM(1)))); for (let y = Math.max(0, sy - rr); y <= Math.min(H - 1, sy + rr); y++) for (let x = Math.max(0, sx - rr); x <= Math.min(W - 1, sx + rr); x++) { const k = (y * W + x) * 4; r0 += px[k]; g0 += px[k + 1]; b0 += px[k + 2]; n0++; } }   // the colour of the area around the click, so a speck doesn't set it
     r0 /= n0; g0 /= n0; b0 /= n0;
     // 1.3.118: colour is judged mostly by its hue, not its brightness, so a tree's shadow over sand still counts as sand
     // and a shadow over grass doesn't pass for anything light
@@ -872,41 +872,51 @@
     if (add) { const ab = bbox(flatten(add, 0.05)), m2 = Math.max(ab.w, ab.h) * 0.3, p0 = sc([ab.x - m2, ab.y - m2]), p1 = sc([ab.x + ab.w + m2, ab.y + ab.h + m2]); lim = [Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1])]; }
     // 1.3.120: the soft mown edge around greens, tees and fairways stops the fill too. The photo is blurred a little, the
     // change in brightness and green-ness is measured at every pixel, and the strongest few per cent count as an edge.
-    const edge = new Uint8Array(W * H);
+    const edge = new Uint8Array(W * H), turfF = /green|tee|fairway/i.test(T.st.surface); let LB = null, GB = null;
     { const L = new Float32Array(W * H), G = new Float32Array(W * H);
       for (let k = 0; k < W * H; k++) { const r = px[k * 4], g = px[k * 4 + 1], b = px[k * 4 + 2]; L[k] = r + g + b; G[k] = (2 * g - r - b) * 2; }
       // blur about 0.4 m wide (box blur along rows then columns, twice), so grass texture and specks don't count as edges
-      const rb = Math.max(2, Math.min(25, Math.round(0.4 / pxToM(1))));
+      const rb = Math.max(2, Math.min(40, Math.round((turfF ? 0.8 : 0.4) / pxToM(1))));
       const box = function (A) { const B = new Float32Array(W * H), C = new Float32Array(W * H);
         for (let y = 0; y < H; y++) { let acc = 0; const o = y * W; for (let x = -rb; x <= rb; x++) acc += A[o + Math.min(W - 1, Math.max(0, x))]; for (let x = 0; x < W; x++) { B[o + x] = acc / (2 * rb + 1); acc += A[o + Math.min(W - 1, x + rb + 1)] - A[o + Math.max(0, x - rb)]; } }
         for (let x = 0; x < W; x++) { let acc = 0; for (let y = -rb; y <= rb; y++) acc += B[Math.min(H - 1, Math.max(0, y)) * W + x]; for (let y = 0; y < H; y++) { C[y * W + x] = acc / (2 * rb + 1); acc += B[Math.min(H - 1, y + rb + 1) * W + x] - B[Math.max(0, y - rb) * W + x]; } }
         return C; };
-      const Lb = box(box(L)), Gb = box(box(G)), M = new Float32Array(W * H), hist = [], st = rb;
+      const Lb = box(box(L)), Gb = box(box(G)); LB = Lb; GB = Gb; const M = new Float32Array(W * H), hist = [], st = rb;
       for (let y = st + 1; y < H - st - 1; y++) for (let x = st + 1; x < W - st - 1; x++) { const k = y * W + x; const lx = Lb[k + st] - Lb[k - st], ly = Lb[k + st * W] - Lb[k - st * W], gx = Gb[k + st] - Gb[k - st], gy = Gb[k + st * W] - Gb[k - st * W]; M[k] = Math.sqrt(lx * lx + ly * ly + gx * gx + gy * gy); if ((x + y) % 5 === 0 && Math.abs(x - sx) < 260 && Math.abs(y - sy) < 260) hist.push(M[k]); }
       hist.sort(function (a, b) { return a - b; });
+      // an edge must also be a real step: at least the colour reach across it (so texture inside a green never counts)
+      const tolE = (T.st.wandTol || (turfF ? 20 : 30)) * 1.5;
       const pct = { 1: 0.97, 2: 0.94, 3: 0.90 }[T.st.wandEdge || 2], thr = hist.length ? hist[Math.floor(hist.length * pct)] : Infinity;
-      if (T.st.wandEdge !== 0) for (let k = 0; k < W * H; k++) if (M[k] > thr) edge[k] = 1;
+      if (T.st.wandEdge !== 0) for (let k = 0; k < W * H; k++) if (M[k] > thr && M[k] > tolE) edge[k] = 1;
       edge[sy * W + sx] = 0; }
-    const tol = T.st.wandTol || (/green|tee|fairway/i.test(T.st.surface) ? 12 : 30), t2 = tol * tol, mask = new Uint8Array(W * H), stack = [sy * W + sx];
+    // on turf the colour is compared after the blur, so mottled patches on a green don't stop the fill
+    const L0 = LB ? LB[sy * W + sx] : 0, G0 = GB ? GB[sy * W + sx] : 0;
+    const tdist = function (q) { const a = (GB[q] - G0), c = (LB[q] - L0) / 3 * 1.2; return a * a + c * c; };
+    const tol = T.st.wandTol || (/green|tee|fairway/i.test(T.st.surface) ? 20 : 30), t2 = tol * tol, mask = new Uint8Array(W * H), stack = [sy * W + sx];
     mask[sy * W + sx] = 1; let cnt = 0;
     while (stack.length) {
       const k = stack.pop(); cnt++; const x = k % W, y = (k - x) / W;
       const nb = [x > 0 ? k - 1 : -1, x < W - 1 ? k + 1 : -1, y > 0 ? k - W : -1, y < H - 1 ? k + W : -1];
-      for (let i = 0; i < 4; i++) { const q = nb[i]; if (q < 0 || mask[q]) continue; if (bd[q * 4] > 127 || edge[q]) continue; if (lim) { const qx = q % W, qy = (q - qx) / W; if (qx < lim[0] || qy < lim[1] || qx > lim[2] || qy > lim[3]) continue; } if (cdist(px[q * 4], px[q * 4 + 1], px[q * 4 + 2]) > t2) continue; mask[q] = 1; stack.push(q); }
+      for (let i = 0; i < 4; i++) { const q = nb[i]; if (q < 0 || mask[q]) continue; if (bd[q * 4] > 127 || edge[q]) continue; if (lim) { const qx = q % W, qy = (q - qx) / W; if (qx < lim[0] || qy < lim[1] || qx > lim[2] || qy > lim[3]) continue; } if (turfF ? tdist(q) > t2 : cdist(px[q * 4], px[q * 4 + 1], px[q * 4 + 2]) > t2) continue; mask[q] = 1; stack.push(q); }
     }
     if (!add && cnt > W * H * 0.5) { status('Fill spread over half the view (the colour around there is too even). Press [ to make it stricter, or zoom in, and click again.'); return; }
     if (cnt < 30) { status('Fill found almost nothing there. Press ] to let it reach further.'); return; }
     // close small gaps: grow then shrink by 2 px
     const grow = function (src, val) { const out = new Uint8Array(src); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const k = y * W + x; if (src[k] === val) continue; if (src[k - 1] === val || src[k + 1] === val || src[k - W] === val || src[k + W] === val) out[k] = val; } return out; };
-    let mk = mask; for (let i = 0; i < 3; i++) mk = grow(mk, 0); for (let i = 0; i < 3; i++) mk = grow(mk, 1);   // cut thin strands off
-    for (let i = 0; i < 3; i++) mk = grow(mk, 1); for (let i = 0; i < 3; i++) mk = grow(mk, 0);   // fill small bites in
+    // 1.3.121: on turf the outline is cleaned harder: strands under about 1 m are cut and bites up to about 3 m filled,
+    // because greens, tees and fairways have smooth mown edges (bunkers and water keep their finer detail)
+    const turf = /green|tee|fairway/i.test(T.st.surface), pm = pxToM(1);
+    const nOpen = Math.max(3, Math.min(30, Math.round((turf ? 0.5 : 0.15) / pm))), nClose = Math.max(3, Math.min(60, Math.round((turf ? 1.5 : 0.15) / pm)));
+    let mk = mask; for (let i = 0; i < nOpen; i++) mk = grow(mk, 0); for (let i = 0; i < nOpen; i++) mk = grow(mk, 1);   // cut thin strands off
+    for (let i = 0; i < nClose; i++) mk = grow(mk, 1); for (let i = 0; i < nClose; i++) mk = grow(mk, 0);   // fill bites in
+    for (let k = 0; k < W * H; k++) if (bd[k * 4] > 127) mk[k] = 0;   // the clean-up never spills onto another surface
     // keep only the piece that holds the clicked spot
     { const keep = new Uint8Array(W * H), st2 = [sy * W + sx]; if (mk[sy * W + sx]) { keep[sy * W + sx] = 1; while (st2.length) { const k = st2.pop(), x = k % W; [x > 0 ? k - 1 : -1, x < W - 1 ? k + 1 : -1, k - W, k + W].forEach(function (q) { if (q >= 0 && q < W * H && mk[q] && !keep[q]) { keep[q] = 1; st2.push(q); } }); } mk = keep; } }
     // Shift+click: add this patch (say the shadowed end) to the selected shape
     if (add) { const ac = document.createElement('canvas'); ac.width = W; ac.height = H; const ax = ac.getContext('2d'); ax.fillStyle = '#fff'; ax.beginPath(); flatten(add, 0.03).forEach(function (p, k) { const q = sc(p); if (k) ax.lineTo(q[0], q[1]); else ax.moveTo(q[0], q[1]); }); ax.closePath(); ax.fill(); const ad = ax.getImageData(0, 0, W, H).data; let own = 0; for (let k = 0; k < W * H; k++) if (ad[k * 4] > 127) own++; if (cnt > own * 1.5) { status('That patch spread too far (it looks like the grass around it). Zoom in, press [ for stricter, or paint it on with the Brush (B).'); return; } for (let k = 0; k < W * H; k++) if (ad[k * 4] > 127) mk[k] = 1; }
     const o = toM(rect.left, rect.top), res = pxToM(1);
     const blk = new Uint8Array(W * H); for (let k = 0; k < W * H; k++) blk[k] = bd[k * 4] > 127 ? 1 : 0;
-    let ring = paintTrace({ W: W, H: H, res: res, x0: o[0], y0: o[1], mask: mk, block: blk });
+    let ring = paintTrace({ W: W, H: H, res: res, x0: o[0], y0: o[1], mask: mk, block: blk, smoothM: turf ? 1.5 : 0.6 });
     if (!ring) { status('Fill couldn\'t make an outline there.'); return; }
     ring = simplify(ring.concat([ring[0]]), Math.max(0.15, res * 3)); ring.pop(); const minL = Math.max(0.4, res * 5); ring = ring.filter(function (p, i) { return i === 0 || dist(p, ring[i - 1]) >= minL; }); if (ring.length < 4) return;
     snapshot();
@@ -934,7 +944,7 @@
     if (!best || best.length < 8) return null;
     // 1.3.119: smooth the traced edge (a moving average about 1.2 m long, done twice) so fills and brush strokes come
     // out rounded, with no corners or stair steps
-    const win = Math.max(2, Math.min(40, Math.round(0.6 / P0.res)));
+    const win = Math.max(2, Math.min(80, Math.round((P0.smoothM || 0.6) / P0.res)));
     for (let pass = 0; pass < 2; pass++) {
       const n = best.length, sm = new Array(n);
       let sx = 0, sy = 0; for (let j = -win; j <= win; j++) { const q = best[(j + n) % n]; sx += q[0]; sy += q[1]; }
@@ -2437,7 +2447,7 @@
     else if (lk === 'g') { T.st.fkind = T.st.fkind || 'Bridge'; setTool('feature'); side(); }
     else if (lk === 'v') setTool('select'); else if (lk === 'p') setTool('draw'); else if (lk === 'l') setTool('path'); else if (lk === 'h') setTool('hand'); else if (lk === 'b') setTool('push'); else if (lk === 'w') setTool('wand');
     else if ((k === ',' || k === '.') && T.st.tool === 'wand') { const cur = T.st.wandEdge === undefined ? 2 : T.st.wandEdge; T.st.wandEdge = Math.max(0, Math.min(3, cur + (k === '.' ? 1 : -1))); status('Fill edges: ' + ['off (colour only)', 'only the sharpest edges', 'soft mown edges (normal)', 'faint edges too'][T.st.wandEdge] + '. , fewer edges, . more.'); }
-    else if ((k === '[' || k === ']') && T.st.tool === 'wand') { T.st.wandTol = Math.max(4, Math.min(90, (T.st.wandTol || (/green|tee|fairway/i.test(T.st.surface) ? 12 : 30)) + (k === ']' ? 4 : -4))); status('Fill reach ' + T.st.wandTol + ' (lower stays tighter to the clicked colour). Ctrl+Z then click again to retry.'); }
+    else if ((k === '[' || k === ']') && T.st.tool === 'wand') { T.st.wandTol = Math.max(4, Math.min(90, (T.st.wandTol || (/green|tee|fairway/i.test(T.st.surface) ? 20 : 30)) + (k === ']' ? 4 : -4))); status('Fill reach ' + T.st.wandTol + ' (lower stays tighter to the clicked colour). Ctrl+Z then click again to retry.'); }
     else if ((k === '[' || k === ']') && T.st.tool === 'push') { T.st.brushPx = Math.max(10, Math.min(300, (T.st.brushPx || 45) * (k === ']' ? 1.25 : 0.8))); drawUi(); status('Brush ' + (brushR() * 2).toFixed(1) + ' m across. [ smaller, ] bigger.'); }
     else if (k === 'Enter') finishDraft();
     else if (k === 'Escape') { if (T.st.draft) { T.st.draft = null; T.st.extend = null; drawUi(); } else { T.st.sel = null; T.st.selPt = -1; draw(); side(); } }
