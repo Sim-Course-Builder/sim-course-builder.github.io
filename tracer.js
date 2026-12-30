@@ -856,28 +856,41 @@
     let r0 = 0, g0 = 0, b0 = 0, n0 = 0;
     for (let y = sy - 2; y <= sy + 2; y++) for (let x = sx - 2; x <= sx + 2; x++) { const k = (y * W + x) * 4; r0 += px[k]; g0 += px[k + 1]; b0 += px[k + 2]; n0++; }
     r0 /= n0; g0 /= n0; b0 /= n0;
+    // 1.3.118: colour is judged mostly by its hue, not its brightness, so a tree's shadow over sand still counts as sand
+    // and a shadow over grass doesn't pass for anything light
+    const s0 = r0 + g0 + b0 + 1, cr0 = r0 / s0, cg0 = g0 / s0;
+    const cdist = function (r, g, b) { const s1 = r + g + b + 1, a = (r / s1 - cr0) * 700, c = (g / s1 - cg0) * 700, l = (s1 - s0) / 3 * 0.35; return a * a + c * c + l * l; };
     // other surfaces block the fill
     const bc = document.createElement('canvas'); bc.width = W; bc.height = H; const bx = bc.getContext('2d'); bx.fillStyle = '#fff';
     const sc = function (p) { const pt = T.svg.createSVGPoint(); pt.x = p[0]; pt.y = p[1]; const q = pt.matrixTransform(T.svg.getScreenCTM()); return [q.x - rect.left, q.y - rect.top]; };
     snapList().forEach(function (it) { if (it.surface === T.st.surface || it.ri > 0) return; bx.beginPath(); it.ring.forEach(function (p, k) { const q = sc(p); if (k) bx.lineTo(q[0], q[1]); else bx.moveTo(q[0], q[1]); }); bx.closePath(); bx.fill(); });
     const bd = bx.getImageData(0, 0, W, H).data;
+    const add = e.shiftKey && selShape() && selShape().kind === 'area' && !isF(selShape()) ? selShape() : null;
+    let lim = null;
+    if (add) { const ab = bbox(flatten(add, 0.05)), m2 = Math.max(ab.w, ab.h) * 0.3, p0 = sc([ab.x - m2, ab.y - m2]), p1 = sc([ab.x + ab.w + m2, ab.y + ab.h + m2]); lim = [Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1])]; }
     const tol = T.st.wandTol || 30, t2 = tol * tol, mask = new Uint8Array(W * H), stack = [sy * W + sx];
     mask[sy * W + sx] = 1; let cnt = 0;
     while (stack.length) {
       const k = stack.pop(); cnt++; const x = k % W, y = (k - x) / W;
       const nb = [x > 0 ? k - 1 : -1, x < W - 1 ? k + 1 : -1, y > 0 ? k - W : -1, y < H - 1 ? k + W : -1];
-      for (let i = 0; i < 4; i++) { const q = nb[i]; if (q < 0 || mask[q]) continue; if (bd[q * 4] > 127) continue; const dr = px[q * 4] - r0, dg = px[q * 4 + 1] - g0, db = px[q * 4 + 2] - b0; if (dr * dr + dg * dg + db * db > t2) continue; mask[q] = 1; stack.push(q); }
+      for (let i = 0; i < 4; i++) { const q = nb[i]; if (q < 0 || mask[q]) continue; if (bd[q * 4] > 127) continue; if (lim) { const qx = q % W, qy = (q - qx) / W; if (qx < lim[0] || qy < lim[1] || qx > lim[2] || qy > lim[3]) continue; } if (cdist(px[q * 4], px[q * 4 + 1], px[q * 4 + 2]) > t2) continue; mask[q] = 1; stack.push(q); }
     }
-    if (cnt > W * H * 0.5) { status('Fill spread over half the view (the colour around there is too even). Press [ to make it stricter, or zoom in, and click again.'); return; }
+    if (!add && cnt > W * H * 0.5) { status('Fill spread over half the view (the colour around there is too even). Press [ to make it stricter, or zoom in, and click again.'); return; }
     if (cnt < 30) { status('Fill found almost nothing there. Press ] to let it reach further.'); return; }
     // close small gaps: grow then shrink by 2 px
     const grow = function (src, val) { const out = new Uint8Array(src); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const k = y * W + x; if (src[k] === val) continue; if (src[k - 1] === val || src[k + 1] === val || src[k - W] === val || src[k + W] === val) out[k] = val; } return out; };
-    let mk = grow(grow(mask, 1), 1); mk = grow(grow(mk, 0), 0);
+    let mk = mask; for (let i = 0; i < 3; i++) mk = grow(mk, 0); for (let i = 0; i < 3; i++) mk = grow(mk, 1);   // cut thin strands off
+    for (let i = 0; i < 3; i++) mk = grow(mk, 1); for (let i = 0; i < 3; i++) mk = grow(mk, 0);   // fill small bites in
+    // keep only the piece that holds the clicked spot
+    { const keep = new Uint8Array(W * H), st2 = [sy * W + sx]; if (mk[sy * W + sx]) { keep[sy * W + sx] = 1; while (st2.length) { const k = st2.pop(), x = k % W; [x > 0 ? k - 1 : -1, x < W - 1 ? k + 1 : -1, k - W, k + W].forEach(function (q) { if (q >= 0 && q < W * H && mk[q] && !keep[q]) { keep[q] = 1; st2.push(q); } }); } mk = keep; } }
+    // Shift+click: add this patch (say the shadowed end) to the selected shape
+    if (add) { const ac = document.createElement('canvas'); ac.width = W; ac.height = H; const ax = ac.getContext('2d'); ax.fillStyle = '#fff'; ax.beginPath(); flatten(add, 0.03).forEach(function (p, k) { const q = sc(p); if (k) ax.lineTo(q[0], q[1]); else ax.moveTo(q[0], q[1]); }); ax.closePath(); ax.fill(); const ad = ax.getImageData(0, 0, W, H).data; let own = 0; for (let k = 0; k < W * H; k++) if (ad[k * 4] > 127) own++; if (cnt > own * 1.5) { status('That patch spread too far (it looks like the grass around it). Zoom in, press [ for stricter, or paint it on with the Brush (B).'); return; } for (let k = 0; k < W * H; k++) if (ad[k * 4] > 127) mk[k] = 1; }
     const o = toM(rect.left, rect.top), res = pxToM(1);
     let ring = paintTrace({ W: W, H: H, res: res, x0: o[0], y0: o[1], mask: mk });
     if (!ring) { status('Fill couldn\'t make an outline there.'); return; }
-    ring = simplify(ring.concat([ring[0]]), Math.max(0.12, res * 2.5)); ring.pop(); const minL = Math.max(0.4, res * 5); ring = ring.filter(function (p, i) { return i === 0 || dist(p, ring[i - 1]) >= minL; }); if (ring.length < 4) return;
+    ring = simplify(ring.concat([ring[0]]), Math.max(0.15, res * 3)); ring.pop(); const minL = Math.max(0.4, res * 5); ring = ring.filter(function (p, i) { return i === 0 || dist(p, ring[i - 1]) >= minL; }); if (ring.length < 4) return;
     snapshot();
+    if (add) { add.pts = ring; add.corners = ring.map(function () { return surf(add.surface)[3] === 'sharp'; }); save(); draw(); side(); toast('Added to the ' + add.surface.toLowerCase() + '.'); return; }
     const sh = { id: uid(), surface: T.st.surface, kind: 'area', pts: ring, corners: ring.map(function () { return surf(T.st.surface)[3] === 'sharp'; }) };
     P().shapes.push(sh); T.st.sel = sh.id; T.st.selPt = -1; save(); draw(); side();
     toast('New ' + sh.surface.toLowerCase() + ' filled (' + ring.length + ' points). Too big or too small? Ctrl+Z, then [ or ] and click again.' + (skipped ? ' Some map pieces could not be read.' : ''));
@@ -997,7 +1010,7 @@
   }
 
   // ---------------- drawing tools ----------------
-  function setTool(t) { if (T.st.draft && t !== T.st.tool) finishDraft(); T.st.tool = t; T.st.hover = null; T.st.brushAt = null; drawBar(); drawUi(); if (t === 'wand') { status('Fill: pick the surface (1-0), then click inside a bunker, green or pond: it fills to where the photo\'s colour changes. [ stricter, ] reaches further (now ' + (T.st.wandTol || 30) + '). Works best zoomed in.'); return; } if (t === 'push') { status('Paint brush: pick a surface (1-0) and paint over it to make a new shape, or start inside a shape to add to it (hold Alt as you start to erase). [ and ] (or Shift+wheel) change the size (now ' + (brushR() * 2).toFixed(1) + ' m across). Right-drag moves the map. Ctrl+Z undoes a stroke.'); return; } status(t === 'draw' ? 'Click around the edge of the ' + T.st.surface.toLowerCase() + '. Click the first point again (or Enter) to close it. Backspace or Ctrl+Z takes back the last point, Esc cancels.' : t === 'path' ? 'Click along the CENTRE of the path. Enter or double-click finishes.' : t === 'feature' ? 'Hero feature (' + T.st.fkind + '): click on the map where it is. (Optional: hold Shift and click along or around it to outline it, then press Enter.)' : 'Click a shape to select it, drag its points, double-click its edge to add a point, C makes a point sharp.'); }
+  function setTool(t) { if (T.st.draft && t !== T.st.tool) finishDraft(); T.st.tool = t; T.st.hover = null; T.st.brushAt = null; drawBar(); drawUi(); if (t === 'wand') { status('Fill: pick the surface (1-0), then click inside a bunker, green or pond: it fills to where the photo\'s colour changes. Shift+click a missed patch (a shadowed end) to add it. [ stricter, ] reaches further (now ' + (T.st.wandTol || 30) + '). Works best zoomed in.'); return; } if (t === 'push') { status('Paint brush: pick a surface (1-0) and paint over it to make a new shape, or start inside a shape to add to it (hold Alt as you start to erase). [ and ] (or Shift+wheel) change the size (now ' + (brushR() * 2).toFixed(1) + ' m across). Right-drag moves the map. Ctrl+Z undoes a stroke.'); return; } status(t === 'draw' ? 'Click around the edge of the ' + T.st.surface.toLowerCase() + '. Click the first point again (or Enter) to close it. Backspace or Ctrl+Z takes back the last point, Esc cancels.' : t === 'path' ? 'Click along the CENTRE of the path. Enter or double-click finishes.' : t === 'feature' ? 'Hero feature (' + T.st.fkind + '): click on the map where it is. (Optional: hold Shift and click along or around it to outline it, then press Enter.)' : 'Click a shape to select it, drag its points, double-click its edge to add a point, C makes a point sharp.'); }
   function addDraftPoint(m, hit) {
     if (!T.st.draft) T.st.draft = T.st.tool === 'feature' ? { surface: 'Feature', kind: 'feature', pts: [] } : { surface: T.st.surface, kind: T.st.tool === 'path' ? 'path' : 'area', pts: [], width: T.st.tool === 'path' ? (T.st.surface === 'Creek' ? 2 : +(P().pathWidth || 2.5)) : undefined };
     const d = T.st.draft;
