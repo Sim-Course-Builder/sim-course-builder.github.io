@@ -638,7 +638,8 @@
   function drawUi() {
     const g = T.gUi; if (!g) return; g.innerHTML = '';
     const sh = selShape(), r = pxToM(5);
-    if (T.st.tool === 'push' && T.st.brushAt) g.appendChild(el('circle', { cx: T.st.brushAt[0], cy: T.st.brushAt[1], r: brushR(), fill: 'rgba(255,255,255,0.06)', stroke: '#fff', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }));
+    if (T.st.traceLine && T.st.traceLine.length > 1) g.appendChild(el('path', { d: 'M' + T.st.traceLine.map(function (p) { return p[0].toFixed(2) + ' ' + p[1].toFixed(2); }).join(' L'), fill: 'none', stroke: '#FFE066', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }));
+    if (T.st.tool === 'push' && T.st.brushAt && !T.st.traceLine) g.appendChild(el('circle', { cx: T.st.brushAt[0], cy: T.st.brushAt[1], r: brushR(), fill: 'rgba(255,255,255,0.06)', stroke: '#fff', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }));
     if (sh) {
       const halo = el('path', { d: pathD(sh), fill: 'none', stroke: '#8EC5F2', 'stroke-width': 2.5, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' });
       g.appendChild(halo);
@@ -704,7 +705,15 @@
       let ps = selShape();
       const hitEl = e.target.closest && e.target.closest('.tr-shape');
       if ((!ps || ps.kind === 'path' || isF(ps)) && hitEl) { T.st.sel = hitEl.dataset.id; T.st.selPt = -1; ps = selShape(); draw(); side(); }
-      // 1.3.115: painting away from any shape starts a NEW shape of the chosen surface (paint the green to make it)
+      // 1.3.116: the line follows the cross. Start on the selected shape's edge and the stroke redraws that stretch of
+      // edge (end back on the edge); start away from any shape and the stroke draws a new shape (let go to close it).
+      // Starting inside a shape still paints the circle's area onto it (Alt erases).
+      if (!e.altKey) {
+        const es = ps && ps.kind !== 'path' && !isF(ps) ? flatten(ps, 0.05) : null;
+        let ed = Infinity; if (es) for (let i = 0; i < es.length; i++) ed = Math.min(ed, segDist(m, es[i], es[(i + 1) % es.length]));
+        const nearEdge = es && ed < pxToM(12), onShape = hitEl || (es && inside(m, es));
+        if (nearEdge || !onShape) { if (nearEdge) snapshot(); T.drag = { kind: 'trace', line: [m], reshape: !!nearEdge }; T.st.traceLine = T.drag.line; drawUi(); return; }
+      }
       let isNew = false;
       if (ps && !hitEl && !e.altKey && ps.kind !== 'path' && !isF(ps)) { const o = flatten(ps, 0.05); let dd = Infinity; for (let i = 0; i < o.length; i++) dd = Math.min(dd, segDist(m, o[i], o[(i + 1) % o.length])); if (!inside(m, o) && dd > brushR() * 1.5) ps = null; }
       if (!ps || ps.kind === 'path' || isF(ps) || ps.draft) {
@@ -732,6 +741,7 @@
     else if ((T.st.tool === 'path' || T.st.tool === 'feature') && T.st.draft) { T.st.hover = toM(e.clientX, e.clientY); drawUi(); }
     if (T.st.tool === 'push') { T.st.brushAt = toM(e.clientX, e.clientY); if (!T.drag || T.drag.kind !== 'push') drawUi(); }
     const d = T.drag; if (!d) return;
+    if (d.kind === 'trace') { const m0 = toM(e.clientX, e.clientY); if (dist(m0, d.line[d.line.length - 1]) >= pxToM(3)) { d.line.push(m0); drawUi(); } return; }
     if (d.kind === 'push') { const sh0 = selShape(); if (sh0) { const m0 = toM(e.clientX, e.clientY); paintDab(d.paint, d.paint.last, m0); d.paint.last = m0; d.moved = true; if (!d.raf) d.raf = requestAnimationFrame(function () { d.raf = 0; paintApply(sh0, d.paint); draw(); }); } return; }
     if (d.kind === 'pan') {
       if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 3) d.moved = true;
@@ -745,6 +755,7 @@
   }
   function onUp() {
     const d = T.drag; T.drag = null; if (!d) return;
+    if (d.kind === 'trace') { T.st.traceLine = null; traceFinish(d); return; }
     if (d.kind === 'push') { const sh = selShape(); if (d.raf) cancelAnimationFrame(d.raf); if (sh) { paintApply(sh, d.paint); if (d.isNew && sh.pts.length < 4) { P().shapes = P().shapes.filter(function (x) { return x !== sh; }); T.st.sel = null; T.st.undo.pop(); draw(); side(); return; } save(); draw(); side(); if (d.isNew) toast('New ' + sh.surface.toLowerCase() + ' painted. Keep painting to add to it, Alt to erase; paint away from it to start another.'); } else T.st.undo.pop(); return; }
     if (d.kind === 'pan' && d.addAt) { if (!d.moved) addDraftPoint(d.addAt, d.snapHit); return; }
     if (d.kind === 'pan' && d.click && !d.moved && T.st.sel) { T.st.sel = null; T.st.selPt = -1; draw(); side(); return; }
@@ -766,6 +777,30 @@
   // 1.3.114: the brush paints. Dragging adds the circle's area to the shape (hold Alt as you start to erase instead).
   // The new outline is traced from the painted area and thinned to a few points (within 10 cm), all smooth, so
   // BSpline rounds it. Paint never covers a shape of another surface.
+  function traceFinish(d) {
+    const tol = Math.max(0.08, pxToM(1.5));
+    if (!d.reshape) {
+      if (d.line.length < 8) { draw(); return; }
+      let r = simplify(d.line.concat([d.line[0]]), tol); r.pop(); if (r.length < 4) { draw(); return; }
+      snapshot(); const sh = { id: uid(), surface: T.st.surface, kind: 'area', pts: r, corners: r.map(function () { return surf(T.st.surface)[3] === 'sharp'; }) };
+      P().shapes.push(sh); T.st.sel = sh.id; T.st.selPt = -1; save(); draw(); side();
+      toast('New ' + sh.surface.toLowerCase() + ' traced (' + r.length + ' points). To fix a stretch, start on its edge and trace the right line back to the edge.');
+      return;
+    }
+    const sh = selShape(); if (!sh) { T.st.undo.pop(); draw(); return; }
+    const near = function (p) { let bi = 0, bd = Infinity; sh.pts.forEach(function (q, i) { const v = dist(p, q); if (v < bd) { bd = v; bi = i; } }); return bi; };
+    const a = d.line[0], b = d.line[d.line.length - 1], n = sh.pts.length;
+    let ed = Infinity; const o = flatten(sh, 0.05); for (let i = 0; i < o.length; i++) ed = Math.min(ed, segDist(b, o[i], o[(i + 1) % o.length]));
+    if (d.line.length < 4 || ed > pxToM(14)) { T.st.undo.pop(); draw(); status('To redraw a stretch of edge, start on the edge and finish back on the edge.'); return; }
+    const i0 = near(a), i1 = near(b); if (i0 === i1) { T.st.undo.pop(); draw(); return; }
+    let mid = simplify(d.line, tol);
+    const fwd = (i1 - i0 + n) % n, keep = [];
+    // the shorter stretch of old edge between the two ends is swapped for the new line
+    if (fwd <= n - fwd) { for (let k = (i1 + 1) % n; k !== i0; k = (k + 1) % n) keep.push(sh.pts[k]); sh.pts = [sh.pts[i0]].concat(mid.slice(1, -1), [sh.pts[i1]], keep); }
+    else { for (let k = (i0 + 1) % n; k !== i1; k = (k + 1) % n) keep.push(sh.pts[k]); sh.pts = [sh.pts[i1]].concat(mid.slice().reverse().slice(1, -1), [sh.pts[i0]], keep); }
+    sh.corners = sh.pts.map(function () { return surf(sh.surface)[3] === 'sharp'; });
+    save(); draw(); side();
+  }
   function paintStart(sh, m, erase) {
     const R = brushR(), o = flatten(sh, 0.02), bs = bbox(o), vb = T.st.vb || [bs.x, bs.y, bs.w, bs.h];
     const bx0 = Math.min(bs.x, vb[0]), by0 = Math.min(bs.y, vb[1]), b0 = { x: bx0, y: by0, w: Math.max(bs.x + bs.w, vb[0] + vb[2]) - bx0, h: Math.max(bs.y + bs.h, vb[1] + vb[3]) - by0 };
