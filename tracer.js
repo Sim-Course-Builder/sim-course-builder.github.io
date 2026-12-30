@@ -701,6 +701,7 @@
     if (T.st.tool === 'feature' && !e.shiftKey && !(T.st.draft && T.st.draft.pts.length)) { T.st.draft = { surface: 'Feature', kind: 'feature', pts: [m] }; finishDraft(); return; }
     // 1.3.70: while drawing, a click adds a point but a drag moves the map (so moving around never adds stray points)
     if (T.st.tool === 'draw' || T.st.tool === 'path' || T.st.tool === 'feature') { const sp = T.st.tool === 'draw' ? snapPt(m, null, e, T.st.surface) : { p: m, hit: null }; T.drag = { kind: 'pan', x: e.clientX, y: e.clientY, vb: T.st.vb.slice(), addAt: sp.p, snapHit: sp.hit }; return; }
+    if (T.st.tool === 'wand') { wandFill(e).catch(function (er) { status('Fill hit a problem: ' + (er && er.message)); }); return; }
     if (T.st.tool === 'push') {   // 1.3.113: Push brush
       let ps = selShape();
       const hitEl = e.target.closest && e.target.closest('.tr-shape');
@@ -826,6 +827,61 @@
     }
   }
   // outline of the painted area: the cell edges between painted and not, linked into loops; the biggest loop wins
+  // 1.3.117: Fill (W): click inside a bunker, green or pond and the shape fills out to where the photo's colour changes.
+  // The visible photo is drawn into a hidden canvas at screen size, grown from the clicked spot while the colour stays
+  // close to it, kept off other surfaces' shapes, then traced and thinned like the brush. [ and ] change how far it reaches.
+  const WAND_IMG = new Map();
+  function wandImg(href) {
+    if (WAND_IMG.has(href)) return WAND_IMG.get(href);
+    const p = new Promise(function (res) { const im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(null); }; im.src = href; });
+    WAND_IMG.set(href, p); return p;
+  }
+  async function wandFill(e) {
+    if (!T.svg || !T.st.mapOn) { status('Fill needs the photo: turn a map on first.'); return; }
+    const rect = T.svg.getBoundingClientRect(), W = Math.round(rect.width), H = Math.round(rect.height);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d', { willReadFrequently: true });
+    const ims = Array.prototype.slice.call(T.gMap.querySelectorAll('image'));
+    let skipped = 0;
+    for (const im of ims) {
+      const href = im.getAttribute('href') || ''; if (!/^blob:|^data:/.test(href)) { skipped++; continue; }
+      const M = im.getScreenCTM(); if (!M) continue;
+      const pic = await wandImg(href); if (!pic) continue;
+      c.setTransform(M.a, M.b, M.c, M.d, M.e - rect.left, M.f - rect.top);
+      c.drawImage(pic, +im.getAttribute('x') || 0, +im.getAttribute('y') || 0, +im.getAttribute('width'), +im.getAttribute('height'));
+    }
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    let px; try { px = c.getImageData(0, 0, W, H).data; } catch (er) { status('Fill can\'t read this photo (it came straight from the map server). Click Reload map and try again.'); return; }
+    const sx = Math.round(e.clientX - rect.left), sy = Math.round(e.clientY - rect.top);
+    if (sx < 2 || sy < 2 || sx >= W - 2 || sy >= H - 2) return;
+    let r0 = 0, g0 = 0, b0 = 0, n0 = 0;
+    for (let y = sy - 2; y <= sy + 2; y++) for (let x = sx - 2; x <= sx + 2; x++) { const k = (y * W + x) * 4; r0 += px[k]; g0 += px[k + 1]; b0 += px[k + 2]; n0++; }
+    r0 /= n0; g0 /= n0; b0 /= n0;
+    // other surfaces block the fill
+    const bc = document.createElement('canvas'); bc.width = W; bc.height = H; const bx = bc.getContext('2d'); bx.fillStyle = '#fff';
+    const sc = function (p) { const pt = T.svg.createSVGPoint(); pt.x = p[0]; pt.y = p[1]; const q = pt.matrixTransform(T.svg.getScreenCTM()); return [q.x - rect.left, q.y - rect.top]; };
+    snapList().forEach(function (it) { if (it.surface === T.st.surface || it.ri > 0) return; bx.beginPath(); it.ring.forEach(function (p, k) { const q = sc(p); if (k) bx.lineTo(q[0], q[1]); else bx.moveTo(q[0], q[1]); }); bx.closePath(); bx.fill(); });
+    const bd = bx.getImageData(0, 0, W, H).data;
+    const tol = T.st.wandTol || 30, t2 = tol * tol, mask = new Uint8Array(W * H), stack = [sy * W + sx];
+    mask[sy * W + sx] = 1; let cnt = 0;
+    while (stack.length) {
+      const k = stack.pop(); cnt++; const x = k % W, y = (k - x) / W;
+      const nb = [x > 0 ? k - 1 : -1, x < W - 1 ? k + 1 : -1, y > 0 ? k - W : -1, y < H - 1 ? k + W : -1];
+      for (let i = 0; i < 4; i++) { const q = nb[i]; if (q < 0 || mask[q]) continue; if (bd[q * 4] > 127) continue; const dr = px[q * 4] - r0, dg = px[q * 4 + 1] - g0, db = px[q * 4 + 2] - b0; if (dr * dr + dg * dg + db * db > t2) continue; mask[q] = 1; stack.push(q); }
+    }
+    if (cnt > W * H * 0.5) { status('Fill spread over half the view (the colour around there is too even). Press [ to make it stricter, or zoom in, and click again.'); return; }
+    if (cnt < 30) { status('Fill found almost nothing there. Press ] to let it reach further.'); return; }
+    // close small gaps: grow then shrink by 2 px
+    const grow = function (src, val) { const out = new Uint8Array(src); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const k = y * W + x; if (src[k] === val) continue; if (src[k - 1] === val || src[k + 1] === val || src[k - W] === val || src[k + W] === val) out[k] = val; } return out; };
+    let mk = grow(grow(mask, 1), 1); mk = grow(grow(mk, 0), 0);
+    const o = toM(rect.left, rect.top), res = pxToM(1);
+    let ring = paintTrace({ W: W, H: H, res: res, x0: o[0], y0: o[1], mask: mk });
+    if (!ring) { status('Fill couldn\'t make an outline there.'); return; }
+    ring = simplify(ring.concat([ring[0]]), Math.max(0.12, res * 2.5)); ring.pop(); const minL = Math.max(0.4, res * 5); ring = ring.filter(function (p, i) { return i === 0 || dist(p, ring[i - 1]) >= minL; }); if (ring.length < 4) return;
+    snapshot();
+    const sh = { id: uid(), surface: T.st.surface, kind: 'area', pts: ring, corners: ring.map(function () { return surf(T.st.surface)[3] === 'sharp'; }) };
+    P().shapes.push(sh); T.st.sel = sh.id; T.st.selPt = -1; save(); draw(); side();
+    toast('New ' + sh.surface.toLowerCase() + ' filled (' + ring.length + ' points). Too big or too small? Ctrl+Z, then [ or ] and click again.' + (skipped ? ' Some map pieces could not be read.' : ''));
+  }
   function paintTrace(P0) {
     const W = P0.W, H = P0.H, M = P0.mask, at = function (x, y) { return x >= 0 && y >= 0 && x < W && y < H && M[y * W + x]; };
     const nxt = new Map(), key = function (x, y) { return y * (W + 1) + x; };
@@ -941,7 +997,7 @@
   }
 
   // ---------------- drawing tools ----------------
-  function setTool(t) { if (T.st.draft && t !== T.st.tool) finishDraft(); T.st.tool = t; T.st.hover = null; T.st.brushAt = null; drawBar(); drawUi(); if (t === 'push') { status('Paint brush: pick a surface (1-0) and paint over it to make a new shape, or start inside a shape to add to it (hold Alt as you start to erase). [ and ] (or Shift+wheel) change the size (now ' + (brushR() * 2).toFixed(1) + ' m across). Right-drag moves the map. Ctrl+Z undoes a stroke.'); return; } status(t === 'draw' ? 'Click around the edge of the ' + T.st.surface.toLowerCase() + '. Click the first point again (or Enter) to close it. Backspace or Ctrl+Z takes back the last point, Esc cancels.' : t === 'path' ? 'Click along the CENTRE of the path. Enter or double-click finishes.' : t === 'feature' ? 'Hero feature (' + T.st.fkind + '): click on the map where it is. (Optional: hold Shift and click along or around it to outline it, then press Enter.)' : 'Click a shape to select it, drag its points, double-click its edge to add a point, C makes a point sharp.'); }
+  function setTool(t) { if (T.st.draft && t !== T.st.tool) finishDraft(); T.st.tool = t; T.st.hover = null; T.st.brushAt = null; drawBar(); drawUi(); if (t === 'wand') { status('Fill: pick the surface (1-0), then click inside a bunker, green or pond: it fills to where the photo\'s colour changes. [ stricter, ] reaches further (now ' + (T.st.wandTol || 30) + '). Works best zoomed in.'); return; } if (t === 'push') { status('Paint brush: pick a surface (1-0) and paint over it to make a new shape, or start inside a shape to add to it (hold Alt as you start to erase). [ and ] (or Shift+wheel) change the size (now ' + (brushR() * 2).toFixed(1) + ' m across). Right-drag moves the map. Ctrl+Z undoes a stroke.'); return; } status(t === 'draw' ? 'Click around the edge of the ' + T.st.surface.toLowerCase() + '. Click the first point again (or Enter) to close it. Backspace or Ctrl+Z takes back the last point, Esc cancels.' : t === 'path' ? 'Click along the CENTRE of the path. Enter or double-click finishes.' : t === 'feature' ? 'Hero feature (' + T.st.fkind + '): click on the map where it is. (Optional: hold Shift and click along or around it to outline it, then press Enter.)' : 'Click a shape to select it, drag its points, double-click its edge to add a point, C makes a point sharp.'); }
   function addDraftPoint(m, hit) {
     if (!T.st.draft) T.st.draft = T.st.tool === 'feature' ? { surface: 'Feature', kind: 'feature', pts: [] } : { surface: T.st.surface, kind: T.st.tool === 'path' ? 'path' : 'area', pts: [], width: T.st.tool === 'path' ? (T.st.surface === 'Creek' ? 2 : +(P().pathWidth || 2.5)) : undefined };
     const d = T.st.draft;
@@ -2080,7 +2136,7 @@
     const b = T.root.querySelector('#trBar'); if (!b) return;
     if (!sq() || !T.svg) { b.innerHTML = ''; return; }
     const tool = function (t, lab, k) { return '<button type="button" class="btn small-btn' + (T.st.tool === t ? ' on' : '') + '" data-tr="tool" data-t="' + t + '" title="' + k + '">' + lab + ' (' + k + ')</button>'; };
-    b.innerHTML = tool('select', 'Select', 'V') + tool('draw', 'Draw', 'P') + tool('path', 'Path', 'L') + tool('hand', 'Hand', 'H') + tool('push', 'Brush', 'B') +
+    b.innerHTML = tool('select', 'Select', 'V') + tool('draw', 'Draw', 'P') + tool('path', 'Path', 'L') + tool('hand', 'Hand', 'H') + tool('push', 'Brush', 'B') + tool('wand', 'Fill', 'W') +
       '<button type="button" class="btn small-btn" data-tr="undo" title="Ctrl+Z">Undo</button><button type="button" class="btn small-btn" data-tr="redo" title="Ctrl+Y">Redo</button>' +
       '<span class="tr-sep"></span>' + Object.keys(MAPS).filter(function (k) { return !MAPS[k].hidden; }).map(function (k) { return '<button type="button" class="btn small-btn' + ((P().map || 'esri') === k && T.st.mapOn ? ' on' : '') + '" data-tr="map" data-m="' + k + '" title="' + esc(MAPS[k].note) + '">' + MAPS[k].label + (MAPS[k].wayback && seasonsReady() && P().seasons[MAPS[k].wayback] ? ' \'' + P().seasons[MAPS[k].wayback].date.slice(2, 4) : '') + '</button>'; }).join('') +
       (function () {   // 1.3.109: every dated photo of this place, to pick the clearest one
@@ -2335,7 +2391,8 @@
     const sNum = SURF.find(function (s) { return s[2] && s[2] === k; });
     if (sNum) { T.st.surface = sNum[0]; if (T.st.tool === 'select' || T.st.tool === 'hand') setTool('draw'); side(); }
     else if (lk === 'g') { T.st.fkind = T.st.fkind || 'Bridge'; setTool('feature'); side(); }
-    else if (lk === 'v') setTool('select'); else if (lk === 'p') setTool('draw'); else if (lk === 'l') setTool('path'); else if (lk === 'h') setTool('hand'); else if (lk === 'b') setTool('push');
+    else if (lk === 'v') setTool('select'); else if (lk === 'p') setTool('draw'); else if (lk === 'l') setTool('path'); else if (lk === 'h') setTool('hand'); else if (lk === 'b') setTool('push'); else if (lk === 'w') setTool('wand');
+    else if ((k === '[' || k === ']') && T.st.tool === 'wand') { T.st.wandTol = Math.max(6, Math.min(90, (T.st.wandTol || 30) + (k === ']' ? 6 : -6))); status('Fill reach ' + T.st.wandTol + ' (lower stays tighter to the clicked colour). Ctrl+Z then click again to retry.'); }
     else if ((k === '[' || k === ']') && T.st.tool === 'push') { T.st.brushPx = Math.max(10, Math.min(300, (T.st.brushPx || 45) * (k === ']' ? 1.25 : 0.8))); drawUi(); status('Brush ' + (brushR() * 2).toFixed(1) + ' m across. [ smaller, ] bigger.'); }
     else if (k === 'Enter') finishDraft();
     else if (k === 'Escape') { if (T.st.draft) { T.st.draft = null; T.st.extend = null; drawUi(); } else { T.st.sel = null; T.st.selPt = -1; draw(); side(); } }

@@ -1,11 +1,12 @@
 {
-  "app_version": "1.3.116",
+  "app_version": "1.3.117",
   "playbook_version": "2026-12-25a",
   "toolkit_version": "2026-12-03e",
   "released": "2026-12-25",
   "playbook_md5": "fd3e607eb0385e0d20da46c289a05375",
   "toolkit_md5": "b6e2c8c84eb217d7abbdb39583a852c2",
   "changes": [
+    "App 1.3.117: Fill (W) in the Tracer: pick the surface, click inside a bunker, green or pond and it fills out to where the photo's colour changes, kept off other surfaces. [ stricter, ] reaches further. Messages no longer block clicks on the map.",
     "App 1.3.116: the Brush (B) traces on the cross: drag along the edge away from other shapes and the line follows the cross, closing into a new shape when you let go. To fix a stretch, start on the selected shape's edge, trace the right line and finish back on the edge. Starting inside a shape still paints onto it (Alt erases).",
     "App 1.3.115: the Brush (B) can make a new shape: pick the surface (1-0) and paint over the green, tee or bunker away from other shapes, and the outline follows what you painted. Start inside a shape to add to it; Alt to erase.",
     "App 1.3.114: the Tracer brush (B) now paints: drag to add the circle's area to the shape, or hold Alt as you start to erase. The outline is redrawn from what you painted with few, smooth points (no more piles of points or slits), and paint never covers another surface.",
