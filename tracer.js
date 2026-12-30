@@ -886,7 +886,8 @@
     // Shift+click: add this patch (say the shadowed end) to the selected shape
     if (add) { const ac = document.createElement('canvas'); ac.width = W; ac.height = H; const ax = ac.getContext('2d'); ax.fillStyle = '#fff'; ax.beginPath(); flatten(add, 0.03).forEach(function (p, k) { const q = sc(p); if (k) ax.lineTo(q[0], q[1]); else ax.moveTo(q[0], q[1]); }); ax.closePath(); ax.fill(); const ad = ax.getImageData(0, 0, W, H).data; let own = 0; for (let k = 0; k < W * H; k++) if (ad[k * 4] > 127) own++; if (cnt > own * 1.5) { status('That patch spread too far (it looks like the grass around it). Zoom in, press [ for stricter, or paint it on with the Brush (B).'); return; } for (let k = 0; k < W * H; k++) if (ad[k * 4] > 127) mk[k] = 1; }
     const o = toM(rect.left, rect.top), res = pxToM(1);
-    let ring = paintTrace({ W: W, H: H, res: res, x0: o[0], y0: o[1], mask: mk });
+    const blk = new Uint8Array(W * H); for (let k = 0; k < W * H; k++) blk[k] = bd[k * 4] > 127 ? 1 : 0;
+    let ring = paintTrace({ W: W, H: H, res: res, x0: o[0], y0: o[1], mask: mk, block: blk });
     if (!ring) { status('Fill couldn\'t make an outline there.'); return; }
     ring = simplify(ring.concat([ring[0]]), Math.max(0.15, res * 3)); ring.pop(); const minL = Math.max(0.4, res * 5); ring = ring.filter(function (p, i) { return i === 0 || dist(p, ring[i - 1]) >= minL; }); if (ring.length < 4) return;
     snapshot();
@@ -912,6 +913,17 @@
       if (Math.abs(A) > bestA) { bestA = Math.abs(A); best = loop; }
     });
     if (!best || best.length < 8) return null;
+    // 1.3.119: smooth the traced edge (a moving average about 1.2 m long, done twice) so fills and brush strokes come
+    // out rounded, with no corners or stair steps
+    const win = Math.max(2, Math.min(40, Math.round(0.6 / P0.res)));
+    for (let pass = 0; pass < 2; pass++) {
+      const n = best.length, sm = new Array(n);
+      let sx = 0, sy = 0; for (let j = -win; j <= win; j++) { const q = best[(j + n) % n]; sx += q[0]; sy += q[1]; }
+      for (let i = 0; i < n; i++) { sm[i] = [sx / (2 * win + 1), sy / (2 * win + 1)]; const a = best[(i - win + n) % n], b = best[(i + win + 1) % n]; sx += b[0] - a[0]; sy += b[1] - a[1]; }
+      // never let the smoothing push the edge into another surface: keep the traced point where it would
+      if (P0.block) for (let i = 0; i < n; i++) { const cx = Math.floor((sm[i][0] - P0.x0) / P0.res), cy = Math.floor((sm[i][1] - P0.y0) / P0.res); if (cx >= 0 && cy >= 0 && cx < P0.W && cy < P0.H && P0.block[cy * P0.W + cx]) sm[i] = best[i]; }
+      best = sm;
+    }
     const r = simplify(best.concat([best[0]]), Math.max(0.1, P0.res * 1.2)); r.pop();
     return r.length >= 4 ? r : null;
   }
