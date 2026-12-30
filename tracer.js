@@ -704,8 +704,14 @@
       let ps = selShape();
       const hitEl = e.target.closest && e.target.closest('.tr-shape');
       if ((!ps || ps.kind === 'path' || isF(ps)) && hitEl) { T.st.sel = hitEl.dataset.id; T.st.selPt = -1; ps = selShape(); draw(); side(); }
-      if (!ps || ps.kind === 'path' || isF(ps) || ps.draft) { status('Push brush: click a shape first (or press V and select it), then drag its edge out or in.'); T.drag = { kind: 'pan', x: e.clientX, y: e.clientY, vb: T.st.vb.slice() }; return; }
-      snapshot(); T.drag = { kind: 'push', paint: paintStart(ps, m, e.altKey), moved: false }; paintDab(T.drag.paint, m, m); return;
+      // 1.3.115: painting away from any shape starts a NEW shape of the chosen surface (paint the green to make it)
+      let isNew = false;
+      if (ps && !hitEl && !e.altKey && ps.kind !== 'path' && !isF(ps)) { const o = flatten(ps, 0.05); let dd = Infinity; for (let i = 0; i < o.length; i++) dd = Math.min(dd, segDist(m, o[i], o[(i + 1) % o.length])); if (!inside(m, o) && dd > brushR() * 1.5) ps = null; }
+      if (!ps || ps.kind === 'path' || isF(ps) || ps.draft) {
+        if (e.altKey || T.st.surface === 'Feature') { status('Brush: drag over the ' + T.st.surface.toLowerCase() + ' to paint a new one, or click a shape and paint to add to it (Alt to erase).'); T.drag = { kind: 'pan', x: e.clientX, y: e.clientY, vb: T.st.vb.slice() }; return; }
+        snapshot(); const q = brushR() / 10; ps = { id: uid(), surface: T.st.surface, kind: 'area', pts: [[m[0] - q, m[1] - q], [m[0] + q, m[1] - q], [m[0], m[1] + q]], corners: [false, false, false] }; P().shapes.push(ps); T.st.sel = ps.id; T.st.selPt = -1; isNew = true;
+      } else snapshot();
+      T.drag = { kind: 'push', paint: paintStart(ps, m, e.altKey), moved: false, isNew: isNew }; paintDab(T.drag.paint, m, m); return;
     }
     const ptEl = e.target.closest && e.target.closest('.tr-pt');
     const sh = selShape();
@@ -739,7 +745,7 @@
   }
   function onUp() {
     const d = T.drag; T.drag = null; if (!d) return;
-    if (d.kind === 'push') { const sh = selShape(); if (d.raf) cancelAnimationFrame(d.raf); if (sh) { paintApply(sh, d.paint); save(); draw(); side(); } else T.st.undo.pop(); return; }
+    if (d.kind === 'push') { const sh = selShape(); if (d.raf) cancelAnimationFrame(d.raf); if (sh) { paintApply(sh, d.paint); if (d.isNew && sh.pts.length < 4) { P().shapes = P().shapes.filter(function (x) { return x !== sh; }); T.st.sel = null; T.st.undo.pop(); draw(); side(); return; } save(); draw(); side(); if (d.isNew) toast('New ' + sh.surface.toLowerCase() + ' painted. Keep painting to add to it, Alt to erase; paint away from it to start another.'); } else T.st.undo.pop(); return; }
     if (d.kind === 'pan' && d.addAt) { if (!d.moved) addDraftPoint(d.addAt, d.snapHit); return; }
     if (d.kind === 'pan' && d.click && !d.moved && T.st.sel) { T.st.sel = null; T.st.selPt = -1; draw(); side(); return; }
     if (d.kind === 'pt' && d.moved && d.snapped) { const sh = selShape(); if (sh && sh.kind !== 'path') { sh.corners = sh.corners || sh.pts.map(function () { return false; }); sh.corners[d.i] = true; } }   // a point on a neighbour's edge is sharp, so the edge between stays on it
@@ -761,7 +767,8 @@
   // The new outline is traced from the painted area and thinned to a few points (within 10 cm), all smooth, so
   // BSpline rounds it. Paint never covers a shape of another surface.
   function paintStart(sh, m, erase) {
-    const R = brushR(), o = flatten(sh, 0.02), b0 = bbox(o);
+    const R = brushR(), o = flatten(sh, 0.02), bs = bbox(o), vb = T.st.vb || [bs.x, bs.y, bs.w, bs.h];
+    const bx0 = Math.min(bs.x, vb[0]), by0 = Math.min(bs.y, vb[1]), b0 = { x: bx0, y: by0, w: Math.max(bs.x + bs.w, vb[0] + vb[2]) - bx0, h: Math.max(bs.y + bs.h, vb[1] + vb[3]) - by0 };
     const ext = Math.max(b0.w, b0.h) + 8 * R, res = Math.max(0.04, ext / 1400);
     const x0 = b0.x - 4 * R, y0 = b0.y - 4 * R, W = Math.ceil((b0.w + 8 * R) / res), H = Math.ceil((b0.h + 8 * R) / res);
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
@@ -899,7 +906,7 @@
   }
 
   // ---------------- drawing tools ----------------
-  function setTool(t) { if (T.st.draft && t !== T.st.tool) finishDraft(); T.st.tool = t; T.st.hover = null; T.st.brushAt = null; drawBar(); drawUi(); if (t === 'push') { status('Paint brush: click a shape, then paint to add to it (hold Alt as you start to erase). [ and ] (or Shift+wheel) change the size (now ' + (brushR() * 2).toFixed(1) + ' m across). Right-drag moves the map. Ctrl+Z undoes a stroke.'); return; } status(t === 'draw' ? 'Click around the edge of the ' + T.st.surface.toLowerCase() + '. Click the first point again (or Enter) to close it. Backspace or Ctrl+Z takes back the last point, Esc cancels.' : t === 'path' ? 'Click along the CENTRE of the path. Enter or double-click finishes.' : t === 'feature' ? 'Hero feature (' + T.st.fkind + '): click on the map where it is. (Optional: hold Shift and click along or around it to outline it, then press Enter.)' : 'Click a shape to select it, drag its points, double-click its edge to add a point, C makes a point sharp.'); }
+  function setTool(t) { if (T.st.draft && t !== T.st.tool) finishDraft(); T.st.tool = t; T.st.hover = null; T.st.brushAt = null; drawBar(); drawUi(); if (t === 'push') { status('Paint brush: pick a surface (1-0) and paint over it to make a new shape, or start inside a shape to add to it (hold Alt as you start to erase). [ and ] (or Shift+wheel) change the size (now ' + (brushR() * 2).toFixed(1) + ' m across). Right-drag moves the map. Ctrl+Z undoes a stroke.'); return; } status(t === 'draw' ? 'Click around the edge of the ' + T.st.surface.toLowerCase() + '. Click the first point again (or Enter) to close it. Backspace or Ctrl+Z takes back the last point, Esc cancels.' : t === 'path' ? 'Click along the CENTRE of the path. Enter or double-click finishes.' : t === 'feature' ? 'Hero feature (' + T.st.fkind + '): click on the map where it is. (Optional: hold Shift and click along or around it to outline it, then press Enter.)' : 'Click a shape to select it, drag its points, double-click its edge to add a point, C makes a point sharp.'); }
   function addDraftPoint(m, hit) {
     if (!T.st.draft) T.st.draft = T.st.tool === 'feature' ? { surface: 'Feature', kind: 'feature', pts: [] } : { surface: T.st.surface, kind: T.st.tool === 'path' ? 'path' : 'area', pts: [], width: T.st.tool === 'path' ? (T.st.surface === 'Creek' ? 2 : +(P().pathWidth || 2.5)) : undefined };
     const d = T.st.draft;
